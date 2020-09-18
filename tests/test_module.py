@@ -1,7 +1,7 @@
 """Test module docstring."""
 import pytest
 
-from fw_lib.module import square
+from package.module import square
 
 # pylint: disable=missing-function-docstring
 

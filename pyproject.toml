@@ -1,7 +1,7 @@
 [tool.poetry]
-name = "fw-lib"
+name = "package"
 version = "0.1.0"
-description = "Project description."
+description = "Package description."
 authors = ["Flywheel <support@flywheel.io>"]
 license = "MIT"
 
