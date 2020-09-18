@@ -1,0 +1,9 @@
+repos:
+  - repo: https://gitlab.com/flywheel-io/public/docker/lint
+    rev: master
+    hooks:
+      - id: flywheel-lint
+      - id: isort
+      - id: mypy
+      - id: pylint
+      - id: pytest

@@ -1,0 +1,5 @@
+*.egg-info
+.coverage
+__pycache__
+dist
+junit.xml

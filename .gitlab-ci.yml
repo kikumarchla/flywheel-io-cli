@@ -1,0 +1,14 @@
+stages:
+  - test
+  - tag
+
+include:
+  - project: flywheel-io/infrastructure/ci-templates
+    file: pre-commit.yml
+    ref: master
+  - project: flywheel-io/infrastructure/ci-templates
+    file: poetry-update.yml
+    ref: master
+  - project: flywheel-io/infrastructure/ci-templates
+    file: poetry-tag.yml
+    ref: master
