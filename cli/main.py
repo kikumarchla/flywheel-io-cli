@@ -1,0 +1,68 @@
+"""Flywheel CLI."""
+import typing as t
+
+import typer
+from fw_logging import LoggingConfig, setup_logging
+
+from cli import __version__
+from cli.base import App, Context
+from cli.commands import auth, ls
+from cli.errors import exception_handlers
+from cli.state import update_state
+
+app = App(name="fw")
+
+
+# Add commands
+app.add_command(auth.login, name="login")
+app.add_command(auth.logout, name="logout")
+app.add_command(auth.status, name="status")
+app.add_command(ls.command, name="ls")
+
+
+# Add exception handlers
+for exception, handler in exception_handlers.items():
+    app.add_exception_handler(exception, handler)
+
+
+def version_callback(value: bool) -> None:
+    """Display Flywheel CLI version."""
+    if not value:
+        return
+    version = typer.style(__version__, fg=typer.colors.CYAN)
+    typer.echo(f"Flywheel CLI version: {version}")
+    raise typer.Exit()
+
+
+@app.callback()
+def callback(
+    ctx: Context,
+    no_interaction: bool = typer.Option(  # pylint: disable=unused-argument
+        False,
+        "-I",
+        "--no-interaction",
+        show_default=False,
+        help="Run in non-interactive mode.",
+    ),
+    verbose: int = typer.Option(
+        0,
+        "-v",
+        "--verbose",
+        count=True,
+        max=3,
+        show_default=False,
+        help="Increase the verbosity of messages.",
+    ),
+    version: t.Optional[bool] = typer.Option(  # pylint: disable=unused-argument
+        None,
+        "-V",
+        "--version",
+        callback=version_callback,
+        is_eager=True,
+        help="Display this application version.",
+    ),
+) -> None:
+    """Flywheel command line interface."""
+    update_state(ctx)
+    log_levels = ("ERROR", "WARNING", "INFO", "DEBUG")
+    setup_logging(LoggingConfig(level=log_levels[verbose]))

@@ -1,20 +1,13 @@
-# package
+# CLI
 
-Package description.
+Flywheel command line interface.
 
-## Installation
-
-Add as a [`poetry`](https://python-poetry.org/docs/) dependency to your project:
-
-```bash
-poetry add git+https://gitlab.com/flywheel-io/tools/<subgroup>/package
-```
+- [Documentation](DOCS.md)
 
 ## Usage
 
 ```python
-from package.module import square
-assert square(2) == 4
+fw login <api-key>
 ```
 
 ## Development
