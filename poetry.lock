@@ -121,7 +121,7 @@ memoization = "^0.3.1"
 pydantic = "^1.6.1"
 
 [package.source]
-reference = "a4b5040c437f6ffefc5e52a609af12aadd1b1cf2"
+reference = "94ac18e98c15a1d0b59bb480061c4542ecb56247"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"
 [[package]]
@@ -138,7 +138,7 @@ pydantic = "^1.6.1"
 requests = "^2.24.0"
 
 [package.source]
-reference = "69bdfc39ef901c41d63800a115b6efd64d0fad44"
+reference = "ac656afdd114336dd220ce227624d0e68b941035"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-client"
 [[package]]
@@ -155,7 +155,7 @@ pytest = "^6.0.2"
 requests = "^2.24.0"
 
 [package.source]
-reference = "bda99b9e6f7a9417adbcc5cf5e071f0dcacb6916"
+reference = "1286d4404392dd0fab23eacb9e8f2d65c6693326"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-testserver"
 [[package]]
@@ -355,7 +355,7 @@ description = "pytest: simple powerful testing with Python"
 name = "pytest"
 optional = false
 python-versions = ">=3.5"
-version = "6.1.0"
+version = "6.1.1"
 
 [package.dependencies]
 atomicwrites = ">=1.0"
@@ -763,8 +763,8 @@ pyparsing = [
     {file = "pyparsing-2.4.7.tar.gz", hash = "sha256:c203ec8783bf771a155b207279b9bccb8dea02d8f0c9e5f8ead507bc3246ecc1"},
 ]
 pytest = [
-    {file = "pytest-6.1.0-py3-none-any.whl", hash = "sha256:1cd09785c0a50f9af72220dd12aa78cfa49cbffc356c61eab009ca189e018a33"},
-    {file = "pytest-6.1.0.tar.gz", hash = "sha256:d010e24666435b39a4cf48740b039885642b6c273a3f77be3e7e03554d2806b7"},
+    {file = "pytest-6.1.1-py3-none-any.whl", hash = "sha256:7a8190790c17d79a11f847fba0b004ee9a8122582ebff4729a082c109e81a4c9"},
+    {file = "pytest-6.1.1.tar.gz", hash = "sha256:8f593023c1a0f916110285b6efd7f99db07d59546e3d8c36fc60e2ab05d3be92"},
 ]
 pytest-cov = [
     {file = "pytest-cov-2.10.1.tar.gz", hash = "sha256:47bd0ce14056fdd79f93e1713f88fad7bdcc583dcd7783da86ef2f085a0bb88e"},

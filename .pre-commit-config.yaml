@@ -1,5 +1,5 @@
 repos:
-  - repo: https://gitlab.com/flywheel-io/public/docker/lint
+  - repo: https://gitlab.com/flywheel-io/tools/etc/pre-commit-hooks
     rev: master
     hooks:
       - id: flywheel-lint
