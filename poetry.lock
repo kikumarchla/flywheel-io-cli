@@ -121,7 +121,7 @@ memoization = "^0.3.1"
 pydantic = "^1.6.1"
 
 [package.source]
-reference = "9063d936249344d596a18c8290c6297ce0fb6a9a"
+reference = "6d96561da3d59fd023e93a9111b6e8e165033d65"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"
 [[package]]
