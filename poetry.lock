@@ -138,7 +138,7 @@ pydantic = "^1.6.1"
 requests = "^2.24.0"
 
 [package.source]
-reference = "5187a5474243d6590e6f13ac332ef97d9499cb63"
+reference = "7337866087eeec197225d979a002b83bc9f42212"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-client"
 [[package]]
