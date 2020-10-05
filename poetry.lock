@@ -121,7 +121,7 @@ memoization = "^0.3.1"
 pydantic = "^1.6.1"
 
 [package.source]
-reference = "94ac18e98c15a1d0b59bb480061c4542ecb56247"
+reference = "9063d936249344d596a18c8290c6297ce0fb6a9a"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"
 [[package]]
@@ -138,7 +138,7 @@ pydantic = "^1.6.1"
 requests = "^2.24.0"
 
 [package.source]
-reference = "ac656afdd114336dd220ce227624d0e68b941035"
+reference = "5187a5474243d6590e6f13ac332ef97d9499cb63"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-client"
 [[package]]
@@ -155,7 +155,7 @@ pytest = "^6.0.2"
 requests = "^2.24.0"
 
 [package.source]
-reference = "1286d4404392dd0fab23eacb9e8f2d65c6693326"
+reference = "e045c19d896fd265076406edf938b156a0255705"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-testserver"
 [[package]]
@@ -171,7 +171,7 @@ crayons = "^0.3.1"
 pydantic = "^1.6.1"
 
 [package.source]
-reference = "657d80a9221f4f7d5b3b2ac9c60c6a82604fea03"
+reference = "d83c2689a9080bafa273f280324388508411fd2e"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"
 [[package]]
