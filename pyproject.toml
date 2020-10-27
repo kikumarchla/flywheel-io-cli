@@ -26,6 +26,7 @@ pytest-cov = "^2.10.1"
 pytest-mock = "^3.3.1"
 
 fw-http-testserver = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-http-testserver"}
+typer-cli = "^0.0.11"
 
 [tool.poetry.scripts]
 fw = "cli.main:app"

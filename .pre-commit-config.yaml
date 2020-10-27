@@ -1,4 +1,12 @@
 repos:
+  - repo: local
+    hooks:
+      - id: generate-doc
+        name: generate-doc
+        language: system
+        entry: poetry run typer cli/main.py utils docs --output DOCS.md
+        types: [python]
+        pass_filenames: false
   - repo: https://gitlab.com/flywheel-io/tools/etc/pre-commit-hooks
     rev: master
     hooks:
