@@ -1,4 +1,15 @@
 """Flywheel CLI."""
+# pylint: disable=wrong-import-position
+import os  # isort:skip
+import sys  # isort:skip
+from pathlib import Path  # isort:skip
+
+if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
+    lib = Path(__file__).parent.parent
+    vendor = lib / "vendor"
+    sys.path.insert(0, lib.as_posix())
+    sys.path.insert(0, vendor.as_posix())
+
 import typing as t
 
 import typer
@@ -66,3 +77,7 @@ def callback(
     update_state(ctx)
     log_levels = ("ERROR", "WARNING", "INFO", "DEBUG")
     setup_logging(LoggingConfig(level=log_levels[verbose]))
+
+
+if __name__ == "__main__":
+    app(prog_name="fw")  # pragma: no cover

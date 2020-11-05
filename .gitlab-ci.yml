@@ -1,8 +1,43 @@
 stages:
   - test
   - tag
+  - build
+  - publish
 
 include:
   - project: flywheel-io/tools/etc/ci-templates
     file: common.yml
     ref: master
+
+build:
+  stage: build
+  only:
+    - master
+    - tags
+  image: flywheel/python-slim
+  cache:
+    key: build
+    paths:
+      - dist/cache
+  script:
+    - ./make.sh linux-x86_64 darwin-x86_64
+  artifacts:
+    paths:
+      - dist/archives/
+    expire_in: 1 hour
+
+publish:
+  stage: publish
+  only:
+    - master
+    - tags
+  image: google/cloud-sdk:315.0.0-alpine
+  variables:
+    DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
+  script:
+    - echo "${GCLOUD_SERVICE_KEY_BASE64}" | base64 -d > "./gcloud-service-key.json"
+    - gcloud auth activate-service-account --key-file "./gcloud-service-key.json"
+    # upload dist archives
+    - gsutil -h "Cache-Control:no-cache,max-age=0" cp dist/archives/* "$DESTINATION"
+    # set public access on uploaded objects
+    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"
