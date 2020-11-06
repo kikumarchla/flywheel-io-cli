@@ -5,7 +5,7 @@ import typing as t
 import requests
 import typer
 
-log = logging.getLogger()
+log = logging.getLogger(__name__)
 
 
 def requests_http_error_handler(  # pylint: disable=unused-argument
@@ -24,7 +24,7 @@ def requests_http_error_handler(  # pylint: disable=unused-argument
 def requests_connection_error_handler(  # pylint: disable=unused-argument
     ctx: typer.Context, exc: requests.ConnectionError
 ) -> None:
-    """Handler ConntectionErrors."""
+    """Handle ConntectionErrors."""
     msg = "Connection error."
     log.debug(msg, exc_info=True)
     typer.secho(f"ERROR: {msg} Details: {exc}", fg=typer.colors.RED)

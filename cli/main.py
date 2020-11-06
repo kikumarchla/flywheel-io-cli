@@ -17,7 +17,7 @@ from fw_logging import LoggingConfig, setup_logging
 
 from cli import __version__
 from cli.base import App, Context
-from cli.commands import auth, ls
+from cli.commands import auth, ls, update
 from cli.errors import exception_handlers
 from cli.state import update_state
 
@@ -29,6 +29,7 @@ app.add_command(auth.login, name="login")
 app.add_command(auth.logout, name="logout")
 app.add_command(auth.status, name="status")
 app.add_command(ls.command, name="ls")
+app.add_command(update.command, name="update")
 
 
 # Add exception handlers

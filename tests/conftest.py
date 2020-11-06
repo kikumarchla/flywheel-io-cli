@@ -1,6 +1,8 @@
 """Pytest config defining fixtures used by test modules."""
 # pylint: disable=missing-function-docstring,invalid-name,unused-argument,redefined-outer-name
 import os
+import shlex
+import textwrap
 
 import pytest
 from typer.testing import CliRunner
@@ -30,8 +32,12 @@ def run(env):
     load_config.cache_clear()
     cli_runner = CliRunner(mix_stderr=False)
 
-    def invoke(*args):
-        return cli_runner.invoke(app, args=args)
+    def invoke(cmd, **kwargs):
+        return cli_runner.invoke(app, args=shlex.split(cmd), **kwargs)
 
     with cli_runner.isolated_filesystem():
         yield invoke
+
+
+def format_output(expected):
+    return textwrap.dedent(expected).lstrip()

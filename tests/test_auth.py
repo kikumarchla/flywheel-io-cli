@@ -19,7 +19,7 @@ def test_login_w_valid_api_key(run, server):
     )
     server.add_response("/api/users/self", {"firstname": "Foo", "lastname": "Bar"})
 
-    result = run("login", api_key)
+    result = run(f"login {api_key}")
 
     assert result.exit_code == 0
     assert result.stdout == ("Logged in with user api key\n" "Username: Foo Bar\n")
@@ -45,7 +45,7 @@ def test_login_error_handling(side_effect, expected_output, run, mocker):
         side_effect=side_effect,
     )
 
-    result = run("login", "foo:bar")
+    result = run("login foo:bar")
 
     assert result.exit_code == 1
     assert result.stdout == expected_output
@@ -56,7 +56,7 @@ def test_login_w_invalid_api_key(run, server):
     api_key = f"localhost:{server.port}:key"
     server.add_response("/api/auth/status", status=401)
 
-    result = run("login", api_key)
+    result = run(f"login {api_key}")
 
     assert result.exit_code == 1
     assert result.stdout == (
@@ -87,7 +87,7 @@ def test_login_w_valid_device_key(run, server):
             "type": "importer",
         },
     )
-    result = run("login", api_key)
+    result = run(f"login {api_key}")
 
     assert result.exit_code == 0
     assert result.stdout == (
