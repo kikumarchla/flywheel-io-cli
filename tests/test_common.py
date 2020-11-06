@@ -1,11 +1,10 @@
 """Test all command related functionalities."""
 # pylint: disable=missing-function-docstring
-import textwrap
-
 from typer.testing import CliRunner
 
 from cli import __version__
 from cli.base import App
+from conftest import format_output
 
 
 def test_help(run):
@@ -61,7 +60,7 @@ def test_deprecated_command_w_help():
 
     Flywheel CLI {__version__}
     """
-    assert result.output == textwrap.dedent(expected).lstrip()
+    assert result.output == format_output(expected)
 
 
 def test_deprecated_command_wo_help():
@@ -91,7 +90,7 @@ def test_deprecated_command_wo_help():
 
     Flywheel CLI {__version__}
     """
-    assert result.output == textwrap.dedent(expected).lstrip()
+    assert result.output == format_output(expected)
 
 
 def test_help_w_arguments():
@@ -121,4 +120,4 @@ def test_help_w_arguments():
 
     Flywheel CLI {__version__}
     """
-    assert result.output == textwrap.dedent(expected).lstrip()
+    assert result.output == format_output(expected)

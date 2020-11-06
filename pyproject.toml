@@ -16,6 +16,7 @@ typer = {extras = ["all"], version = "^0.3.2"}
 
 fw-core-client = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"}
 fw-logging = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"}
+semver = "^2.13.0"
 
 [tool.poetry.dev-dependencies]
 isort = "^4.3.21"

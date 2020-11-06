@@ -31,7 +31,7 @@ def test_ls_interactive_mode(run, server, mocker):
         method="POST",
     )
 
-    result = run("ls", "fw://foo")
+    result = run("ls fw://foo")
 
     assert result.exit_code == 0
     assert result.output == "2020-01-01 00:00  Foo Bar\n2020-01-01 00:00  foo.txt\n"
@@ -63,7 +63,7 @@ def test_ls_non_interactive_mode(run, server, mocker):
         method="POST",
     )
 
-    result = run("--no-interaction", "ls", "fw://foo")
+    result = run("--no-interaction ls fw://foo")
 
     assert result.exit_code == 0
     assert result.output == "2020-01-01 00:00  Foo Bar\n2020-01-01 00:00  foo.txt\n"

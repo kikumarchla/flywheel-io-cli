@@ -23,6 +23,7 @@ $ fw [OPTIONS] COMMAND [ARGS]...
 * `logout`: Logout and remove saved api key.
 * `status`: Display login status.
 * `ls`: List flywheel containers/files command.
+* `update`: Update CLI itself.
 
 ## `fw login`
 
@@ -83,6 +84,30 @@ $ fw ls [OPTIONS] PATH
 **Arguments**:
 
 * `PATH`: [required]
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+## `fw update`
+
+Update CLI itself.
+
+Update to the latest version that compatible with Flywheel Core
+if no version specified or update to a specific version.
+
+IMPORTANT that specifying the version manually may result
+compatibility issues.
+
+**Usage**:
+
+```console
+$ fw update [OPTIONS] [VERSION]
+```
+
+**Arguments**:
+
+* `[VERSION]`: The version to update to. Defaults to less than equal to Flyhweel Core MINOR.MAJOR.
 
 **Options**:
 
