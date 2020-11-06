@@ -47,9 +47,9 @@ def version_callback(value: bool) -> None:
 
 
 @app.callback()
-def callback(
+def callback(  # pylint: disable=unused-argument
     ctx: Context,
-    no_interaction: bool = typer.Option(  # pylint: disable=unused-argument
+    no_interaction: bool = typer.Option(
         False,
         "-I",
         "--no-interaction",

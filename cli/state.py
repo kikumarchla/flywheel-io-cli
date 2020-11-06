@@ -10,8 +10,8 @@ from cli.base import Context
 class State:
     """Global CLI state."""
 
-    no_interaction: bool = False
     command: t.Optional[str] = None
+    no_interaction: bool = False
 
 
 state = State()

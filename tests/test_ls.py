@@ -1,14 +1,10 @@
 """Test ls command."""
-# pylint: disable=missing-function-docstring
+# pylint: disable=missing-function-docstring,unused-argument
 
 import typer
 
-from cli.config import Config, save_config
 
-
-def test_ls_interactive_mode(run, server, mocker):
-    api_key = f"localhost:{server.port}:key"
-    save_config(Config(api_key=api_key))
+def test_ls_interactive_mode(run, config, server, mocker):
     echo_via_pager_mock = mocker.patch.object(
         typer, "echo_via_pager", wraps=typer.echo_via_pager
     )
@@ -38,9 +34,7 @@ def test_ls_interactive_mode(run, server, mocker):
     assert echo_via_pager_mock.call_count == 1
 
 
-def test_ls_non_interactive_mode(run, server, mocker):
-    api_key = f"localhost:{server.port}:key"
-    save_config(Config(api_key=api_key))
+def test_ls_non_interactive_mode(run, config, server, mocker):
     echo_via_pager_mock = mocker.patch.object(
         typer, "echo_via_pager", wraps=typer.echo_via_pager
     )
@@ -68,3 +62,10 @@ def test_ls_non_interactive_mode(run, server, mocker):
     assert result.exit_code == 0
     assert result.output == "2020-01-01 00:00  Foo Bar\n2020-01-01 00:00  foo.txt\n"
     assert echo_via_pager_mock.call_count == 0
+
+
+def test_ls_not_logged_in(run):
+    result = run("ls fw://foo")
+
+    assert result.exit_code == 1
+    assert result.output == "ERROR: Not logged in.\n"

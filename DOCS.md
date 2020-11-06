@@ -19,33 +19,39 @@ $ fw [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
-* `login`: Login to Flywheel and save api key.
-* `logout`: Logout and remove saved api key.
-* `status`: Display login status.
+* `login`: Login to Flywheel and save as a login...
+* `logout`: Remove currently active/specified/all login...
+* `status`: Display information about the currently...
 * `ls`: List flywheel containers/files command.
 * `update`: Update CLI itself.
 
 ## `fw login`
 
-Login to Flywheel and save api key.
+Login to Flywheel and save as a login profile.
+
+When using an existing profile then that profile
+will be activated and this command won't ask for
+an api key otherwise a new login profile will be
+created and saved with the specified name.
+The default profile name is `default`.
+
+Use the FW_CLI_API_KEY environment variable to skip prompt.
 
 **Usage**:
 
 ```console
-$ fw login [OPTIONS] API_KEY
+$ fw login [OPTIONS]
 ```
-
-**Arguments**:
-
-* `API_KEY`: [required]
 
 **Options**:
 
+* `-p, --profile NAME`: Login profile name.  [default: default]
+* `-l, --list`: List available login profiles.
 * `--help`: Show this message and exit.
 
 ## `fw logout`
 
-Logout and remove saved api key.
+Remove currently active/specified/all login profile(s).
 
 **Usage**:
 
@@ -55,11 +61,13 @@ $ fw logout [OPTIONS]
 
 **Options**:
 
+* `-p, --profile NAME`: Login profile name.
+* `--all`: Remove all login profiles.
 * `--help`: Show this message and exit.
 
 ## `fw status`
 
-Display login status.
+Display information about the currently active login profile.
 
 **Usage**:
 
