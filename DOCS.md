@@ -86,12 +86,12 @@ List flywheel containers/files command.
 **Usage**:
 
 ```console
-$ fw ls [OPTIONS] PATH
+$ fw ls [OPTIONS] [PATH]
 ```
 
 **Arguments**:
 
-* `PATH`: [required]
+* `[PATH]`
 
 **Options**:
 
