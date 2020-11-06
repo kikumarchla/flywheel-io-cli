@@ -8,15 +8,16 @@ license = "MIT"
 [tool.poetry.dependencies]
 python = "^3.8"
 
+memoization = "^0.3.1"
 pydantic = "^1.6.1"
 pyyaml = "^5.3.1"
 requests = "^2.24.0"
+semver = "^2.13.0"
 tabulate = "^0.8.7"
 typer = {extras = ["all"], version = "^0.3.2"}
 
 fw-core-client = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"}
 fw-logging = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"}
-semver = "^2.13.0"
 
 [tool.poetry.dev-dependencies]
 isort = "^4.3.21"

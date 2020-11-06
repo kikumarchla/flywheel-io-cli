@@ -13,7 +13,7 @@ from cli.update import iter_versions
 
 
 @pytest.fixture(scope="function", autouse=True)
-def install_dir_mock(run, config):  # pylint: disable=unused-argument
+def install_dir_mock(run, as_user):  # pylint: disable=unused-argument
     # NOTE: the run fixture provides filesystem isolation for the tests
     config = load_config()
     config.install_dir = Path("./fw_install").as_posix()

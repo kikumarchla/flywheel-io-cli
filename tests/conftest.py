@@ -14,6 +14,22 @@ from cli.models import Login
 pytest_plugins = "fw_http_testserver"
 
 
+AUTH_STATUS_USER = dict(
+    is_device=False,
+    origin=dict(type="user", id="user@flywheel.io"),
+    roles=["site_admin"],
+    user_id="user@flywheel.io",
+    user_is_admin=True,
+)
+
+
+USER_INFO = dict(
+    email="user@flywheel.io",
+    firstname="Foo",
+    lastname="Bar",
+)
+
+
 @pytest.fixture(scope="function")
 def env(mocker):
     mocker.patch.dict(
@@ -41,14 +57,16 @@ def run(env):
 
 
 @pytest.fixture(scope="function")
-def config(server):
+def as_user(server):
     site = f"localhost:{server.port}"
     config = Config(
         profile="default",
         logins=dict(default=create_login_profile(site=site, api_key=f"{site}:key")),
     )
     save_config(config)
-    return config
+    server.add_response("/api/auth/status", AUTH_STATUS_USER)
+    server.add_response("/api/users/self", USER_INFO)
+    return USER_INFO
 
 
 def create_login_profile(**kwargs):
@@ -57,14 +75,10 @@ def create_login_profile(**kwargs):
         api_key="host:key",
         api_version="0.1.0",
         auth_status=dict(
-            is_admin=True,
-            is_device=False,
-            info=dict(
-                email="user@flywheel.io",
-                firstname="Foo",
-                lastname="Bar",
-            ),
-            roles=["site_admin"],
+            is_admin=AUTH_STATUS_USER["user_is_admin"],
+            is_device=AUTH_STATUS_USER["is_device"],
+            info=USER_INFO,
+            roles=AUTH_STATUS_USER["roles"],
         ),
         site="host",
         updated_at=1,

@@ -1,20 +1,10 @@
 """Test authentication related commands."""
 # pylint: disable=missing-function-docstring
-import textwrap
-
 import pytest
 import requests
 
 from cli.config import Config, load_config, save_config
-from conftest import create_login_profile
-
-AUTH_STATUS_USER = dict(
-    is_device=False,
-    origin=dict(type="user", id="user@flywheel.io"),
-    roles=["site_admin"],
-    user_id="user@flywheel.io",
-    user_is_admin=True,
-)
+from conftest import AUTH_STATUS_USER, USER_INFO, create_login_profile, format_output
 
 AUTH_STATUS_DEVICE = dict(
     is_device=True,
@@ -29,17 +19,8 @@ DEVICE_INFO = dict(
     type="reaper",
 )
 
-USER_INFO = dict(
-    email="user@flywheel.io",
-    firstname="Foo",
-    lastname="Bar",
-)
 
 VERSION_RESP = dict(release="0.1.0")
-
-
-def format_output(expected):
-    return textwrap.dedent(expected).lstrip()
 
 
 def format_status_output(profile_name="default", site="host", info=None):
