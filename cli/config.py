@@ -7,7 +7,7 @@ from pathlib import PosixPath
 import yaml
 from pydantic import BaseSettings
 
-from cli import __version__
+from cli import models as m
 
 APP_NAME = "Flywheel CLI"
 
@@ -15,8 +15,9 @@ APP_NAME = "Flywheel CLI"
 class Config(BaseSettings):  # pylint: disable=too-few-public-methods
     """Flywheel CLI configuration."""
 
-    api_key: t.Optional[str]
     install_dir: t.Optional[str]
+    logins: t.Dict[str, m.Login] = {}
+    profile: t.Optional[str]
 
     class Config:  # pylint: disable=too-few-public-methods
         """Enable envvar config using prefix 'FW_CLI_'."""
@@ -26,7 +27,7 @@ class Config(BaseSettings):  # pylint: disable=too-few-public-methods
 
 def get_config_file() -> str:
     """Get config file path."""
-    return os.getenv("FW_CLI_CONFIG_FILE", "~/.config/flywheel/config.yml")
+    return os.getenv("FW_CLI_CONFIG_FILE", "~/.fw/config.yml")
 
 
 @functools.lru_cache()
@@ -46,5 +47,5 @@ def save_config(config: Config) -> None:
     if not path.is_file():
         path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w") as file_obj:
-        yaml.safe_dump(config.dict(exclude_none=True, exclude_unset=True), file_obj)
+        yaml.safe_dump(config.dict(exclude_none=True), file_obj)
     load_config.cache_clear()

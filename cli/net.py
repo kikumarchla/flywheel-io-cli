@@ -14,8 +14,15 @@ from cli.state import state
 def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
     """Get core client instance."""
     config = load_config()
-    api_key = api_key or config.api_key
+    if not api_key and config.profile:
+        # if not api key provided explicitly, try to get one from config
+        login_profile = config.logins.get(config.profile)
+        if login_profile:
+            api_key = login_profile.api_key
+
     if not api_key:
+        # if we still don't have an api key at this point then
+        # fail ultimately
         typer.secho("ERROR: Not logged in.", fg=typer.colors.RED)
         raise typer.Exit(code=1)
 

@@ -7,8 +7,9 @@ import textwrap
 import pytest
 from typer.testing import CliRunner
 
-from cli.config import load_config
+from cli.config import Config, load_config, save_config
 from cli.main import app
+from cli.models import Login
 
 pytest_plugins = "fw_http_testserver"
 
@@ -37,6 +38,40 @@ def run(env):
 
     with cli_runner.isolated_filesystem():
         yield invoke
+
+
+@pytest.fixture(scope="function")
+def config(server):
+    site = f"localhost:{server.port}"
+    config = Config(
+        profile="default",
+        logins=dict(default=create_login_profile(site=site, api_key=f"{site}:key")),
+    )
+    save_config(config)
+    return config
+
+
+def create_login_profile(**kwargs):
+    profile = dict(
+        name="foo",
+        api_key="host:key",
+        api_version="0.1.0",
+        auth_status=dict(
+            is_admin=True,
+            is_device=False,
+            info=dict(
+                email="user@flywheel.io",
+                firstname="Foo",
+                lastname="Bar",
+            ),
+            roles=["site_admin"],
+        ),
+        site="host",
+        updated_at=1,
+    )
+    # override defaults
+    profile.update(kwargs)
+    return Login(**profile)
 
 
 def format_output(expected):

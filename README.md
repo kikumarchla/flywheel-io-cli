@@ -37,7 +37,8 @@ For linux systems glibc 2.19+ is required.
 ## Usage
 
 ```python
-fw login <api-key>
+fw login
+fw status
 ```
 
 ## Development
