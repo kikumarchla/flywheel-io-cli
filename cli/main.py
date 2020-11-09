@@ -13,6 +13,7 @@ if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
 import typing as t
 
 import typer
+import typer.completion
 from fw_logging import LoggingConfig, setup_logging
 
 from cli import __version__
@@ -21,7 +22,7 @@ from cli.commands import auth, ls, update
 from cli.errors import exception_handlers
 from cli.state import update_state
 
-app = App(name="fw")
+app = App(name="fw", add_completion=False)
 
 
 # Add commands
@@ -72,6 +73,14 @@ def callback(  # pylint: disable=unused-argument
         callback=version_callback,
         is_eager=True,
         help="Display this application version.",
+    ),
+    show_completion: bool = typer.Option(
+        None,
+        "--completion",
+        is_flag=True,
+        callback=typer.completion.show_callback,
+        expose_value=False,
+        help="Show completion for the current shell.",
     ),
 ) -> None:
     """Flywheel command line interface."""
