@@ -99,7 +99,7 @@ download_and_extract_archive() {
     mkdir -p "$CACHE_DIR" "$DST_DIR"
 
     SHA256SUM=$(curl -fs --show-error "$BASE_URL/$ARCHIVE_NAME.sha256sum")
-    if  echo "$SHA256SUM $CACHE_DIR/$ARCHIVE_NAME" | sha256sum -c > /dev/null 2>&1; then
+    if  echo "$SHA256SUM $CACHE_DIR/$ARCHIVE_NAME" | shasum -a 256 -c > /dev/null 2>&1; then
         log "Using $ARCHIVE_NAME from cache ..."
     else
         log "Downloading $ARCHIVE_NAME ..."

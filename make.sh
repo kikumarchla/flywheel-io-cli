@@ -130,7 +130,7 @@ create_archive() {
     ARCHIVE_NAME=cli-$CI_COMMIT_REF_NAME-$PLATFORM.tar.gz
     log "Create archive $ARCHIVE_NAME ..."
     tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
-    sha256sum "$ARCHIVES_DIR/$ARCHIVE_NAME" \
+    shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \
         | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum"
     success "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
 }
