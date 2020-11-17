@@ -12,6 +12,7 @@ class State:
 
     command: t.Optional[str] = None
     no_interaction: bool = False
+    verbose: int = 0
 
 
 state = State()
@@ -19,5 +20,6 @@ state = State()
 
 def update_state(ctx: Context) -> None:
     """Update the state according to the given context object."""
-    state.no_interaction = ctx.params.get("no_interaction", False)
     state.command = ctx.command.name
+    state.no_interaction = ctx.params.get("no_interaction", False)
+    state.verbose = ctx.params.get("verbose", 0)

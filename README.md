@@ -51,6 +51,29 @@ poetry install
 pre-commit install
 ```
 
+## Troubleshooting
+
+CLI create separate log file for every run. Available configuration options:
+
+- `FW_CLI_LOG_DIR` log files home dir (default: `~/.fw/logs`)
+- `FW_CLI_LOG_BACKUP_COUNT` number of backups (default: 20)
+
+If something wrong with the output it is suggested to capture the output of the
+CLI using the unix [https://man7.org/linux/man-pages/man1/script.1.html](script(1))
+command and send it to us to help diagnosing any wierd output formatting
+or progress reporting that we can later replay to see exactly what you saw.
+
+```bash
+script -q -e -T cli.out.timing cli.out -c "fw --help"
+```
+
+To replay the output use the Unix
+[https://man7.org/linux/man-pages/man1/scriptreplay.1.html](scriptreplay(1)) command:
+
+```bash
+scriptreplay -T cli.out.timing cli.out
+```
+
 ## License
 
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)

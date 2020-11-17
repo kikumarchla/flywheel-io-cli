@@ -2,6 +2,7 @@
 # pylint: disable=missing-function-docstring
 import hashlib
 import io
+import logging
 import tarfile
 from pathlib import Path
 
@@ -134,7 +135,7 @@ def test_update_using_cache(run, server):
     assert (install_dir / "update/python/install/bin/python3.8").is_file()
 
 
-def test_update_cache_sha256sum_mismatch(run, server):
+def test_update_cache_sha256sum_mismatch(run, server, caplog):
     install_dir = Path(load_config().install_dir)
     # setup cache
     cache_dir = install_dir / "cache"
@@ -154,11 +155,20 @@ def test_update_cache_sha256sum_mismatch(run, server):
         python_sha256sum,
     )
 
-    result = run("-vvv update")
+    with caplog.at_level(logging.DEBUG, logger="cli.update"):
+        result = run("update")
 
     assert result.exit_code == 0
     assert result.output == "Successfully updated CLI to 1.0.0.\n"
-    assert "sha256sum mismatch" in result.stderr
+    assert (
+        "cli.update",
+        logging.DEBUG,
+        (
+            "sha256sum mismatch: "
+            "fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz - "
+            "fw_install/cache/cli-1.0.0-linux-x86_64.tar.gz"
+        ),
+    ) in caplog.record_tuples
     assert (install_dir / "update/lib/cli/PYTHON_VERSION").is_file()
     assert (install_dir / "update/python/install/bin/python3.8").is_file()
 

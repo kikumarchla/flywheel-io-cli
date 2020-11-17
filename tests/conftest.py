@@ -2,6 +2,8 @@
 # pylint: disable=missing-function-docstring,invalid-name,unused-argument,redefined-outer-name
 import os
 import shlex
+import shutil
+import tempfile
 import textwrap
 
 import pytest
@@ -32,28 +34,45 @@ USER_INFO = dict(
 
 @pytest.fixture(scope="function")
 def env(mocker):
+    # make sure to clear config cache
+    load_config.cache_clear()
     mocker.patch.dict(
         os.environ,
         dict(
             fw_core_retry_total="1",
             fw_core_connect_timeout="1",
             FW_CLI_CONFIG_FILE="config.yml",
+            FW_CLI_LOG_DIR="logs",
             FW_CORE_SECURE="false",
         ),
     )
 
 
 @pytest.fixture(scope="function")
-def run(env):
+def isolated_filesystem():
+    """Fixture that creates a temp dir set as the current working dir."""
+    cwd = os.getcwd()
+    t = tempfile.mkdtemp()
+    os.chdir(t)
+    try:
+        yield t
+    finally:
+        os.chdir(cwd)
+        try:
+            shutil.rmtree(t)
+        except (OSError, IOError):
+            pass
+
+
+@pytest.fixture(scope="function")
+def run(env, isolated_filesystem):
     """Fixture that returns a typer.testing.CliRunner instance."""
-    load_config.cache_clear()
     cli_runner = CliRunner(mix_stderr=False)
 
     def invoke(cmd, **kwargs):
         return cli_runner.invoke(app, args=shlex.split(cmd), **kwargs)
 
-    with cli_runner.isolated_filesystem():
-        yield invoke
+    yield invoke
 
 
 @pytest.fixture(scope="function")
