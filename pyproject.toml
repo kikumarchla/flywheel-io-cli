@@ -31,7 +31,7 @@ fw-http-testserver = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-http-te
 typer-cli = "^0.0.11"
 
 [tool.poetry.scripts]
-fw = "cli.main:app"
+fw = "cli.main:main"
 
 [build-system]
 requires = ["poetry>=0.12"]
