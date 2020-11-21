@@ -3,22 +3,23 @@
 import hashlib
 import io
 import logging
+import os
 import tarfile
 from pathlib import Path
 
 import flask
 import pytest
 
-from cli.config import load_config, save_config
+from cli.state import state
 from cli.update import iter_versions
 
 
 @pytest.fixture(scope="function", autouse=True)
-def install_dir_mock(run, as_user):  # pylint: disable=unused-argument
-    # NOTE: the run fixture provides filesystem isolation for the tests
-    config = load_config()
-    config.install_dir = Path("./fw_install").as_posix()
-    save_config(config)
+def install_dir_mock(as_user, mocker):  # pylint: disable=unused-argument
+    mocker.patch.dict(
+        os.environ,
+        dict(FW_CLI_INSTALL_DIR="./install"),
+    )
 
 
 @pytest.fixture(scope="function", autouse=True)
@@ -59,10 +60,11 @@ def create_python_tar():
     return file.getvalue(), sha256_hash.hexdigest()
 
 
-def test_update_no_install_dir_set(run):
-    config = load_config()
-    config.install_dir = None
-    save_config(config)
+def test_update_no_install_dir_set(run, mocker):
+    mocker.patch.dict(
+        os.environ,
+        dict(FW_CLI_INSTALL_DIR=""),
+    )
 
     result = run("update")
 
@@ -83,7 +85,7 @@ def test_update_wo_version(run, server):
 
     assert result.exit_code == 0
     assert result.output == "Successfully updated CLI to 2.1.1.\n"
-    update_dir = Path(load_config().install_dir) / "update"
+    update_dir = state.install_dir / "update"
     assert (update_dir / "lib/cli/PYTHON_VERSION").is_file()
     assert (update_dir / "python/install/bin/python3.8").is_file()
 
@@ -109,9 +111,8 @@ def test_update_already_on_that_verison(run, mocker):
 
 
 def test_update_using_cache(run, server):
-    install_dir = Path(load_config().install_dir)
     # setup cache
-    cache_dir = install_dir / "cache"
+    cache_dir = state.install_dir / "cache"
     cache_dir.mkdir(parents=True)
     cli_tar, cli_sha256sum = create_cli_tar()
     (cache_dir / "cli-1.0.0-linux-x86_64.tar.gz").write_bytes(cli_tar)
@@ -131,14 +132,13 @@ def test_update_using_cache(run, server):
 
     assert result.exit_code == 0
     assert result.output == "Successfully updated CLI to 1.0.0.\n"
-    assert (install_dir / "update/lib/cli/PYTHON_VERSION").is_file()
-    assert (install_dir / "update/python/install/bin/python3.8").is_file()
+    assert (state.install_dir / "update/lib/cli/PYTHON_VERSION").is_file()
+    assert (state.install_dir / "update/python/install/bin/python3.8").is_file()
 
 
 def test_update_cache_sha256sum_mismatch(run, server, caplog):
-    install_dir = Path(load_config().install_dir)
     # setup cache
-    cache_dir = install_dir / "cache"
+    cache_dir = state.install_dir / "cache"
     cache_dir.mkdir(parents=True)
     cli_tar, _ = create_cli_tar()
     (cache_dir / "cli-1.0.0-linux-x86_64.tar.gz").write_bytes(cli_tar)
@@ -160,21 +160,17 @@ def test_update_cache_sha256sum_mismatch(run, server, caplog):
 
     assert result.exit_code == 0
     assert result.output == "Successfully updated CLI to 1.0.0.\n"
+    logs = Path("logs/cli.log").read_text()
     assert (
-        "cli.update",
-        logging.DEBUG,
-        (
-            "sha256sum mismatch: "
-            "fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz - "
-            "fw_install/cache/cli-1.0.0-linux-x86_64.tar.gz"
-        ),
-    ) in caplog.record_tuples
-    assert (install_dir / "update/lib/cli/PYTHON_VERSION").is_file()
-    assert (install_dir / "update/python/install/bin/python3.8").is_file()
+        "sha256sum mismatch: "
+        "fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz - "
+        "install/cache/cli-1.0.0-linux-x86_64.tar.gz"
+    ) in logs
+    assert (state.install_dir / "update/lib/cli/PYTHON_VERSION").is_file()
+    assert (state.install_dir / "update/python/install/bin/python3.8").is_file()
 
 
 def test_update_failure_update_dir_clean_up(run, server):
-    install_dir = Path(load_config().install_dir)
     # setup responses
     cli_tar, _ = create_cli_tar()
     server.add_response("/api/version", dict(release="1.0.0"))
@@ -187,7 +183,7 @@ def test_update_failure_update_dir_clean_up(run, server):
 
     assert result.exit_code == 1
     assert "404 Client Error: NOT FOUND" in result.output
-    assert not (install_dir / "update").exists()
+    assert not (state.install_dir / "update").exists()
 
 
 def test_iter_versions_pagination(server):

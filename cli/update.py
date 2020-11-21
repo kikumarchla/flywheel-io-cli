@@ -54,9 +54,9 @@ main "$@"
 """
 
 
-def update_cli(install_dir: str, version: str) -> None:
+def update_cli(install_path: Path, version: str) -> None:
     """Update/downgrade CLI to the specified version."""
-    install_path: Path = Path(install_dir).expanduser()
+    install_path = install_path.expanduser()
     cache_dir = install_path / "cache"
     bin_dir = install_path / "bin"
     update_dir = install_path / "update"

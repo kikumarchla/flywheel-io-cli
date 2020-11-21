@@ -2,6 +2,10 @@
 
 Flywheel command line interface.
 
+Environment variables:
+- FW_CLI_LOG_DIR: Log directory. [~/.fw/logs]
+- FW_CLI_LOG_BACKUP_COUNT: Keep logs of the previous N execution. [20]
+
 **Usage**:
 
 ```console
@@ -10,6 +14,7 @@ $ fw [OPTIONS] COMMAND [ARGS]...
 
 **Options**:
 
+* `--dotenv PATH`: Dotenv config file to load.  [default: .env]
 * `-I, --no-interaction`: Run in non-interactive mode.
 * `-v, --verbose`: Increase the verbosity of messages.
 * `-V, --version`: Display this application version.
@@ -28,13 +33,13 @@ $ fw [OPTIONS] COMMAND [ARGS]...
 
 Login to Flywheel and save as a login profile.
 
-When using an existing profile then that profile
-will be activated and this command won't ask for
-an api key otherwise a new login profile will be
-created and saved with the specified name.
+When using an existing profile then that profile will be activated
+and this command won't ask for an api key otherwise a new login
+profile will be created and saved with the specified name.
 The default profile name is `default`.
 
-Use the FW_CLI_API_KEY environment variable to skip prompt.
+Environment variables:
+- FW_CLI_API_KEY: api key, skip prompt if specified
 
 **Usage**:
 
@@ -61,7 +66,7 @@ $ fw logout [OPTIONS]
 **Options**:
 
 * `-p, --profile NAME`: Login profile name.
-* `--all`: Remove all login profiles.
+* `-a, --all`: Remove all login profiles.
 * `--help`: Show this message and exit.
 
 ## `fw status`

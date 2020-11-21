@@ -1,5 +1,6 @@
 """Customize Typer/Click."""
 import functools
+import re
 import typing as t
 
 import click
@@ -28,7 +29,9 @@ class App(typer.Typer):
         kwargs["cls"] = functools.partial(
             Group, exception_handlers=self.exception_handlers
         )
-        kwargs.setdefault("context_settings", CONTEXT_SETTINGS)
+        context_settings = CONTEXT_SETTINGS.copy()
+        context_settings.update(kwargs.get("context_settings", {}))
+        kwargs["context_settings"] = context_settings
         super().__init__(*args, **kwargs)
 
     def add_command(
@@ -39,7 +42,9 @@ class App(typer.Typer):
         Make easier to register commands without decorator.
         """
         kwargs["cls"] = Command
-        kwargs.setdefault("context_settings", CONTEXT_SETTINGS)
+        context_settings = CONTEXT_SETTINGS.copy()
+        context_settings.update(kwargs.get("context_settings", {}))
+        kwargs["context_settings"] = context_settings
         return self.command(*args, **kwargs)(func)
 
     def add_exception_handler(
@@ -80,6 +85,21 @@ class Formatter(click.HelpFormatter):
             row[0] = self.option_style(row[0])
             colorized_rows.append(row)
         super().write_dl(colorized_rows, col_max=col_max, col_spacing=col_spacing)
+
+    def write_text(self, text):
+        """Writes re-indented text into the buffer."""
+        text_width = max(self.width - self.current_indent, 11)
+        indent = " " * self.current_indent
+        text = text.replace("\n- ", "\n\n- ")
+        wrapped_text = click.formatting.wrap_text(
+            text,
+            text_width,
+            initial_indent=indent,
+            subsequent_indent=indent,
+            preserve_paragraphs=True,
+        )
+        self.write(re.sub(r"(\n\n)(\s*-)", r"\n\2", wrapped_text))
+        self.write("\n")
 
 
 class Context(click.core.Context):

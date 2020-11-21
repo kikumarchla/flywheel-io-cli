@@ -9,9 +9,10 @@ import textwrap
 import pytest
 from typer.testing import CliRunner
 
-from cli.config import Config, load_config, save_config
+from cli.config import AuthConfig
 from cli.main import app
 from cli.models import Login
+from cli.util import write_json_file
 
 pytest_plugins = "fw_http_testserver"
 
@@ -31,24 +32,25 @@ USER_INFO = dict(
     lastname="Bar",
 )
 
+AUTH_CONFIG_FILE = "./config/auth.json"
+
 
 @pytest.fixture(scope="function")
 def env(mocker):
     # make sure to clear config cache
-    load_config.cache_clear()
     mocker.patch.dict(
         os.environ,
         dict(
-            fw_core_retry_total="1",
-            fw_core_connect_timeout="1",
-            FW_CLI_CONFIG_FILE="config.yml",
+            FW_CORE_RETRY_TOTAL="1",
+            FW_CORE_CONNECT_TIMEOUT="1",
             FW_CLI_LOG_DIR="logs",
+            FW_CLI_CONFIG_DIR="./config",
             FW_CORE_SECURE="false",
         ),
     )
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture(scope="function", autouse=True)
 def isolated_filesystem():
     """Fixture that creates a temp dir set as the current working dir."""
     cwd = os.getcwd()
@@ -78,11 +80,11 @@ def run(env, isolated_filesystem):
 @pytest.fixture(scope="function")
 def as_user(server):
     site = f"localhost:{server.port}"
-    config = Config(
+    auth_config = AuthConfig(
         profile="default",
         logins=dict(default=create_login_profile(site=site, api_key=f"{site}:key")),
     )
-    save_config(config)
+    write_json_file(AUTH_CONFIG_FILE, auth_config.dict())
     server.add_response("/api/auth/status", AUTH_STATUS_USER)
     server.add_response("/api/users/self", USER_INFO)
     return USER_INFO

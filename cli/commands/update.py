@@ -4,8 +4,8 @@ import typing as t
 import typer
 
 from cli import __version__
-from cli.config import load_config
 from cli.net import get_core_client
+from cli.state import state
 from cli.update import get_latest_compatible_version, update_cli
 
 
@@ -27,8 +27,7 @@ def command(
     IMPORTANT that specifying the version manually may result
     compatibility issues.
     """
-    config = load_config()
-    if not config.install_dir:
+    if not state.install_dir:
         typer.secho(
             "ERROR: CLI is not installed using its install script.",
             fg=typer.colors.RED,
@@ -50,6 +49,6 @@ def command(
         typer.echo("Already up to date.")
         raise typer.Exit()
 
-    update_cli(config.install_dir, version)
+    update_cli(state.install_dir, version)
 
     typer.echo(f"Successfully updated CLI to {version}.")

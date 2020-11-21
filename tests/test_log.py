@@ -53,3 +53,16 @@ def test_rollover_logs_zero_backup(isolated_filesystem):
     rollover_logs(log_file, backup_count=0)
 
     assert [f.name for f in log_dir.iterdir()] == ["foo.bar"]
+
+
+def test_common_log_messages(isolated_filesystem, run, mocker):
+    run("login --list")
+    run("status")
+
+    assert "CLI args:" in Path("logs/cli01.log").read_text()
+    latest_log = Path("logs/cli.log").read_text()
+    assert "CLI version:" in latest_log
+    assert "CLI args:" in latest_log
+    assert "Platform:" in latest_log
+    assert "Python version:" in latest_log
+    assert "Python executable:" in latest_log
