@@ -18,6 +18,8 @@ typer = {extras = ["all"], version = "^0.3.2"}
 
 fw-core-client = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"}
 fw-logging = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"}
+orjson = "^3.4.3"
+python-dotenv = "^0.15.0"
 
 [tool.poetry.dev-dependencies]
 isort = "^4.3.21"

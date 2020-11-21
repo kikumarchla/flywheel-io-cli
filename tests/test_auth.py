@@ -3,8 +3,15 @@
 import pytest
 import requests
 
-from cli.config import Config, load_config, save_config
-from conftest import AUTH_STATUS_USER, USER_INFO, create_login_profile, format_output
+from cli.config import AuthConfig
+from cli.util import load_json_file, write_json_file
+from conftest import (
+    AUTH_CONFIG_FILE,
+    AUTH_STATUS_USER,
+    USER_INFO,
+    create_login_profile,
+    format_output,
+)
 
 AUTH_STATUS_DEVICE = dict(
     is_device=True,
@@ -64,7 +71,7 @@ def test_login_persists_login_profile(run, server):
         "Successfully logged in. Details:\n"
         f"{format_status_output(site=host)}"
     )
-    config = load_config()
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile == "default"
     assert config.logins == dict(
         default=dict(
@@ -104,11 +111,12 @@ def test_login_w_custom_profile_name(run, server):
 
 
 def test_login_multiple_profiles(run, server):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="default",
             logins=dict(default=create_login_profile()),
-        )
+        ).dict(),
     )
     host = f"localhost:{server.port}"
     api_key = f"{host}:key"
@@ -124,7 +132,8 @@ def test_login_multiple_profiles(run, server):
         "Successfully logged in. Details:\n"
         f"{format_status_output(profile_name='foo', site=host)}"
     )
-    assert set(load_config().logins.keys()) == {"default", "foo"}
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
+    assert set(config.logins.keys()) == {"default", "foo"}
 
 
 def test_login_w_device_key(run, server):
@@ -159,8 +168,9 @@ def test_login_w_invalid_api_key(run, server):
         "401 Client Error: UNAUTHORIZED for url: "
         "http://localhost:5000/api/auth/status\n"
     )
-    assert load_config().profile is None
-    assert load_config().logins == {}
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
+    assert config.profile is None
+    assert config.logins == {}
 
 
 def test_login_w_invalid_api_key_format(run):
@@ -180,8 +190,9 @@ def test_login_activate_existing_profile(run, server):
     server.add_response("/api/auth/status", AUTH_STATUS_USER)
     server.add_response("/api/users/self", USER_INFO)
 
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="default",
             logins=dict(
                 default=create_login_profile(),
@@ -199,7 +210,7 @@ def test_login_activate_existing_profile(run, server):
                     ),
                 ),
             ),
-        )
+        ).dict(),
     )
 
     result = run("login --profile foo")
@@ -211,7 +222,7 @@ def test_login_activate_existing_profile(run, server):
         f"{format_status_output(profile_name='foo', site=host, info=USER_INFO)}"
     )
     # verify that login info is refreshed
-    config = load_config()
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile == "foo"
     assert config.logins["foo"].auth_status == dict(
         is_admin=True,
@@ -274,13 +285,13 @@ def test_login_error_handling(side_effect, expected_output, run, mocker):
 
     assert result.exit_code == 1
     assert result.output == ("Please enter your api key: \n" f"{expected_output}")
-    assert load_config().profile is None
-    assert load_config().logins == {}
+    assert load_json_file(AUTH_CONFIG_FILE) == {}
 
 
 def test_status_w_device_profile(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="default",
             logins=dict(
                 default=create_login_profile(
@@ -295,7 +306,7 @@ def test_status_w_device_profile(run):
                     )
                 )
             ),
-        )
+        ).dict(),
     )
 
     result = run("status")
@@ -310,11 +321,12 @@ def test_status_w_device_profile(run):
 
 
 def test_status_w_user_profile(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="default",
             logins=dict(default=create_login_profile()),
-        )
+        ).dict(),
     )
 
     result = run("status")
@@ -331,107 +343,114 @@ def test_status_not_logged_in(run):
 
 
 def test_logout_from_default(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="default",
             logins=dict(
                 default=create_login_profile(),
                 foo=create_login_profile(),
             ),
-        )
+        ).dict(),
     )
 
     result = run("logout")
 
     assert result.exit_code == 0
     assert result.output == "Successfully logged out from default profile.\n"
-    config = load_config()
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile is None
     assert set(config.logins.keys()) == {"foo"}
 
 
 def test_logout_from_non_default(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="foo",
             logins=dict(
                 default=create_login_profile(),
                 foo=create_login_profile(),
             ),
-        )
+        ).dict(),
     )
 
     result = run("logout")
 
     assert result.exit_code == 0
     assert result.output == "Successfully logged out from foo profile.\n"
-    config = load_config()
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile == "default"
     assert set(config.logins.keys()) == {"default"}
 
 
 def test_logout_from_non_default_no_default(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="foo",
             logins=dict(
                 foo=create_login_profile(),
                 bar=create_login_profile(),
             ),
-        )
+        ).dict(),
     )
 
     result = run("logout")
 
     assert result.exit_code == 0
     assert result.output == "Successfully logged out from foo profile.\n"
-    config = load_config()
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile is None
     assert set(config.logins.keys()) == {"bar"}
 
 
 def test_logout_from_non_active_one(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="bar",
             logins=dict(
                 default=create_login_profile(),
                 foo=create_login_profile(),
                 bar=create_login_profile(),
             ),
-        )
+        ).dict(),
     )
 
     result = run("logout --profile foo")
 
     assert result.exit_code == 0
     assert result.output == "Successfully logged out from foo profile.\n"
-    config = load_config()
+    config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile == "bar"
     assert set(config.logins.keys()) == {"default", "bar"}
 
 
 def test_logout_from_non_existent_profile(run):
-    config = Config(
+    config_before = AuthConfig(
         profile="default",
         logins=dict(default=create_login_profile()),
     )
-    save_config(config)
+    write_json_file(AUTH_CONFIG_FILE, config_before.dict())
 
     result = run("logout --profile foo")
 
-    assert result.exit_code == 2
+    assert result.exit_code == 1
     assert result.output == "ERROR: No profile with name: foo.\n"
     # config not touched
-    assert load_config() == config
+    config_after = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
+    assert config_before == config_after
 
 
 def test_logout_no_active_profile(run):
-    config = Config(
-        profile=None,
-        logins=dict(foo=create_login_profile()),
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
+            profile=None,
+            logins=dict(foo=create_login_profile()),
+        ).dict(),
     )
-    save_config(config)
 
     result = run("logout")
 
@@ -440,29 +459,30 @@ def test_logout_no_active_profile(run):
 
 
 def test_logout_from_all_profile(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="bar",
             logins=dict(
                 default=create_login_profile(),
                 foo=create_login_profile(),
                 bar=create_login_profile(),
             ),
-        )
+        ).dict(),
     )
 
     result = run("logout --all")
 
     assert result.exit_code == 0
     assert result.output == "Removed all login profiles.\n"
-    config = load_config()
-    assert config.profile is None
-    assert config.logins == {}
+    config = load_json_file(AUTH_CONFIG_FILE)
+    assert config == {}
 
 
 def test_login_list_profiles(run):
-    save_config(
-        Config(
+    write_json_file(
+        AUTH_CONFIG_FILE,
+        AuthConfig(
             profile="foo",
             logins=dict(
                 default=create_login_profile(),
@@ -479,7 +499,7 @@ def test_login_list_profiles(run):
                     )
                 ),
             ),
-        )
+        ).dict(),
     )
 
     result = run("login --list")
@@ -488,9 +508,9 @@ def test_login_list_profiles(run):
     expected = """
     Name     Site    Name          Type
     -------  ------  ------------  ------  --------
-    bar      host    Dicom Reaper  device
     default  host    Foo Bar       user
     foo      host2   Foo Bar       user    (active)
+    bar      host    Dicom Reaper  device
     """
     assert result.output == format_output(expected)
 

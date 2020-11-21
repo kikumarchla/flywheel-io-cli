@@ -7,18 +7,15 @@ from fw_core_client import get_client as get_core_client_
 from fw_http_client import get_client as get_http_client_
 
 from cli import __version__
-from cli.config import APP_NAME, load_config
+from cli.config import APP_NAME
 from cli.state import state
 
 
 def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
     """Get core client instance."""
-    config = load_config()
-    if not api_key and config.profile:
+    if not api_key and state.auth_config.active_login:
         # if not api key provided explicitly, try to get one from config
-        login_profile = config.logins.get(config.profile)
-        if login_profile:
-            api_key = login_profile.api_key
+        api_key = state.auth_config.active_login.api_key
 
     if not api_key:
         # if we still don't have an api key at this point then

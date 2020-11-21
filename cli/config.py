@@ -1,61 +1,53 @@
 """Flywheel CLI config module."""
-import functools
-import os
 import typing as t
 from pathlib import Path
 
-import yaml
-from pydantic import BaseSettings, validator
+from pydantic import (  # pylint: disable=no-name-in-module
+    BaseModel,
+    BaseSettings,
+    Field,
+    validator,
+)
 
 from cli import models as m
+from cli.util import user_config_dir
 
 APP_NAME = "Flywheel CLI"
+ENV_PREFIX = "FW_CLI_"
+DEFAULT_CONFIG_DIR = user_config_dir("flywheel")
 
 
 class Config(BaseSettings):  # pylint: disable=too-few-public-methods
     """Flywheel CLI configuration."""
 
-    install_dir: t.Optional[str]
-    logins: t.Dict[str, m.Login] = {}
-    profile: t.Optional[str]
-    log_dir: Path = Path("~/.fw/logs")
-    log_backup_count: int = 20
-
-    class Config:  # pylint: disable=too-few-public-methods
-        """Enable envvar config using prefix 'FW_CLI_'."""
-
-        env_prefix = "fw_cli_"
+    log_dir: Path = Field(Path("~/.fw/logs"), description="Log directory.")
+    log_backup_count: int = Field(
+        20,
+        description="Keep logs of the previous N execution.",
+    )
 
     @validator("log_dir")
     @classmethod
     def log_dir_validator(cls, value):
         """Expand user and create directory."""
         log_dir = Path(value).expanduser().resolve()
-        log_dir.mkdir(exist_ok=True)
         return log_dir
 
+    class Config:  # pylint: disable=too-few-public-methods
+        """Enable envvar config using prefix the common prefix."""
 
-def get_config_file() -> str:
-    """Get config file path."""
-    return os.getenv("FW_CLI_CONFIG_FILE", "~/.fw/config.yml")
-
-
-@functools.lru_cache()
-def load_config() -> Config:
-    """Load and return configuration."""
-    path = Path(get_config_file()).expanduser()
-    config: t.Dict[str, t.Any] = {}
-    if path.is_file():
-        with open(path) as file_obj:
-            config = yaml.safe_load(file_obj) or {}
-    return Config(**config)
+        env_prefix = ENV_PREFIX
 
 
-def save_config(config: Config) -> None:
-    """Save configuration to the config file."""
-    path = Path(get_config_file()).expanduser()
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as file_obj:
-        yaml.safe_dump(yaml.safe_load(config.json(exclude_none=True)), file_obj)
-    load_config.cache_clear()
+class AuthConfig(BaseModel):  # pylint: disable=too-few-public-methods
+    """Auth configuration."""
+
+    profile: t.Optional[str]
+    logins: t.Dict[str, m.Login] = Field(default_factory=dict)
+
+    @property
+    def active_login(self) -> t.Optional[m.Login]:
+        """Get active login."""
+        if self.profile:
+            return self.logins.get(self.profile)
+        return None

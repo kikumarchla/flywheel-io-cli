@@ -7,6 +7,7 @@ from fw_logging import LoggingConfig, get_log_config
 
 def configure_logging(log_file: Path) -> None:
     """Configure logging with filehandler."""
+    log_file.parent.mkdir(parents=True, exist_ok=True)
     log_config = get_log_config(LoggingConfig(level="DEBUG", use_colors=False))
     log_config["handlers"]["default"] = {
         "formatter": "default",

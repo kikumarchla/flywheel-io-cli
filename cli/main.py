@@ -12,7 +12,6 @@ if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
 
 import logging
 import logging.config
-import time
 import typing as t
 
 import typer
@@ -21,10 +20,11 @@ import typer.completion
 from cli import __version__
 from cli.base import App, Context
 from cli.commands import auth, ls, update
-from cli.config import load_config
+from cli.config import Config
 from cli.errors import exception_handlers
 from cli.log import configure_logging, rollover_logs
-from cli.state import update_state
+from cli.state import state, update_state
+from cli.util import document_settings
 
 log = logging.getLogger(__name__)
 
@@ -53,9 +53,16 @@ def version_callback(value: bool) -> None:
     raise typer.Exit()
 
 
+@document_settings(Config)
 @app.callback()
-def callback(  # pylint: disable=unused-argument
+def callback(  # pylint: disable=unused-argument, too-many-arguments
     ctx: Context,
+    dotenv: t.Optional[str] = typer.Option(
+        ".env",
+        "--dotenv",
+        metavar="PATH",
+        help="Dotenv config file to load.",
+    ),
     no_interaction: bool = typer.Option(
         False,
         "-I",
@@ -92,18 +99,8 @@ def callback(  # pylint: disable=unused-argument
     """Flywheel command line interface."""
     update_state(ctx)
 
-
-def main():
-    """Main entrypoint of CLI.
-
-    Configure logging and rollover existing logs and log some
-    useful debug information before calling Typer App instance.
-    """
-    start = time.time()
-    config = load_config()
-
-    log_file = config.log_dir / "cli.log"
-    rollover_logs(log_file, backup_count=config.log_backup_count)
+    log_file = state.config.log_dir / "cli.log"
+    rollover_logs(log_file, backup_count=state.config.log_backup_count)
     configure_logging(log_file)
 
     log.info(f"CLI version: {__version__}")
@@ -113,13 +110,6 @@ def main():
     log.info(f"Python version: {python_version}")
     log.info(f"Python executable: {sys.executable}")
 
-    try:
-        app(prog_name="fw")
-    except SystemExit as exc:
-        log.info(f"CLI execution time: {time.time() - start}s")
-        log.info(f"CLI exit code: {exc.code}")
-        raise
-
 
 if __name__ == "__main__":
-    main()  # pragma: no cover
+    app(prog_name="fw")  # pragma: no cover
