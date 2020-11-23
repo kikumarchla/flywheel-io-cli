@@ -124,7 +124,7 @@ pydantic = "^1.6.1"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"
 reference = "master"
-resolved_reference = "fb821411ee1259faec2b63b50601ea24e650ec0a"
+resolved_reference = "649d254578a57a4a8fa134aa7f5aff72967e237e"
 
 [[package]]
 name = "fw-http-client"
