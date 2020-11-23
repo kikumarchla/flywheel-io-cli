@@ -27,7 +27,6 @@ Example:
 export PIP_CACHE_DIR=dist/cache/pip
 # enable caching
 export PIP_NO_CACHE_DIR=""
-APK_CACHE_DIR=dist/cache/apk
 ARCHIVES_DIR=dist/archives
 WHEEL_CACHE_DIR=dist/cache/wheels
 CI_COMMIT_REF_NAME=${CI_COMMIT_REF_NAME:-local}
@@ -40,7 +39,7 @@ main() {
     if [ -d "$ARCHIVES_DIR" ]; then
         rm -r "$ARCHIVES_DIR"
     fi
-    mkdir -p "$APK_CACHE_DIR" "$ARCHIVES_DIR" "$PIP_CACHE_DIR" "$WHEEL_CACHE_DIR"
+    mkdir -p "$ARCHIVES_DIR" "$PIP_CACHE_DIR" "$WHEEL_CACHE_DIR"
 
     build_cli_wheel
 
