@@ -124,7 +124,7 @@ pydantic = "^1.6.1"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"
 reference = "master"
-resolved_reference = "6d96561da3d59fd023e93a9111b6e8e165033d65"
+resolved_reference = "fb821411ee1259faec2b63b50601ea24e650ec0a"
 
 [[package]]
 name = "fw-http-client"
@@ -144,7 +144,7 @@ requests = "^2.24.0"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-client"
 reference = "master"
-resolved_reference = "7337866087eeec197225d979a002b83bc9f42212"
+resolved_reference = "288a7a9d3d3a1e7d69e021a065c29cbc07818039"
 
 [[package]]
 name = "fw-http-testserver"
@@ -164,7 +164,7 @@ requests = "^2.24.0"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-http-testserver"
 reference = "master"
-resolved_reference = "e045c19d896fd265076406edf938b156a0255705"
+resolved_reference = "6ab5d1f9c113776cac78b22676f43a048b2c427d"
 
 [[package]]
 name = "fw-logging"
@@ -183,7 +183,7 @@ pydantic = "^1.6.1"
 type = "git"
 url = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"
 reference = "master"
-resolved_reference = "d83c2689a9080bafa273f280324388508411fd2e"
+resolved_reference = "fc68ed316be2eba041fd8f1f51afef2e01d7a178"
 
 [[package]]
 name = "idna"
