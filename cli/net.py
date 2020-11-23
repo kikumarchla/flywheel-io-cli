@@ -28,6 +28,7 @@ def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
         client_version=__version__,
         client_info=dict(command=state.command),
         api_key=api_key,
+        headers={"X-Accept-Feature": "Subject-Container"},
     )
 
 
