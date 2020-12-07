@@ -21,10 +21,6 @@ class Config(BaseSettings):  # pylint: disable=too-few-public-methods
     """Flywheel CLI configuration."""
 
     log_dir: Path = Field(Path("~/.fw/logs"), description="Log directory.")
-    log_backup_count: int = Field(
-        20,
-        description="Keep logs of the previous N execution.",
-    )
 
     @validator("log_dir")
     @classmethod

@@ -134,7 +134,6 @@ def test_load_dotenv_default_path(isolated_filesystem, run, mocker):
     mocker.patch.dict(os.environ, env_copy, clear=True)
     dotenv = """
     FW_CLI_LOG_DIR=foo
-    FW_CLI_LOG_BACKUP_COUNT=300
     FW_CORE_SECURE=false
     """
     Path(".env").write_text(format_output(dotenv))
@@ -142,9 +141,7 @@ def test_load_dotenv_default_path(isolated_filesystem, run, mocker):
     run("status")
 
     assert state.config.log_dir == Path(isolated_filesystem) / "foo"
-    assert state.config.log_backup_count == 300
     assert os.environ.get("FW_CLI_LOG_DIR") == "foo"
-    assert os.environ.get("FW_CLI_LOG_BACKUP_COUNT") == "300"
     # non cli env variables also loaded
     assert os.environ.get("FW_CORE_SECURE") == "false"
 

@@ -11,18 +11,17 @@ if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
     sys.path.insert(0, vendor.as_posix())
 
 import logging
-import logging.config
 import typing as t
 
 import typer
 import typer.completion
+from fw_logging import setup_logging
 
 from cli import __version__
 from cli.base import App, Context
 from cli.commands import auth, ls, update
 from cli.config import Config
 from cli.errors import exception_handlers
-from cli.log import configure_logging, rollover_logs
 from cli.state import state, update_state
 from cli.util import document_settings
 
@@ -99,9 +98,10 @@ def callback(  # pylint: disable=unused-argument, too-many-arguments
     """Flywheel command line interface."""
     update_state(ctx)
 
-    log_file = state.config.log_dir / "cli.log"
-    rollover_logs(log_file, backup_count=state.config.log_backup_count)
-    configure_logging(log_file)
+    # setup logging
+    state.config.log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = state.config.log_dir / "log.txt"
+    setup_logging(level="DEBUG", handler="file", filename=log_file)
 
     log.info(f"CLI version: {__version__}")
     log.info(f"CLI args: {sys.argv}")

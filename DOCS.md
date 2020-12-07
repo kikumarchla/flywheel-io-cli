@@ -4,7 +4,6 @@ Flywheel command line interface.
 
 Environment variables:
 - FW_CLI_LOG_DIR: Log directory. [~/.fw/logs]
-- FW_CLI_LOG_BACKUP_COUNT: Keep logs of the previous N execution. [20]
 
 **Usage**:
 
