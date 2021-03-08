@@ -97,9 +97,18 @@ def test_update_wo_version_no_match(run, server):
     result = run("update")
 
     assert result.exit_code == 1
-    assert (
-        result.output == "ERROR: No matching version found for Flywheel Core 0.1.0.\n"
-    )
+    expected = "ERROR: No matching version found for Flywheel Core 0.1.0.\n"
+    assert result.output == expected
+
+
+def test_update_core_version_is_unknown(run, server):
+    server.add_response("/api/version", dict(release=None))
+
+    result = run("update")
+
+    assert result.exit_code == 1
+    expected = "ERROR: Could not determine Flywheel Core version.\n"
+    assert result.output == expected
 
 
 def test_update_already_on_that_verison(run, mocker):
@@ -183,7 +192,7 @@ def test_update_failure_update_dir_clean_up(run, server):
     result = run("update")
 
     assert result.exit_code == 1
-    assert "404 Client Error: NOT FOUND" in result.output
+    assert "404 NOT FOUND" in result.output
     assert not (INSTALL_DIR / "update").exists()
 
 

@@ -4,12 +4,17 @@ stages:
   - build
   - publish
   - update
+  - trigger
+
+variables:
+  SKIP_COMPONENT_DEPLOY: "true"
 
 include:
   - project: flywheel-io/tools/etc/ci-templates
     file: app.yml
     ref: master
 
+# TODO merge build and publish jobs
 build:
   image: flywheel/ci-slim
   stage: build

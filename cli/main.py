@@ -5,6 +5,7 @@ import sys  # isort:skip
 from pathlib import Path  # isort:skip
 
 if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
+    __package__ = "cli"  # pylint: disable=redefined-builtin
     lib = Path(__file__).parent.parent
     vendor = lib / "vendor"
     sys.path.insert(0, lib.as_posix())
@@ -17,13 +18,13 @@ import typer
 import typer.completion
 from fw_logging import setup_logging
 
-from cli import __version__
-from cli.base import App, Context
-from cli.commands import auth, ls, update
-from cli.config import Config
-from cli.errors import exception_handlers
-from cli.state import state, update_state
-from cli.util import document_settings
+from . import __version__
+from .base import App, Context, Exit
+from .commands import auth, ls, update
+from .config import Config
+from .errors import exception_handlers
+from .state import state, update_state
+from .utils import document_settings
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def version_callback(value: bool) -> None:
         return
     version = typer.style(__version__, fg=typer.colors.CYAN)
     typer.echo(f"Flywheel CLI version: {version}")
-    raise typer.Exit()
+    raise Exit()
 
 
 @document_settings(Config)

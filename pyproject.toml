@@ -1,35 +1,34 @@
 [tool.poetry]
 name = "cli"
 version = "0.1.0"
-description = "Package description."
+description = "Flywheel Command Line Interface."
 authors = ["Flywheel <support@flywheel.io>"]
 license = "MIT"
 
 [tool.poetry.dependencies]
 python = "^3.8"
 
+fw-core-client = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"}
+fw-http-client = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-http-client"}
+fw-logging = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"}
 memoization = "^0.3.1"
+orjson = "^3.4.3"
 pydantic = "^1.6.1"
+python-dotenv = "^0.15.0"
 pyyaml = "^5.3.1"
 requests = "^2.24.0"
 semver = "^2.13.0"
 tabulate = "^0.8.7"
 typer = {extras = ["all"], version = "^0.3.2"}
 
-fw-core-client = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-core-client"}
-fw-logging = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-logging"}
-orjson = "^3.4.3"
-python-dotenv = "^0.15.0"
-
 [tool.poetry.dev-dependencies]
+fw-http-testserver = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-http-testserver"}
 isort = "^4.3.21"
 mypy = "^0.782"
 pylint = "^2.6.0"
 pytest = "^6.0.2"
 pytest-cov = "^2.10.1"
 pytest-mock = "^3.3.1"
-
-fw-http-testserver = {git = "https://gitlab.com/flywheel-io/tools/lib/fw-http-testserver"}
 typer-cli = "^0.0.11"
 
 [tool.poetry.scripts]

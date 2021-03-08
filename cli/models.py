@@ -2,7 +2,7 @@
 # pylint: disable=too-few-public-methods
 import typing as t
 
-from pydantic import BaseModel  # pylint: disable=no-name-in-module
+from pydantic import BaseModel
 
 CommandFunctionType = t.TypeVar("CommandFunctionType", bound=t.Callable[..., t.Any])
 

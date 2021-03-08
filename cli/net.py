@@ -1,29 +1,26 @@
 """Flywheel CLI networking module."""
 import typing as t
 
-import typer
-from fw_core_client import CoreClient
-from fw_core_client import get_client as get_core_client_
-from fw_http_client import get_client as get_http_client_
+import fw_core_client
+import fw_http_client
 
-from cli import __version__
-from cli.config import APP_NAME
-from cli.state import state
+from . import __version__
+from .base import Exit
+from .config import APP_NAME
+from .state import state
 
 
-def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
+def get_core_client(api_key: t.Optional[str] = None) -> fw_core_client.CoreClient:
     """Get core client instance."""
     if not api_key and state.auth_config.active_login:
         # if not api key provided explicitly, try to get one from config
         api_key = state.auth_config.active_login.api_key
 
     if not api_key:
-        # if we still don't have an api key at this point then
-        # fail ultimately
-        typer.secho("ERROR: Not logged in.", fg=typer.colors.RED)
-        raise typer.Exit(code=1)
+        # if we still don't have an api key at this point then fail ultimately
+        raise Exit(code=1, msg="Not logged in.")
 
-    return get_core_client_(
+    return fw_core_client.get_client(
         client_name=APP_NAME,
         client_version=__version__,
         client_info=dict(command=state.command),
@@ -32,10 +29,8 @@ def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
     )
 
 
-def get_http_client(**kwargs):
+def get_http_client(**kwargs) -> fw_http_client.HttpClient:
     """Get http client instance with set client name and version."""
-    return get_http_client_(
-        client_name=APP_NAME,
-        client_version=__version__,
-        **kwargs,
+    return fw_http_client.get_client(
+        client_name=APP_NAME, client_version=__version__, **kwargs
     )

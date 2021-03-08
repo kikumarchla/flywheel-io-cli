@@ -6,9 +6,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from cli import util
-from cli.base import Context
-from cli.config import DEFAULT_CONFIG_DIR, ENV_PREFIX, AuthConfig, Config
+from . import utils
+from .base import Context
+from .config import DEFAULT_CONFIG_DIR, ENV_PREFIX, AuthConfig, Config
 
 
 @dataclass
@@ -49,8 +49,8 @@ def update_state(ctx: Context) -> None:
         state.install_dir = Path(install_dir)
     # determine config dir, currently only used to store logins
     state.config_dir = Path(
-        os.environ.get(ENV_PREFIX + "CONFIG_DIR", util.user_config_dir("flywheel"))
+        os.environ.get(ENV_PREFIX + "CONFIG_DIR", utils.user_config_dir("flywheel"))
     )
     # load auth config
     state.auth_file = state.config_dir / "auth.json"
-    state.auth_config = AuthConfig(**util.load_json_file(state.auth_file))
+    state.auth_config = AuthConfig(**utils.load_json_file(state.auth_file))
