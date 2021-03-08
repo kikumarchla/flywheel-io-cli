@@ -1,5 +1,6 @@
 """Customize Typer/Click."""
 import functools
+import inspect
 import re
 import typing as t
 
@@ -8,8 +9,8 @@ import typer
 import typer.core
 import typer.main
 
-from cli import __version__
-from cli import models as m
+from . import __version__
+from . import models as m
 
 CONTEXT_SETTINGS = dict(max_content_width=100, help_option_names=["-h", "--help"])
 DEPRECATED_HELP_NOTICE = " (DEPRECATED)"
@@ -214,7 +215,7 @@ class Group(CommandMixin, click.Group):
         for cls in type(exc).__mro__:
             if cls in self.exception_handlers:
                 return self.exception_handlers[cls]
-        return None
+        return None  # pragma: no cover
 
     def invoke(self, ctx):
         """Extend invoke with exception handlers."""
@@ -224,6 +225,17 @@ class Group(CommandMixin, click.Group):
             handler = self.lookup_exception_handler(exc)
 
             if handler is None:
-                raise exc from None
+                raise  # pragma: no cover
 
-            return handler(ctx, exc)
+            params = inspect.signature(handler).parameters
+            kwargs = dict(ctx=ctx, exc=exc)
+            return handler(**{k: v for k, v in kwargs.items() if k in params})
+
+
+class Exit(typer.Exit):
+    """Subclassing Typer's Exit error to enable passing message."""
+
+    def __init__(self, code: int = 0, msg: t.Optional[str] = None) -> None:
+        """Initialize Exit instance."""
+        super().__init__(code=code)
+        self.msg = msg

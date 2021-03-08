@@ -26,17 +26,6 @@ def validate_api_key(api_key: str) -> None:
     assert match, "Invalid api key format, expected in '<host>:<key>' format."
 
 
-def hrsize(size: int) -> t.Tuple[str, str]:
-    """Return human-readable file size for given number of bytes."""
-    decimals, unit = 0, "B"
-    for unit in "BKMGTPEZY":
-        decimals = 0 if unit == "B" or round(size) > 9 else 1
-        if round(size) < 100 or unit == "Y":
-            break
-        size /= 1024  # type: ignore
-    return f"{size:.{decimals}f}", unit
-
-
 def user_data_dir(app_name: str) -> Path:
     """Return full path to the user-specific data dir for the given app name.
 

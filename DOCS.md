@@ -118,7 +118,7 @@ $ fw update [OPTIONS] [VERSION]
 
 **Arguments**:
 
-* `[VERSION]`: The version to update to. Defaults to less than equal to Flyhweel Core MINOR.MAJOR.
+* `[VERSION]`: The version to update to. Defaults to less than equal to Flywheel Core MINOR.MAJOR.
 
 **Options**:
 

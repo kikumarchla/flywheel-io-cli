@@ -2,16 +2,19 @@
 import datetime
 import functools
 import itertools
+import re
 import typing as t
 
 import typer
+from fw_utils import hrsize
 from memoization import cached
 from pydantic import BaseModel  # pylint: disable=no-name-in-module
 from tabulate import tabulate
 
-from cli.net import get_core_client
-from cli.state import state
-from cli.util import hrsize, text_blue, text_green, text_red, text_yellow
+from ..base import Exit
+from ..net import get_core_client
+from ..state import state
+from ..utils import text_blue, text_green, text_red, text_yellow
 
 FW_ACCESS_READ_PERM = {"ro", "rw", "admin"}
 FW_ACCESS_WRITE_PERM = {"rw", "admin"}
@@ -102,7 +105,8 @@ class TableFormatter:
         """Format size."""
         if file.is_dir:
             return self.placeholder_char
-        size_str, unit = hrsize(file.size or 0)
+        match = re.match(r"([\d\.]+)(\w+)", hrsize(file.size or 0))
+        size_str, unit = match.groups() if match else (None, None)
         return f"{self.style('size', size_str)}{self.style('unit', unit)}"
 
     def format(self, col: str, file: File):
@@ -145,8 +149,7 @@ def command(path: t.Optional[str] = typer.Argument(None)) -> None:
     # determine that we should use pager or not
     buffer = list(itertools.islice(rows, terminal_height))
     if not buffer:
-        typer.echo("Nothing to show.")
-        raise typer.Exit()
+        raise Exit(msg="Nothing to show.")
     if state.no_interaction or len(buffer) < terminal_height:
         echo = typer.echo
     else:

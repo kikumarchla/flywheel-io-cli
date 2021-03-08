@@ -1,10 +1,11 @@
 """Test authentication related commands."""
+import time
+
 # pylint: disable=missing-function-docstring
 import pytest
-import requests
 
 from cli.config import AuthConfig
-from cli.util import load_json_file, write_json_file
+from cli.utils import load_json_file, write_json_file
 from conftest import (
     AUTH_CONFIG_FILE,
     AUTH_STATUS_USER,
@@ -164,9 +165,7 @@ def test_login_w_invalid_api_key(run, server):
     assert result.exit_code == 1
     assert result.output == (
         "Please enter your api key: \n"
-        "ERROR: Authentication error. Details: "
-        "401 Client Error: UNAUTHORIZED for url: "
-        "http://localhost:5000/api/auth/status\n"
+        "ERROR: GET http://localhost:5000/api/auth/status - 401 UNAUTHORIZED\n"
     )
     config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile is None
@@ -237,8 +236,7 @@ def test_login_activate_existing_profile(run, server):
 
 
 def test_login_non_interactive_mode_w_envvar(run, server, monkeypatch):
-    host = f"localhost:{server.port}"
-    api_key = f"{host}:key"
+    api_key = f"{server.addr}:key"
     monkeypatch.setenv("FW_CLI_API_KEY", api_key)
     server.add_response("/api/version", VERSION_RESP)
     server.add_response("/api/auth/status", AUTH_STATUS_USER)
@@ -248,7 +246,7 @@ def test_login_non_interactive_mode_w_envvar(run, server, monkeypatch):
 
     assert result.exit_code == 0
     assert result.output == (
-        "Successfully logged in. Details:\n" f"{format_status_output(site=host)}"
+        "Successfully logged in. Details:\n" f"{format_status_output(site=server.addr)}"
     )
 
 
@@ -262,29 +260,16 @@ def test_login_non_interactive_mode_wo_envvar(run):
     )
 
 
-@pytest.mark.parametrize(
-    "side_effect,expected_output",
-    [
-        (
-            requests.exceptions.ConnectionError("Foo bar"),
-            "ERROR: Connection error. Details: Foo bar\n",
-        ),
-        (
-            requests.exceptions.HTTPError("Foo bar"),
-            "ERROR: Http error. Details: Foo bar\n",
-        ),
-    ],
-)
-def test_login_error_handling(side_effect, expected_output, run, mocker):
-    mocker.patch(
-        "requests.Session.get",
-        side_effect=side_effect,
-    )
+def test_login_handle_connection_error(run, server, monkeypatch):
+    monkeypatch.setenv("FW_CORE_READ_TIMEOUT", "0.01")
+    monkeypatch.setenv("FW_CORE_RETRY_TOTAL", "0")
+    server.add_callback("/api/version", lambda: time.sleep(1))
 
-    result = run("login", input="host:key")
+    result = run("login", input=f"{server.addr}:foo")
 
     assert result.exit_code == 1
-    assert result.output == ("Please enter your api key: \n" f"{expected_output}")
+    expected = "ERROR: GET http://localhost:5000/api/version - ConnectionError"
+    assert expected in result.output
     assert load_json_file(AUTH_CONFIG_FILE) == {}
 
 
@@ -339,7 +324,7 @@ def test_status_not_logged_in(run):
     result = run("status")
 
     assert result.exit_code == 1
-    assert result.output == "No active login profile found.\n"
+    assert result.output == "ERROR: No active login profile found.\n"
 
 
 def test_logout_from_default(run):
@@ -455,7 +440,7 @@ def test_logout_no_active_profile(run):
     result = run("logout")
 
     assert result.exit_code == 1
-    assert result.output == "No active login profile found.\n"
+    assert result.output == "ERROR: No active login profile found.\n"
 
 
 def test_logout_from_all_profile(run):

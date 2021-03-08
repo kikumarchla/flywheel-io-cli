@@ -9,7 +9,7 @@ from pathlib import Path
 
 import semver
 
-from cli.net import get_http_client
+from .net import get_http_client
 
 GITLAB_PROJECT_URL = "https://gitlab.com/api/v4/projects/21215247"
 DIST_URL = "https://storage.googleapis.com/flywheel-dist"
@@ -101,7 +101,7 @@ def download_and_extract_archive(path: str, dst_dir: Path, cache_dir: Path) -> N
     """Download and extract the given archive.
 
     If the archive already exists in the cache dir and its
-    sha256sum macthes with the fetched one then the archive
+    sha256sum matches with the fetched one then the archive
     from the cache will be used.
     """
     client = get_http_client(baseurl=DIST_URL)
@@ -111,16 +111,14 @@ def download_and_extract_archive(path: str, dst_dir: Path, cache_dir: Path) -> N
 
     if download_dst.exists():
         log.debug(f"{download_dst} already exists")
-        resp = client.get(f"/{path}.sha256sum", raw=True)
-        resp.raise_for_status()
+        resp = client.get(f"/{path}.sha256sum", stream=True)
         if resp.text.strip() == calc_sha256_sum(download_dst):
             download = False
         else:
             log.debug(f"sha256sum mismatch: {path} - {download_dst}")
 
     if download:
-        with client.get(f"/{path}", raw=True, stream=True) as resp:
-            resp.raise_for_status()
+        with client.get(f"/{path}", stream=True) as resp:
             with open(download_dst, "wb") as file:
                 for chunk in resp.iter_content(chunk_size=CHUNKSIZE):
                     file.write(chunk)
@@ -135,7 +133,7 @@ def make_bin(install_dir: Path, bin_dir: Path) -> None:
         file.write(FW_SH.format(install_dir=install_dir).lstrip())
 
 
-def get_latest_compatible_version(version: str):
+def get_latest_compatible_version(version: str) -> t.Optional[str]:
     """Get latest compatible CLI version.
 
     Returns a release tag the fulfills the following conditions:
@@ -144,11 +142,9 @@ def get_latest_compatible_version(version: str):
     This ensures that we always use the latest patch version.
     """
     expected_ver = semver.VersionInfo.parse(version)
-
     for ver in iter_versions():
         if ver.major <= expected_ver.major and ver.minor <= expected_ver.minor:
-            return ver
-
+            return str(ver)
     return None
 
 

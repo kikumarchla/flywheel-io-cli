@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseSettings, Field
 
-from cli import util
+from cli import utils
 from conftest import format_output
 
 
@@ -30,7 +30,7 @@ def test_user_data_dir(platform, env, expected, mocker):
     mocker.patch.dict(os.environ, env, clear=True)
     mocker.patch("sys.platform", new=platform)
 
-    data_dir = util.user_data_dir("fw")
+    data_dir = utils.user_data_dir("fw")
 
     assert data_dir == Path(expected)
 
@@ -48,7 +48,7 @@ def test_config_data_dir(platform, env, expected, mocker):
     mocker.patch.dict(os.environ, env, clear=True)
     mocker.patch("sys.platform", new=platform)
 
-    data_dir = util.user_config_dir("fw")
+    data_dir = utils.user_config_dir("fw")
 
     assert data_dir == Path(expected)
 
@@ -62,7 +62,7 @@ def test_document_settings_decorator():
         class Config:
             env_prefix = "PREFIX_"
 
-    @util.document_settings(Conf)
+    @utils.document_settings(Conf)
     def func():
         """Docstring."""
 
@@ -82,7 +82,7 @@ def test_document_settings_decorator_empty_class():
     class Conf(BaseSettings):
         pass
 
-    @util.document_settings(Conf)
+    @utils.document_settings(Conf)
     def func():
         """Docstring."""
 
@@ -97,6 +97,6 @@ def test_document_settings_decorator_invalid_class():
 
     with pytest.raises(AssertionError):
 
-        @util.document_settings(Conf)
+        @utils.document_settings(Conf)
         def func():  # pylint: disable=unused-variable
             """Docstring."""

@@ -4,11 +4,11 @@ repos:
       - id: generate-doc
         name: generate-doc
         language: system
-        entry: poetry run typer cli/main.py utils docs --output DOCS.md
+        entry: poetry run typer cli.main utils docs --output DOCS.md
         types: [python]
         pass_filenames: false
   - repo: https://gitlab.com/flywheel-io/tools/etc/pre-commit-hooks
-    rev: master
+    rev: 0f1db1390f7ca9dc6776e9db8eaa06b3524d99ee
     hooks:
       - id: flywheel-lint
       - id: isort

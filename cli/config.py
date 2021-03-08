@@ -9,8 +9,8 @@ from pydantic import (  # pylint: disable=no-name-in-module
     validator,
 )
 
-from cli import models as m
-from cli.util import user_config_dir
+from . import models as m
+from .utils import user_config_dir
 
 APP_NAME = "Flywheel CLI"
 ENV_PREFIX = "FW_CLI_"
