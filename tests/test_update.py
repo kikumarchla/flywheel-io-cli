@@ -25,9 +25,7 @@ def install_dir_mock(as_user, mocker):  # pylint: disable=unused-argument
 
 @pytest.fixture(scope="function", autouse=True)
 def gitlab_mock(server, mocker):
-    mocker.patch(
-        "cli.update.GITLAB_PROJECT_URL", new=f"http://localhost:{server.port}/gitlab"
-    )
+    mocker.patch("cli.update.GITLAB_PROJECT_URL", new=f"{server.url}/gitlab")
     server.add_response(
         "/gitlab/repository/tags",
         [dict(name="2.2.0-rc1"), dict(name="2.1.1"), dict(name="1.0.0")],
@@ -36,7 +34,7 @@ def gitlab_mock(server, mocker):
 
 @pytest.fixture(scope="function", autouse=True)
 def dist_mock(server, mocker):
-    mocker.patch("cli.update.DIST_URL", new=f"http://localhost:{server.port}/dist")
+    mocker.patch("cli.update.DIST_URL", new=f"{server.url}/dist")
 
 
 def create_cli_tar():

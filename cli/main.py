@@ -1,8 +1,8 @@
 """Flywheel CLI."""
 # pylint: disable=wrong-import-position
-import os  # isort:skip
-import sys  # isort:skip
-from pathlib import Path  # isort:skip
+import os
+import sys
+from pathlib import Path
 
 if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
     __package__ = "cli"  # pylint: disable=redefined-builtin

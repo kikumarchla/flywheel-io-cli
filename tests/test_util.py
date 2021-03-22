@@ -9,7 +9,8 @@ import pytest
 from pydantic import BaseSettings, Field
 
 from cli import utils
-from conftest import format_output
+
+from .conftest import format_output
 
 
 @pytest.mark.parametrize(

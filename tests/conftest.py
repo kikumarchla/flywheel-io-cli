@@ -87,10 +87,10 @@ def run(env, isolated_filesystem):
 
 @pytest.fixture(scope="function")
 def as_user(server):
-    site = f"localhost:{server.port}"
+    profile = create_login_profile(site=server.addr, api_key=f"{server.addr}:key")
     auth_config = AuthConfig(
         profile="default",
-        logins=dict(default=create_login_profile(site=site, api_key=f"{site}:key")),
+        logins=dict(default=profile),
     )
     write_json_file(AUTH_CONFIG_FILE, auth_config.dict())
     server.add_response("/api/auth/status", AUTH_STATUS_USER)
