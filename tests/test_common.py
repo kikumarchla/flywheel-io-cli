@@ -8,7 +8,8 @@ from typer.testing import CliRunner
 from cli import __version__
 from cli.base import App
 from cli.state import state
-from conftest import format_output
+
+from .conftest import format_output
 
 
 def test_help(run):

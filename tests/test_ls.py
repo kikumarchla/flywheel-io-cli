@@ -4,7 +4,7 @@
 import pytest
 import typer
 
-from conftest import format_output
+from .conftest import format_output
 
 ROLES = dict(
     admin=dict(
