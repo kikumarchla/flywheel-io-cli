@@ -24,7 +24,7 @@ typer = {extras = ["all"], version = "^0.3.2"}
 [tool.poetry.dev-dependencies]
 fw-http-testserver = "^0"
 isort = "^5.7.0"
-mypy = "^0.782"
+mypy = "^0"
 pylint = "^2.6.0"
 pytest = "^6.0.2"
 pytest-cov = "^2.10.1"

@@ -7,12 +7,12 @@ repos:
         entry: poetry run typer cli.main utils docs --output DOCS.md
         types: [python]
         pass_filenames: false
-  - repo: https://gitlab.com/flywheel-io/tools/etc/pre-commit-hooks
-    rev: 80a3b7018b877e109328c204c6fa6ec3dc7a9055
+  - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
+    rev: 7a3ffe3b8c653adf36b1b6bab0312e6b3f324b86
     hooks:
-      - id: flywheel-lint
-      - id: isort
-      - id: mypy
-      - id: pylint
-      - id: pylint-tests
-      - id: pytest
+      - id: test:flywheel-lint
+      - id: test:pre-commit:isort
+      - id: test:pre-commit:mypy
+      - id: test:pre-commit:pylint
+      - id: test:pre-commit:pylint-tests
+      - id: test:pre-commit:pytest
