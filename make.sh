@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 test -z "$TRACE" || set -x
-test -t 1 || PIPED=1
 set -euo pipefail
 
 USAGE="Usage:
@@ -131,7 +130,7 @@ create_archive() {
     tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
     shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \
         | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum"
-    success "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
+    log "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
 }
 
 clean_up() {
@@ -143,24 +142,8 @@ clean_up() {
     exit $EXIT_CODE
 }
 
-log() { printf "%b\n" "$@"; }
-
-err() {
-    if [ -z "${PIPED:-}" ]; then
-        log "\033[1;31m$*\033[0m"
-    else
-        log "Error: $*"
-    fi
-} >&2
-
-die() { err "$@"; exit 1; } >&2
-
-success() {
-    if [ -z "${PIPED:-}" ]; then
-        log "\033[1;32m$*\033[0m"
-    else
-        log "$@"
-    fi
-}
+log() { printf "\e[32mINFO\e[0m %s\n" "$*" >&2; }
+err() { printf "\e[31mERRO\e[0m %s\n" "$*" >&2; }
+die() { err "$@"; exit 1; }
 
 main "$@"
