@@ -23,6 +23,7 @@ typer = {extras = ["all"], version = "^0.3.2"}
 
 [tool.poetry.dev-dependencies]
 fw-http-testserver = "^0"
+gsutil = "^4.61"
 isort = "^5.7.0"
 mypy = "^0"
 pylint = "^2.6.0"
