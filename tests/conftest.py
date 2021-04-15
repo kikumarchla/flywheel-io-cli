@@ -87,7 +87,7 @@ def run(env, isolated_filesystem):
 
 @pytest.fixture(scope="function")
 def as_user(server):
-    profile = create_login_profile(site=server.addr, api_key=f"{server.addr}:key")
+    profile = create_login_profile(site=server.url, api_key=f"{server.url}:key")
     auth_config = AuthConfig(
         profile="default",
         logins=dict(default=profile),
