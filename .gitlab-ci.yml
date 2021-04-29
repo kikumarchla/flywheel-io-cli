@@ -4,10 +4,10 @@ variables:
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: f060df00
+    ref: f147bb81
 
 publish:
-  image: flywheel/ci-slim:master.4e3e352c
+  image: flywheel/ci-slim:master.e405fab2
   stage: publish
   variables:
     DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME

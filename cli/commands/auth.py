@@ -2,7 +2,7 @@
 
 - login: login or activate a previous login
 - logout: remove active or all login profile(s)
-- satus: display login status (active profile)
+- status: display login status (active profile)
 """
 import time
 import typing as t
@@ -189,12 +189,12 @@ def get_login_profile(api_key: str) -> m.Login:
     client = get_core_client(api_key=api_key)
     return m.Login(
         api_key=api_key,
-        api_version=client.version,
+        api_version=client.api_version,
         auth_status=dict(
-            info=client.status.info,
-            is_admin=client.status.user_is_admin,
-            is_device=client.status.is_device,
-            roles=client.status.roles,
+            info=client.auth_status.info,
+            is_admin=client.auth_status.user_is_admin,
+            is_device=client.auth_status.is_device,
+            roles=client.auth_status.roles,
         ),
         site=api_key.rsplit(":", maxsplit=1)[0],  # type: ignore
         updated_at=time.time(),
