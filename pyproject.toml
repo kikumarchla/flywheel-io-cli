@@ -11,14 +11,14 @@ python = "^3.8"
 fw-core-client = "^0"
 fw-http-client = "^0"
 fw-logging = "^0"
-memoization = "^0.3.1"
+memoization = "^0"
 orjson = "^3.4.3"
 pydantic = "^1.6.1"
-python-dotenv = "^0.15.0"
+python-dotenv = "^0"
 pyyaml = "^5.3.1"
 requests = "^2.24.0"
 semver = "^2.13.0"
-tabulate = "^0.8.7"
+tabulate = "^0"
 typer = {extras = ["all"], version = "^0.3.2"}
 
 [tool.poetry.dev-dependencies]
@@ -30,7 +30,7 @@ pylint = "^2.6.0"
 pytest = "^6.0.2"
 pytest-cov = "^2.10.1"
 pytest-mock = "^3.3.1"
-typer-cli = "^0.0.11"
+typer-cli = "^0"
 
 [tool.poetry.scripts]
 fw = "cli.main:app"

@@ -34,7 +34,7 @@ def command(
 
     if not version:
         client = get_core_client()
-        core_version = client.version
+        core_version = client.api_version
         if core_version is None:
             raise Exit(code=1, msg="Could not determine Flywheel Core version.")
         version = get_latest_compatible_version(core_version)
