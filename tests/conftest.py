@@ -6,14 +6,13 @@ import shutil
 import tempfile
 import textwrap
 
-import fw_core_client
-import fw_http_client
 import pytest
 from typer.testing import CliRunner
 
 from cli.config import AuthConfig
 from cli.main import app
 from cli.models import Login
+from cli.net import get_core_client, get_http_client
 from cli.utils import write_json_file
 
 pytest_plugins = "fw_http_testserver"
@@ -39,8 +38,8 @@ AUTH_CONFIG_FILE = "./config/auth.json"
 
 @pytest.fixture(autouse=True)
 def cache_clear():
-    fw_core_client.get_client.cache_clear()
-    fw_http_client.get_client.cache_clear()
+    get_core_client.cache_clear()
+    get_http_client.cache_clear()
 
 
 @pytest.fixture
