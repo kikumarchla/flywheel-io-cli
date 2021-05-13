@@ -57,7 +57,7 @@ def env(mocker):
     )
 
 
-@pytest.fixture(scope="function", autouse=True)
+@pytest.fixture(autouse=True)
 def isolated_filesystem():
     """Fixture that creates a temp dir set as the current working dir."""
     cwd = os.getcwd()
@@ -73,7 +73,7 @@ def isolated_filesystem():
             pass
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def run(env, isolated_filesystem):
     """Fixture that returns a typer.testing.CliRunner instance."""
     cli_runner = CliRunner(mix_stderr=False)
@@ -84,16 +84,21 @@ def run(env, isolated_filesystem):
     yield invoke
 
 
-@pytest.fixture(scope="function")
-def as_user(server):
-    profile = create_login_profile(site=server.url, api_key=f"{server.url}:key")
+@pytest.fixture
+def core(http_testserver):
+    return http_testserver
+
+
+@pytest.fixture
+def as_user(core):
+    profile = create_login_profile(site=core.url, api_key=f"{core.url}:key")
     auth_config = AuthConfig(
         profile="default",
         logins=dict(default=profile),
     )
     write_json_file(AUTH_CONFIG_FILE, auth_config.dict())
-    server.add_response("/api/auth/status", AUTH_STATUS_USER)
-    server.add_response("/api/users/self", USER_INFO)
+    core.add_response("/api/auth/status", AUTH_STATUS_USER)
+    core.add_response("/api/users/self", USER_INFO)
     return USER_INFO
 
 

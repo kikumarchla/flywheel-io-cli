@@ -15,7 +15,7 @@ from cli.update import iter_versions
 INSTALL_DIR = Path("./install")
 
 
-@pytest.fixture(scope="function", autouse=True)
+@pytest.fixture(autouse=True)
 def install_dir_mock(as_user, mocker):  # pylint: disable=unused-argument
     mocker.patch.dict(
         os.environ,
@@ -23,18 +23,18 @@ def install_dir_mock(as_user, mocker):  # pylint: disable=unused-argument
     )
 
 
-@pytest.fixture(scope="function", autouse=True)
-def gitlab_mock(server, mocker):
-    mocker.patch("cli.update.GITLAB_PROJECT_URL", new=f"{server.url}/gitlab")
-    server.add_response(
+@pytest.fixture(autouse=True)
+def gitlab_mock(core, mocker):
+    mocker.patch("cli.update.GITLAB_PROJECT_URL", new=f"{core.url}/gitlab")
+    core.add_response(
         "/gitlab/repository/tags",
         [dict(name="2.2.0-rc1"), dict(name="2.1.1"), dict(name="1.0.0")],
     )
 
 
-@pytest.fixture(scope="function", autouse=True)
-def dist_mock(server, mocker):
-    mocker.patch("cli.update.DIST_URL", new=f"{server.url}/dist")
+@pytest.fixture(autouse=True)
+def dist_mock(core, mocker):
+    mocker.patch("cli.update.DIST_URL", new=f"{core.url}/dist")
 
 
 def create_cli_tar():
@@ -71,12 +71,12 @@ def test_update_no_install_dir_set(run, mocker):
     assert result.output == "ERROR: CLI is not installed using its install script.\n"
 
 
-def test_update_wo_version(run, server):
+def test_update_wo_version(run, core):
     cli_tar, _ = create_cli_tar()
     python_tar, _ = create_python_tar()
-    server.add_response("/api/version", dict(release="2.2.0"))
-    server.add_response("/dist/fw-cli/2.1.1/cli-2.1.1-linux-x86_64.tar.gz", cli_tar)
-    server.add_response(
+    core.add_response("/api/version", dict(release="2.2.0"))
+    core.add_response("/dist/fw-cli/2.1.1/cli-2.1.1-linux-x86_64.tar.gz", cli_tar)
+    core.add_response(
         "/dist/dependencies/cpython-3.8.6/cpython-3.8.6-linux-x86_64.tar.gz", python_tar
     )
 
@@ -89,8 +89,8 @@ def test_update_wo_version(run, server):
     assert (update_dir / "python/install/bin/python3.8").is_file()
 
 
-def test_update_wo_version_no_match(run, server):
-    server.add_response("/api/version", dict(release="0.1.0"))
+def test_update_wo_version_no_match(run, core):
+    core.add_response("/api/version", dict(release="0.1.0"))
 
     result = run("update")
 
@@ -99,8 +99,8 @@ def test_update_wo_version_no_match(run, server):
     assert result.output == expected
 
 
-def test_update_core_version_is_unknown(run, server):
-    server.add_response("/api/version", dict(release=None))
+def test_update_core_version_is_unknown(run, core):
+    core.add_response("/api/version", dict(release=None))
 
     result = run("update")
 
@@ -118,7 +118,7 @@ def test_update_already_on_that_verison(run, mocker):
     assert result.output == "Already up to date.\n"
 
 
-def test_update_using_cache(run, server):
+def test_update_using_cache(run, core):
     # setup cache
     cache_dir = INSTALL_DIR / "cache"
     cache_dir.mkdir(parents=True)
@@ -127,11 +127,11 @@ def test_update_using_cache(run, server):
     python_tar, python_sha256sum = create_python_tar()
     (cache_dir / "cpython-3.8.6-linux-x86_64.tar.gz").write_bytes(python_tar)
     # setup responses
-    server.add_response("/api/version", dict(release="1.0.0"))
-    server.add_response(
+    core.add_response("/api/version", dict(release="1.0.0"))
+    core.add_response(
         "/dist/fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz.sha256sum", cli_sha256sum
     )
-    server.add_response(
+    core.add_response(
         "/dist/dependencies/cpython-3.8.6/cpython-3.8.6-linux-x86_64.tar.gz.sha256sum",
         python_sha256sum,
     )
@@ -144,7 +144,7 @@ def test_update_using_cache(run, server):
     assert (INSTALL_DIR / "update/python/install/bin/python3.8").is_file()
 
 
-def test_update_cache_sha256sum_mismatch(run, server, caplog):
+def test_update_cache_sha256sum_mismatch(run, core, caplog):
     # setup cache
     cache_dir = INSTALL_DIR / "cache"
     cache_dir.mkdir(parents=True)
@@ -153,12 +153,12 @@ def test_update_cache_sha256sum_mismatch(run, server, caplog):
     python_tar, python_sha256sum = create_python_tar()
     (cache_dir / "cpython-3.8.6-linux-x86_64.tar.gz").write_bytes(python_tar)
     # setup responses
-    server.add_response("/api/version", dict(release="1.0.0"))
-    server.add_response("/dist/fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz", cli_tar)
-    server.add_response(
+    core.add_response("/api/version", dict(release="1.0.0"))
+    core.add_response("/dist/fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz", cli_tar)
+    core.add_response(
         "/dist/fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz.sha256sum", "wrong_sum"
     )
-    server.add_response(
+    core.add_response(
         "/dist/dependencies/cpython-3.8.6/cpython-3.8.6-linux-x86_64.tar.gz.sha256sum",
         python_sha256sum,
     )
@@ -178,12 +178,12 @@ def test_update_cache_sha256sum_mismatch(run, server, caplog):
     assert (INSTALL_DIR / "update/python/install/bin/python3.8").is_file()
 
 
-def test_update_failure_update_dir_clean_up(run, server):
+def test_update_failure_update_dir_clean_up(run, core):
     # setup responses
     cli_tar, _ = create_cli_tar()
-    server.add_response("/api/version", dict(release="1.0.0"))
-    server.add_response("/dist/fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz", cli_tar)
-    server.add_response(
+    core.add_response("/api/version", dict(release="1.0.0"))
+    core.add_response("/dist/fw-cli/1.0.0/cli-1.0.0-linux-x86_64.tar.gz", cli_tar)
+    core.add_response(
         "/dist/dependencies/cpython-3.8.6/cpython-3.8.6-linux-x86_64.tar.gz", status=404
     )
 
@@ -194,8 +194,8 @@ def test_update_failure_update_dir_clean_up(run, server):
     assert not (INSTALL_DIR / "update").exists()
 
 
-def test_iter_versions_pagination(server):
-    server.reset()
+def test_iter_versions_pagination(core):
+    core.reset()
     tags = [dict(name=f"{i}.0.0") for i in reversed(range(120))]
 
     def tags_callback():
@@ -205,23 +205,19 @@ def test_iter_versions_pagination(server):
         end = page * per_page
         return flask.jsonify(tags[start:end]), 200
 
-    server.add_callback("/gitlab/repository/tags", tags_callback)
+    core.add_callback("/gitlab/repository/tags", tags_callback)
 
     versions = list(iter_versions())
 
     assert len(versions) == 120
-    assert len(server.requests) == 2
-    assert server.requests[0]["params"] == dict(
-        order_by="name", page="1", per_page="100"
-    )
-    assert server.requests[1]["params"] == dict(
-        order_by="name", page="2", per_page="100"
-    )
+    assert len(core.requests) == 2
+    assert core.requests[0]["params"] == dict(order_by="name", page="1", per_page="100")
+    assert core.requests[1]["params"] == dict(order_by="name", page="2", per_page="100")
 
 
-def test_iter_versions_invalid_semver(server):
-    server.reset()
-    server.add_response(
+def test_iter_versions_invalid_semver(core):
+    core.reset()
+    core.add_response(
         "/gitlab/repository/tags", [dict(name="invalid"), dict(name="0.1.0")]
     )
 
@@ -231,9 +227,9 @@ def test_iter_versions_invalid_semver(server):
     assert versions[0] == "0.1.0"
 
 
-def test_iter_versions_not_allow_prerelease(server):
-    server.reset()
-    server.add_response(
+def test_iter_versions_not_allow_prerelease(core):
+    core.reset()
+    core.add_response(
         "/gitlab/repository/tags", [dict(name="0.2.0-rc1"), dict(name="0.1.0")]
     )
 
@@ -243,9 +239,9 @@ def test_iter_versions_not_allow_prerelease(server):
     assert versions[0] == "0.1.0"
 
 
-def test_iter_versions_allow_prerelease(server):
-    server.reset()
-    server.add_response(
+def test_iter_versions_allow_prerelease(core):
+    core.reset()
+    core.add_response(
         "/gitlab/repository/tags", [dict(name="0.2.0-rc1"), dict(name="0.1.0")]
     )
 

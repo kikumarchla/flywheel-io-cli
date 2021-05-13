@@ -32,6 +32,14 @@ DEVICE_INFO = dict(
 VERSION_RESP = dict(release="0.1.0")
 
 
+@pytest.fixture
+def core(core):
+    core.add_response("/api/version", VERSION_RESP)
+    core.add_response("/api/auth/status", AUTH_STATUS_USER)
+    core.add_response("/api/users/self", USER_INFO)
+    return core
+
+
 def format_status_output(profile_name="default", site="host", info=None):
     info = info or USER_INFO
 
@@ -53,16 +61,13 @@ def format_status_output(profile_name="default", site="host", info=None):
     return format_output(output)
 
 
-@pytest.fixture(scope="function", autouse=True)
+@pytest.fixture(autouse=True)
 def time_mock(mocker):
     mocker.patch("time.time", return_value=1)
 
 
-def test_login_persists_login_profile(run, server):
-    api_key = f"{server.url}:key"
-    server.add_response("/api/version", VERSION_RESP)
-    server.add_response("/api/auth/status", AUTH_STATUS_USER)
-    server.add_response("/api/users/self", USER_INFO)
+def test_login_persists_login_profile(run, core):
+    api_key = f"{core.url}:key"
 
     result = run("login", input=api_key)
 
@@ -70,7 +75,7 @@ def test_login_persists_login_profile(run, server):
     assert result.output == (
         "Please enter your api key: \n"
         "Successfully logged in. Details:\n"
-        f"{format_status_output(site=server.url)}"
+        f"{format_status_output(site=core.url)}"
     )
     config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile == "default"
@@ -88,29 +93,24 @@ def test_login_persists_login_profile(run, server):
                 ),
                 roles=["site_admin"],
             ),
-            site=server.url,
+            site=core.url,
             updated_at=1,
         )
     )
 
 
-def test_login_w_custom_profile_name(run, server):
-    api_key = f"{server.url}:key"
-    server.add_response("/api/version", VERSION_RESP)
-    server.add_response("/api/auth/status", AUTH_STATUS_USER)
-    server.add_response("/api/users/self", USER_INFO)
-
-    result = run("login --profile foo", input=api_key)
+def test_login_w_custom_profile_name(run, core):
+    result = run("login --profile foo", input=f"{core.url}:key")
 
     assert result.exit_code == 0
     assert result.output == (
         "Please enter your api key: \n"
         "Successfully logged in. Details:\n"
-        f"{format_status_output(profile_name='foo', site=server.url)}"
+        f"{format_status_output(profile_name='foo', site=core.url)}"
     )
 
 
-def test_login_multiple_profiles(run, server):
+def test_login_multiple_profiles(run, core):
     write_json_file(
         AUTH_CONFIG_FILE,
         AuthConfig(
@@ -118,50 +118,41 @@ def test_login_multiple_profiles(run, server):
             logins=dict(default=create_login_profile()),
         ).dict(),
     )
-    api_key = f"{server.url}:key"
-    server.add_response("/api/version", VERSION_RESP)
-    server.add_response("/api/auth/status", AUTH_STATUS_USER)
-    server.add_response("/api/users/self", USER_INFO)
 
-    result = run("login --profile foo", input=api_key)
+    result = run("login --profile foo", input=f"{core.url}:key")
 
     assert result.exit_code == 0
     assert result.output == (
         "Please enter your api key: \n"
         "Successfully logged in. Details:\n"
-        f"{format_status_output(profile_name='foo', site=server.url)}"
+        f"{format_status_output(profile_name='foo', site=core.url)}"
     )
     config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert set(config.logins.keys()) == {"default", "foo"}
 
 
-def test_login_w_device_key(run, server):
-    api_key = f"{server.url}:key"
-    server.add_response("/api/version", VERSION_RESP)
-    server.add_response("/api/auth/status", AUTH_STATUS_DEVICE)
-    server.add_response("/api/devices/0", DEVICE_INFO)
+def test_login_w_device_key(run, core):
+    core.add_response("/api/users/self", DEVICE_INFO)
 
-    result = run("login", input=api_key)
+    result = run("login", input=f"{core.url}:key")
 
     assert result.exit_code == 0
     assert result.output == (
         "Please enter your api key: \n"
         "Successfully logged in. Details:\n"
-        f"{format_status_output(site=server.url, info=DEVICE_INFO)}"
+        f"{format_status_output(site=core.url, info=DEVICE_INFO)}"
     )
 
 
-def test_login_w_invalid_api_key(run, server):
-    api_key = f"{server.url}:key"
-    server.add_response("/api/version", {"release": "0.1.0"})
-    server.add_response("/api/auth/status", status=401)
+def test_login_w_invalid_api_key(run, core):
+    core.add_response("/api/auth/status", status=401)
 
-    result = run("login", input=api_key)
+    result = run("login", input=f"{core.url}:key")
 
     assert result.exit_code == 1
     assert result.output == (
         "Please enter your api key: \n"
-        f"ERROR: GET {server.url}/api/auth/status - 401 UNAUTHORIZED\n"
+        f"ERROR: GET {core.url}/api/auth/status - 401 UNAUTHORIZED\n"
     )
     config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile is None
@@ -178,12 +169,7 @@ def test_login_w_invalid_api_key_format(run):
     )
 
 
-def test_login_activate_existing_profile(run, server):
-    api_key = f"{server.url}:key"
-    server.add_response("/api/version", VERSION_RESP)
-    server.add_response("/api/auth/status", AUTH_STATUS_USER)
-    server.add_response("/api/users/self", USER_INFO)
-
+def test_login_activate_existing_profile(run, core):
     write_json_file(
         AUTH_CONFIG_FILE,
         AuthConfig(
@@ -191,7 +177,7 @@ def test_login_activate_existing_profile(run, server):
             logins=dict(
                 default=create_login_profile(),
                 foo=create_login_profile(
-                    api_key=api_key,
+                    api_key=f"{core.url}:key",
                     auth_status=dict(
                         is_admin=False,
                         is_device=False,
@@ -213,7 +199,7 @@ def test_login_activate_existing_profile(run, server):
     assert result.output == (
         "Using foo login profile ...\n"
         "Successfully logged in. Details:\n"
-        f"{format_status_output(profile_name='foo', site=server.url, info=USER_INFO)}"
+        f"{format_status_output(profile_name='foo', site=core.url, info=USER_INFO)}"
     )
     # verify that login info is refreshed
     config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
@@ -230,18 +216,14 @@ def test_login_activate_existing_profile(run, server):
     )
 
 
-def test_login_non_interactive_mode_w_envvar(run, server, monkeypatch):
-    api_key = f"{server.url}:key"
-    monkeypatch.setenv("FW_CLI_API_KEY", api_key)
-    server.add_response("/api/version", VERSION_RESP)
-    server.add_response("/api/auth/status", AUTH_STATUS_USER)
-    server.add_response("/api/users/self", USER_INFO)
+def test_login_non_interactive_mode_w_envvar(run, core, monkeypatch):
+    monkeypatch.setenv("FW_CLI_API_KEY", f"{core.url}:key")
 
     result = run("-I login")
 
     assert result.exit_code == 0
     assert result.output == (
-        "Successfully logged in. Details:\n" f"{format_status_output(site=server.url)}"
+        "Successfully logged in. Details:\n" f"{format_status_output(site=core.url)}"
     )
 
 
@@ -255,15 +237,15 @@ def test_login_non_interactive_mode_wo_envvar(run):
     )
 
 
-def test_login_handle_connection_error(run, server, monkeypatch):
+def test_login_handle_connection_error(run, core, monkeypatch):
     monkeypatch.setenv("FW_CORE_READ_TIMEOUT", "0.01")
     monkeypatch.setenv("FW_CORE_RETRY_TOTAL", "0")
-    server.add_callback("/api/version", lambda: time.sleep(1))
+    core.add_callback("/api/version", lambda: time.sleep(1))
 
-    result = run("login", input=f"{server.url}:foo")
+    result = run("login", input=f"{core.url}:foo")
 
     assert result.exit_code == 1
-    expected = f"ERROR: GET {server.url}/api/version - ConnectionError"
+    expected = f"ERROR: GET {core.url}/api/version - ConnectionError"
     assert expected in result.output
     assert load_json_file(AUTH_CONFIG_FILE) == {}
 
