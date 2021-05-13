@@ -19,7 +19,7 @@ pyyaml = "^5.3.1"
 requests = "^2.24.0"
 semver = "^2.13.0"
 tabulate = "^0"
-typer = {extras = ["all"], version = "^0.3.2"}
+typer = {extras = ["all"], version = "^0"}
 
 [tool.poetry.dev-dependencies]
 fw-http-testserver = "^0"

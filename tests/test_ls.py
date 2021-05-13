@@ -48,14 +48,14 @@ ROLES = dict(
 )
 
 
-@pytest.fixture(scope="function")
-def roles_mock(server):
+@pytest.fixture
+def roles_mock(core):
     for role_id, resp in ROLES.items():
-        server.add_response(f"/api/roles/{role_id}", resp)
+        core.add_response(f"/api/roles/{role_id}", resp)
 
 
-def test_ls_root(run, as_user, server):
-    server.add_response(
+def test_ls_root(run, as_user, core):
+    core.add_response(
         "/api/resolve",
         dict(
             path=[],
@@ -95,8 +95,8 @@ def test_ls_root(run, as_user, server):
     assert result.output == format_output(expected)
 
 
-def test_ls_group(run, as_user, server, roles_mock):
-    server.add_response(
+def test_ls_group(run, as_user, core, roles_mock):
+    core.add_response(
         "/api/resolve",
         dict(
             path=[
@@ -132,8 +132,8 @@ def test_ls_group(run, as_user, server, roles_mock):
     assert result.output == format_output(expected)
 
 
-def test_ls_project(run, as_user, server, roles_mock):
-    server.add_response(
+def test_ls_project(run, as_user, core, roles_mock):
+    core.add_response(
         "/api/resolve",
         dict(
             path=[
@@ -188,12 +188,12 @@ def test_ls_project(run, as_user, server, roles_mock):
     assert result.output == format_output(expected)
 
 
-def test_ls_no_paginator_when_fit_into_terminal(run, as_user, server, mocker):
+def test_ls_no_paginator_when_fit_into_terminal(run, as_user, core, mocker):
     mocker.patch("typer.get_terminal_size", return_value=(100, 11))
     echo_via_pager_mock = mocker.patch.object(
         typer, "echo_via_pager", wraps=typer.echo_via_pager
     )
-    server.add_response(
+    core.add_response(
         "/api/resolve",
         dict(
             path=[],
@@ -216,12 +216,12 @@ def test_ls_no_paginator_when_fit_into_terminal(run, as_user, server, mocker):
     assert echo_via_pager_mock.call_count == 0
 
 
-def test_ls_paginator_when_not_fit_into_terminal(run, as_user, server, mocker):
+def test_ls_paginator_when_not_fit_into_terminal(run, as_user, core, mocker):
     echo_via_pager_mock = mocker.patch.object(
         typer, "echo_via_pager", wraps=typer.echo_via_pager
     )
     mocker.patch("typer.get_terminal_size", return_value=(100, 9))
-    server.add_response(
+    core.add_response(
         "/api/resolve",
         dict(
             path=[],
@@ -244,12 +244,12 @@ def test_ls_paginator_when_not_fit_into_terminal(run, as_user, server, mocker):
     assert echo_via_pager_mock.call_count == 1
 
 
-def test_ls_no_paginator_in_non_interactive_mode(run, as_user, server, mocker):
+def test_ls_no_paginator_in_non_interactive_mode(run, as_user, core, mocker):
     echo_via_pager_mock = mocker.patch.object(
         typer, "echo_via_pager", wraps=typer.echo_via_pager
     )
     mocker.patch("typer.get_terminal_size", return_value=(100, 9))
-    server.add_response(
+    core.add_response(
         "/api/resolve",
         dict(
             path=[],
@@ -279,8 +279,8 @@ def test_ls_not_logged_in(run):
     assert result.output == "ERROR: Not logged in.\n"
 
 
-def test_ls_empty_container(run, as_user, server):
-    server.add_response(
+def test_ls_empty_container(run, as_user, core):
+    core.add_response(
         "/api/resolve",
         dict(path=[], children=[]),
         method="POST",
