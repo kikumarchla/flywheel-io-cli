@@ -20,6 +20,7 @@ requests = "^2.24.0"
 semver = "^2.13.0"
 tabulate = "^0"
 typer = {extras = ["all"], version = "^0"}
+types-tabulate = "^0.1.1"
 
 [tool.poetry.dev-dependencies]
 fw-http-testserver = "^0"
