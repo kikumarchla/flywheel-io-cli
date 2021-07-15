@@ -1,5 +1,4 @@
 """Test utils."""
-# pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=too-few-public-methods,missing-class-docstring
 import inspect
 import os

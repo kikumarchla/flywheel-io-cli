@@ -1,23 +1,21 @@
 """Flywheel CLI config module."""
+# pylint: disable=too-few-public-methods
 import typing as t
 from pathlib import Path
 
-from pydantic import (  # pylint: disable=no-name-in-module
-    BaseModel,
-    BaseSettings,
-    Field,
-    validator,
-)
+from pydantic import BaseModel, BaseSettings, Field, validator
 
+from . import __version__
 from . import models as m
 from .utils import user_config_dir
 
 APP_NAME = "Flywheel CLI"
+APP_VERSION = __version__
 ENV_PREFIX = "FW_CLI_"
 DEFAULT_CONFIG_DIR = user_config_dir("flywheel")
 
 
-class Config(BaseSettings):  # pylint: disable=too-few-public-methods
+class Config(BaseSettings):
     """Flywheel CLI configuration."""
 
     log_dir: Path = Field(Path("~/.fw/logs"), description="Log directory.")
@@ -29,13 +27,13 @@ class Config(BaseSettings):  # pylint: disable=too-few-public-methods
         log_dir = Path(value).expanduser().resolve()
         return log_dir
 
-    class Config:  # pylint: disable=too-few-public-methods
+    class Config:
         """Enable envvar config using prefix the common prefix."""
 
         env_prefix = ENV_PREFIX
 
 
-class AuthConfig(BaseModel):  # pylint: disable=too-few-public-methods
+class AuthConfig(BaseModel):
     """Auth configuration."""
 
     profile: t.Optional[str]

@@ -1,5 +1,4 @@
 """Test update command."""
-# pylint: disable=missing-function-docstring
 import hashlib
 import io
 import logging
@@ -16,7 +15,12 @@ INSTALL_DIR = Path("./install")
 
 
 @pytest.fixture(autouse=True)
-def install_dir_mock(as_user, mocker):  # pylint: disable=unused-argument
+def as_user(as_user):  # pylint: disable=unused-argument
+    """Auto-use as_user fixture."""
+
+
+@pytest.fixture(autouse=True)
+def install_dir_mock(mocker):
     mocker.patch.dict(
         os.environ,
         dict(FW_CLI_INSTALL_DIR=INSTALL_DIR.as_posix()),

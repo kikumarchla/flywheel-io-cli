@@ -1,7 +1,7 @@
 """Test authentication related commands."""
+import re
 import time
 
-# pylint: disable=missing-function-docstring
 import pytest
 
 from cli.config import AuthConfig
@@ -150,10 +150,11 @@ def test_login_w_invalid_api_key(run, core):
     result = run("login", input=f"{core.url}:key")
 
     assert result.exit_code == 1
-    assert result.output == (
+    expected = (
         "Please enter your api key: \n"
-        f"ERROR: GET {core.url}/api/auth/status - 401 UNAUTHORIZED\n"
+        fr"ERROR: GET {core.url}/api/auth/status - 401 UNAUTHORIZED\n.*"
     )
+    assert re.match(expected, result.output)
     config = AuthConfig(**load_json_file(AUTH_CONFIG_FILE))
     assert config.profile is None
     assert config.logins == {}
@@ -245,8 +246,7 @@ def test_login_handle_connection_error(run, core, monkeypatch):
     result = run("login", input=f"{core.url}:foo")
 
     assert result.exit_code == 1
-    expected = f"ERROR: GET {core.url}/api/version - ConnectionError"
-    assert expected in result.output
+    assert "Read timed out" in result.output
     assert load_json_file(AUTH_CONFIG_FILE) == {}
 
 

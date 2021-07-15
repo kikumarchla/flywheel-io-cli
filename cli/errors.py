@@ -3,7 +3,7 @@ import logging
 import typing as t
 
 import typer
-from fw_http_client import RequestError
+from fw_http_client.errors import RequestException
 
 from .base import Exit
 
@@ -17,8 +17,8 @@ def assertion_error_handler(exc: AssertionError) -> None:
     raise typer.Exit(code=1)
 
 
-def request_error_handler(exc: RequestError) -> None:
-    """General requests HTTPError handler."""
+def request_error_handler(exc: RequestException) -> None:
+    """General requests error handler."""
     msg = str(exc)
     log.debug(msg, exc_info=True)
     typer.secho(f"ERROR: {msg}", fg=typer.colors.RED)
@@ -36,6 +36,6 @@ def exit_error_handler(exc: Exit) -> None:
 
 exception_handlers: t.Dict[t.Type[Exception], t.Callable] = {
     AssertionError: assertion_error_handler,
-    RequestError: request_error_handler,
+    RequestException: request_error_handler,
     Exit: exit_error_handler,
 }
