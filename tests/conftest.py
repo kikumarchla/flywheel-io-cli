@@ -1,5 +1,5 @@
 """Pytest config defining fixtures used by test modules."""
-# pylint: disable=missing-function-docstring,invalid-name,unused-argument,redefined-outer-name
+# pylint: disable=invalid-name,unused-argument,redefined-outer-name
 import os
 import shlex
 import shutil

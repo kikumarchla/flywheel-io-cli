@@ -9,7 +9,7 @@ license = "MIT"
 python = "^3.8"
 
 fw-core-client = "^0"
-fw-http-client = "^0"
+fw-http-client = "^1.0.8"
 fw-logging = "^0"
 memoization = "^0"
 orjson = "^3.4.3"

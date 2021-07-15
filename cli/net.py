@@ -5,9 +5,8 @@ from fw_core_client import CoreClient
 from fw_http_client import HttpClient
 from memoization import cached
 
-from . import __version__
 from .base import Exit
-from .config import APP_NAME
+from .config import APP_NAME, APP_VERSION
 from .state import state
 
 
@@ -24,7 +23,7 @@ def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
 
     return CoreClient(
         client_name=APP_NAME,
-        client_version=__version__,
+        client_version=APP_VERSION,
         client_info=dict(command=state.command),
         api_key=api_key,
         headers={"X-Accept-Feature": "Subject-Container"},
@@ -34,4 +33,4 @@ def get_core_client(api_key: t.Optional[str] = None) -> CoreClient:
 @cached
 def get_http_client(**kwargs) -> HttpClient:
     """Get http client instance with set client name and version."""
-    return HttpClient(client_name=APP_NAME, client_version=__version__, **kwargs)
+    return HttpClient(client_name=APP_NAME, client_version=APP_VERSION, **kwargs)

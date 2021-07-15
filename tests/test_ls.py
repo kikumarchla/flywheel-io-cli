@@ -1,5 +1,5 @@
 """Test ls command."""
-# pylint: disable=missing-function-docstring,unused-argument,redefined-outer-name
+# pylint: disable=unused-argument,redefined-outer-name
 
 import pytest
 import typer
