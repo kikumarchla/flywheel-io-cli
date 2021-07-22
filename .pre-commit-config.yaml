@@ -8,7 +8,7 @@ repos:
         types: [python]
         pass_filenames: false
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
-    rev: da3146a784f6de124af4cdad3e0a4f7999da6a1f
+    rev: 8165e636ae5f760b40f97d0fb9cb101c99721905
     hooks:
       - id: test:flywheel-lint
       - id: test:pre-commit:isort
