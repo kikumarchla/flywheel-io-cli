@@ -78,7 +78,7 @@ def update_cli(install_path: Path, version: str) -> None:
             cache_dir,
         )
 
-        with open(update_dir / "lib/cli/PYTHON_VERSION", "r") as file:
+        with open(update_dir / "lib/cli/PYTHON_VERSION", "r", encoding="utf-8") as file:
             python_version = file.read().strip()
 
         download_and_extract_archive(
@@ -129,7 +129,7 @@ def download_and_extract_archive(path: str, dst_dir: Path, cache_dir: Path) -> N
 
 def make_bin(install_dir: Path, bin_dir: Path) -> None:
     """Create CLI binary."""
-    with open(f"{bin_dir}/fw", "w") as file:
+    with open(f"{bin_dir}/fw", "w", encoding="utf-8") as file:
         file.write(FW_SH.format(install_dir=install_dir).lstrip())
 
 

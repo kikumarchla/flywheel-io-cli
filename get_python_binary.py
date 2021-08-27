@@ -91,7 +91,7 @@ def get_best_candidates(version):
             sys.exit(1)
         candidates = get_candidates(resp)
 
-    for platform in platform_regex.keys():
+    for platform, _ in platform_regex.items():
         if not candidates.get(platform, {}).get("url"):
             print(f"Could not get candidate for {platform}")
             sys.exit(1)
@@ -104,17 +104,15 @@ def download_and_extract_candidate(out_dir, platform, candidate):
     extracted_path = os.path.join(out_dir, "extracted_" + platform)
 
     response = requests.get(candidate.get("url"), stream=True)
-    out_file = open(out_file_path, "wb")
-    for chunk in response.iter_content(chunk_size=1024):
-        out_file.write(chunk)
-    out_file.close()
+    with open(out_file_path, "wb") as out_file:
+        for chunk in response.iter_content(chunk_size=1024):
+            out_file.write(chunk)
 
     if out_file_path.endswith("tar.zst"):
         extract_zst(out_file_path, extracted_path)
     else:
-        tar = tarfile.open(out_file_path)
-        tar.extractall(extracted_path)
-        tar.close()
+        print("Not tar.zst file")
+        sys.exit(1)
 
     os.remove(out_file_path)
     return extracted_path
@@ -137,13 +135,13 @@ def extract_zst(archive, out_path):
             z.extractall(out_path)
 
 
-def cleanup_package(package_path):
+def cleanup_package(package_path):  # pylint: disable=too-many-locals, too-many-branches
     """Remove unnecessary files from package."""
     build_info = None
     build_dir = None
     for file in glob.glob(package_path + "/**/PYTHON.json", recursive=True):
         build_dir = os.path.dirname(file)
-        with open(file) as fp:
+        with open(file, "r", encoding="utf-8") as fp:
             build_info = json.load(fp)
         break
 
@@ -233,16 +231,15 @@ def main(args=None):
     out_dir = Path(args.out_dir).expanduser().resolve()
     os.makedirs(out_dir, exist_ok=True)
 
-    with open("PYTHON_VERSION") as fp:
-        version = fp.read().strip()
+    with open("PYTHON_VERSION", "r", encoding="utf-8") as file:
+        version = file.read().strip()
 
     candidates = get_best_candidates(version)
     for platform, candidate in candidates.items():
         print(f"Processing {platform}")
         extracted_path = download_and_extract_candidate(out_dir, platform, candidate)
         cleanup_package(extracted_path)
-
-        out_path = os.path.join(out_dir, f"python_{version}-{platform}.tar.gz")
+        out_path = os.path.join(out_dir, f"cpython-{version}-{platform}-x86_64.tar.gz")
         with tarfile.open(out_path, "w:gz") as tar:
             tar.add(os.path.join(extracted_path, "python"), arcname="python")
         shutil.rmtree(extracted_path)
