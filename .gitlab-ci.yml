@@ -16,7 +16,9 @@ release-python-standalone:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - PYTHON_VERSION
-    - when: manual
+    - exists:
+        - PYTHON_VERSION
+      when: manual
   before_script:
     - export POETRY_VIRTUALENVS_CREATE=true
     - export POETRY_VIRTUALENVS_IN_PROJECT=true
