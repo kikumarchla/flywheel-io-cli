@@ -28,7 +28,7 @@ release-python-standalone:
     - poetry run gsutil
         -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
         -h "Cache-Control:no-cache,max-age=0"
-        cp dist/archives/* "$DESTINATION"
+        cp python_package/* "$DESTINATION"
     - poetry run gsutil
         -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
         acl ch -u AllUsers:R "$DESTINATION/*"
