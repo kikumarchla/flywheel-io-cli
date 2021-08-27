@@ -6,6 +6,33 @@ include:
     file: ci/app.yml
     ref: 8165e636
 
+
+release-python-standalone:
+  image: flywheel/ci-slim:master.fee88945
+  stage: release
+  variables:
+    DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - PYTHON_VERSION
+    - exists:
+        - PYTHON_VERSION
+      when: manual
+  before_script:
+    - export POETRY_VIRTUALENVS_CREATE=true
+    - export POETRY_VIRTUALENVS_IN_PROJECT=true
+    - poetry install
+  script:
+    - poetry run python get_python_binary.py python_package
+    - poetry run gsutil
+        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
+        -h "Cache-Control:no-cache,max-age=0"
+        cp dist/archives/* "$DESTINATION"
+    - poetry run gsutil
+        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
+        acl ch -u AllUsers:R "$DESTINATION/*"
+
 publish:
   image: flywheel/ci-slim:master.fee88945
   stage: publish
