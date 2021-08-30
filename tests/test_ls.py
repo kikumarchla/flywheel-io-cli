@@ -1,292 +1,163 @@
-"""Test ls command."""
-# pylint: disable=unused-argument,redefined-outer-name
-
+"""Test ls."""
 import pytest
-import typer
 
-from .conftest import format_output
+ID_0 = "000000000000000000000000"
+DT = "1999-12-31T23:59:59.000000+00:00"
+CM = {"created": DT, "modified": DT}
+GRP_PERMS = [{"_id": "user@flywheel.io", "access": "admin"}]
+PRJ_PERMS = [{"_id": "user@flywheel.io", "role_ids": [ID_0]}]
 
-ROLES = dict(
-    admin=dict(
-        actions=[
-            "containers_view_metadata",
-            "containers_create_hierarchy",
-            "containers_modify_metadata",
-            "containers_delete_hierarchy",
-            "containers_delete_project",
-            "files_view_metadata",
-            "files_view_contents",
-            "files_download",
-            "files_create_upload",
-            "files_modify_metadata",
-            "files_delete_non_device_data",
-            "files_delete_device_data",
-            "project_permissions_view",
-            "project_permissions_manage",
-        ]
-    ),
-    rw=dict(
-        actions=[
-            "containers_create_hierarchy",
-            "containers_modify_metadata",
-            "containers_view_metadata",
-            "files_create_upload",
-            "files_download",
-            "files_modify_metadata",
-            "files_view_contents",
-            "files_view_metadata",
-        ]
-    ),
-    ro=dict(
-        actions=[
-            "containers_view_metadata",
-            "files_view_metadata",
-            "files_view_contents",
-            "files_download",
-        ]
-    ),
+
+def node(node_type, **kw):
+    kw.setdefault("_id", ID_0)
+    kw.setdefault("created", DT)
+    kw.setdefault("modified", DT)
+    kw.setdefault("permissions", [])
+    return dict(node_type=node_type, **kw)
+
+
+GRP = node("group", _id="group", label="Group", permissions=GRP_PERMS)
+PRJ = node("project", label="Project", permissions=PRJ_PERMS)
+SUB = node("subject", label="Subject")
+SES = node("session", label="Session")
+ACQ = node("acquisition", label="Acquisition")
+FILE = node("file", name="file.txt", size=512, origin={"type": "device"})
+ROLE = dict(
+    _id=ID_0,
+    actions=[
+        "containers_create_hierarchy",
+        "containers_delete_hierarchy",
+        "containers_delete_project",
+        "containers_modify_metadata",
+        "containers_view_metadata",
+        "files_create_upload",
+        "files_delete_device_data",
+        "files_delete_non_device_data",
+        "files_download",
+        "files_modify_metadata",
+        "files_view_contents",
+        "files_view_metadata",
+    ],
 )
 
 
 @pytest.fixture
-def roles_mock(core):
-    for role_id, resp in ROLES.items():
-        core.add_response(f"/api/roles/{role_id}", resp)
+def api(api):
+    api.add_response(f"/api/roles/{ID_0}", ROLE)
+    return api
 
 
-def test_ls_root(run, as_user, core):
-    core.add_response(
-        "/api/resolve",
-        dict(
-            path=[],
-            children=[
-                dict(
-                    node_type="group",
-                    _id="group id admin",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="admin")],
-                ),
-                dict(
-                    node_type="group",
-                    label="Group rw",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="rw")],
-                ),
-                dict(
-                    node_type="group",
-                    label="Group ro",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="ro")],
-                ),
-            ],
-        ),
-        method="POST",
-    )
-
-    result = run("ls fw://foo")
-
+def test_ls_empty(api, cli):
+    response = {"path": [], "children": []}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": []}
     assert result.exit_code == 0
-    expected = """
-    Access      Size  Date Modified     Name
-    rwd            -  2020-01-01 00:00  group id admin
-    rw-            -  2020-01-01 00:00  Group rw
-    r--            -  2020-01-01 00:00  Group ro
-    """
-    assert result.output == format_output(expected)
+    assert result.stdout == "Nothing to show\n"
 
 
-def test_ls_group(run, as_user, core, roles_mock):
-    core.add_response(
-        "/api/resolve",
-        dict(
-            path=[
-                dict(
-                    node_type="group",
-                    label="Group",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="admin")],
-                )
-            ],
-            children=[
-                dict(
-                    node_type="project",
-                    label=f"Project {access}",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], role_ids=[access])],
-                )
-                for access in ("admin", "rw", "ro")
-            ],
-        ),
-        method="POST",
-    )
-
-    result = run("ls group")
-
+def test_ls_site(api, cli):
+    response = {"path": [], "children": [GRP]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": []}
     assert result.exit_code == 0
-    expected = """
-    Access      Size  Date Modified     Name
-    rwd            -  2020-01-01 00:00  Project admin
-    rw-            -  2020-01-01 00:00  Project rw
-    r--            -  2020-01-01 00:00  Project ro
-    """
-    assert result.output == format_output(expected)
-
-
-def test_ls_project(run, as_user, core, roles_mock):
-    core.add_response(
-        "/api/resolve",
-        dict(
-            path=[
-                dict(
-                    node_type="group",
-                    label="Group",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="admin")],
-                ),
-                dict(
-                    node_type="project",
-                    label="Project",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], role_ids=["rw"])],
-                ),
-            ],
-            children=[
-                *[
-                    dict(
-                        node_type="subject",
-                        modified="2020-01-01T00:00:00.000000+00:00",
-                        permissions=[dict(_id=as_user["email"], role_ids=["ro"])],
-                        **subj,
-                    )
-                    for subj in (
-                        dict(label="subj label"),
-                        dict(code="subj code"),
-                        dict(_id="subj_id"),
-                    )
-                ],
-                dict(
-                    node_type="file",
-                    name="File 1",
-                    size=2000,
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                ),
-            ],
-        ),
-        method="POST",
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        "grwd          -  1999-12-31 23:59  group\n"
     )
 
-    result = run("ls fw://foo")
 
+def test_ls_group(api, cli):
+    response = {"path": [GRP], "children": [PRJ]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls group")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": ["group"]}
     assert result.exit_code == 0
-    expected = """
-    Access      Size  Date Modified     Name
-    r--            -  2020-01-01 00:00  subj label
-    r--            -  2020-01-01 00:00  subj code
-    r--            -  2020-01-01 00:00  subj_id
-    rw-         2.0K  2020-01-01 00:00  File 1
-    """
-    assert result.output == format_output(expected)
-
-
-def test_ls_no_paginator_when_fit_into_terminal(run, as_user, core, mocker):
-    mocker.patch("typer.get_terminal_size", return_value=(100, 11))
-    echo_via_pager_mock = mocker.patch.object(
-        typer, "echo_via_pager", wraps=typer.echo_via_pager
-    )
-    core.add_response(
-        "/api/resolve",
-        dict(
-            path=[],
-            children=[
-                dict(
-                    node_type="group",
-                    label=f"Group {i}",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="admin")],
-                )
-                for i in range(10)
-            ],
-        ),
-        method="POST",
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        "prwd          -  1999-12-31 23:59  Project\n"
     )
 
-    result = run("ls group")
 
+def test_ls_group_no_project_perms(api, cli):
+    prj = PRJ.copy()
+    prj["permissions"] = []
+    response = {"path": [GRP], "children": [prj]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls group")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": ["group"]}
     assert result.exit_code == 0
-    assert echo_via_pager_mock.call_count == 0
-
-
-def test_ls_paginator_when_not_fit_into_terminal(run, as_user, core, mocker):
-    echo_via_pager_mock = mocker.patch.object(
-        typer, "echo_via_pager", wraps=typer.echo_via_pager
-    )
-    mocker.patch("typer.get_terminal_size", return_value=(100, 9))
-    core.add_response(
-        "/api/resolve",
-        dict(
-            path=[],
-            children=[
-                dict(
-                    node_type="group",
-                    label=f"Group {i}",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="admin")],
-                )
-                for i in range(10)
-            ],
-        ),
-        method="POST",
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        "p---          -  1999-12-31 23:59  Project\n"
     )
 
-    result = run("ls group")
 
+def test_ls_project(api, cli):
+    response = {"path": [GRP, PRJ], "children": [SUB, FILE]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls group/Project")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": ["group", "Project"]}
     assert result.exit_code == 0
-    assert echo_via_pager_mock.call_count == 1
-
-
-def test_ls_no_paginator_in_non_interactive_mode(run, as_user, core, mocker):
-    echo_via_pager_mock = mocker.patch.object(
-        typer, "echo_via_pager", wraps=typer.echo_via_pager
-    )
-    mocker.patch("typer.get_terminal_size", return_value=(100, 9))
-    core.add_response(
-        "/api/resolve",
-        dict(
-            path=[],
-            children=[
-                dict(
-                    node_type="group",
-                    label=f"Group {i}",
-                    modified="2020-01-01T00:00:00.000000+00:00",
-                    permissions=[dict(_id=as_user["email"], access="admin")],
-                )
-                for i in range(10)
-            ],
-        ),
-        method="POST",
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        "Srwd          -  1999-12-31 23:59  Subject\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
     )
 
-    result = run("--no-interaction ls group")
 
+def test_ls_subject(api, cli):
+    response = {"path": [GRP, PRJ, SUB], "children": [SES, FILE]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls group/Project/Subject")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": ["group", "Project", "Subject"]}
     assert result.exit_code == 0
-    assert echo_via_pager_mock.call_count == 0
-
-
-def test_ls_not_logged_in(run):
-    result = run("ls fw://foo")
-
-    assert result.exit_code == 1
-    assert result.output == "ERROR: Not logged in.\n"
-
-
-def test_ls_empty_container(run, as_user, core):
-    core.add_response(
-        "/api/resolve",
-        dict(path=[], children=[]),
-        method="POST",
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        "srwd          -  1999-12-31 23:59  Session\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
     )
 
-    result = run("ls fw://foo")
 
+def test_ls_session(api, cli):
+    response = {"path": [GRP, PRJ, SUB, SES], "children": [ACQ, FILE]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls group/Project/Subject/Session")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {"path": ["group", "Project", "Subject", "Session"]}
     assert result.exit_code == 0
-    assert result.output == "Nothing to show.\n"
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        "arwd          -  1999-12-31 23:59  Acquisition\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
+    )
+
+
+def test_ls_acquisition(api, cli):
+    response = {"path": [GRP, PRJ, SUB, SES, ACQ], "children": [FILE]}
+    api.add_response("/api/resolve", response, method="POST")
+    result = cli.run("ls group/Project/Subject/Session/Acquisition")
+    request = api.pop_first()
+    assert request.name == "POST /api/resolve"
+    assert request.json == {
+        "path": ["group", "Project", "Subject", "Session", "Acquisition"]
+    }
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "Perms      Size  Modified          Name\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
+    )

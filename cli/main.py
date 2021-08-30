@@ -1,115 +1,147 @@
-"""Flywheel CLI."""
-# pylint: disable=wrong-import-position
-import os
-import sys
-from pathlib import Path
-
-if os.environ.get("FW_CLI_INSTALL_DIR"):  # pragma: no cover
-    __package__ = "cli"  # pylint: disable=redefined-builtin
-    lib = Path(__file__).parent.parent
-    vendor = lib / "vendor"
-    sys.path.insert(0, lib.as_posix())
-    sys.path.insert(0, vendor.as_posix())
-
+"""Main entrypoint."""
 import logging
-import typing as t
+import platform
+import subprocess
+import sys
+import traceback
 
-import typer
-import typer.completion
+from click import Group
 from fw_logging import setup_logging
+from typer import Option, Typer, echo
+from typer.completion import show_callback as show_completion
 
-from . import __version__
-from .base import App, Context, Exit
-from .commands import auth, ls, update
-from .config import Config
-from .errors import exception_handlers
-from .state import state, update_state
-from .utils import document_settings
+from . import APP_VERSION, ENV_PREFIX, VERSION_BANNER
+from .cmds.login import login, logout
+from .cmds.ls import ls
+from .cmds.todo import cp, export, import_
+from .state import get_state
+from .utils import Abort, Error, Exit
 
 log = logging.getLogger(__name__)
 
-app = App(name="fw", add_completion=False)
+
+class FWGroup(Group):
+    """Command group with custom help formatting and error handling."""
+
+    def get_help(self, ctx):
+        """Add version banner when displaying the main help."""
+        return f"{VERSION_BANNER}\n\n{super().get_help(ctx)}"
+
+    def format_help_text(self, ctx, formatter):
+        """Do not display the description on the main command."""
+
+    def invoke(self, ctx):
+        """Add error handling - log trace instead of printing."""
+        try:
+            super().invoke(ctx)
+        # let click exceptions through - they are formatted before exiting
+        # commands should raise an instance of these when handling errors
+        except (Abort, Error, Exit):
+            raise
+        # TODO consider adding handlers for some errors (http 500, etc)
+        # log unhandled errors and raise click exceptions from them
+        except Exception as exc:
+            msg = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+            log.error(f"Unhandled {msg}", exc_info=True)
+            # TODO show trace when verbose?
+            # TODO offer uploading last run log.tar.gz?
+            raise Error(msg) from None
 
 
-# Add commands
-app.add_command(auth.login, name="login")
-app.add_command(auth.logout, name="logout")
-app.add_command(auth.status, name="status")
-app.add_command(ls.command, name="ls")
-app.add_command(update.command, name="update")
+context_settings = dict(help_option_names=["-h", "--help"], max_content_width=100)
+app = Typer(cls=FWGroup, context_settings=context_settings, add_completion=False)
 
 
-# Add exception handlers
-for exception, handler in exception_handlers.items():
-    app.add_exception_handler(exception, handler)
-
-
-def version_callback(value: bool) -> None:
-    """Display Flywheel CLI version."""
-    if not value:
+def show_version(version_option: bool) -> None:
+    """Display the CLI version and exit when using --version."""
+    if not version_option:
         return
-    version = typer.style(__version__, fg=typer.colors.CYAN)
-    typer.echo(f"Flywheel CLI version: {version}")
+    echo(VERSION_BANNER)
     raise Exit()
 
 
-@document_settings(Config)
+# TODO cover after revisiting the installer / updater scripts
+def update_cli(update_option: bool) -> None:  # pragma: no cover
+    """Update the CLI using the install script in a subprocess."""
+    if not update_option:
+        return
+    url = "https://gitlab.com/flywheel-io/tools/app/cli/-/raw/master/install.sh"
+    raise Exit(subprocess.call(f"curl {url} | bash -s", shell=True))
+
+
 @app.callback()
-def callback(  # pylint: disable=unused-argument, too-many-arguments
-    ctx: Context,
-    dotenv: t.Optional[str] = typer.Option(
-        ".env",
-        "--dotenv",
-        metavar="PATH",
-        help="Dotenv config file to load.",
+def global_options(  # pylint: disable=unused-argument, too-many-arguments
+    profile: str = Option(
+        "default",
+        "--profile",
+        metavar="NAME",
+        envvar=f"{ENV_PREFIX}_PROFILE",
+        show_envvar=False,
+        show_default=False,
+        help="Login profile name to use",
     ),
-    no_interaction: bool = typer.Option(
+    debug: bool = Option(
         False,
-        "-I",
-        "--no-interaction",
+        "--debug",
+        envvar=f"{ENV_PREFIX}_DEBUG",
+        show_envvar=False,
         show_default=False,
-        help="Run in non-interactive mode.",
+        help="Enable logging to stderr",
     ),
-    verbose: int = typer.Option(
-        0,
-        "-v",
-        "--verbose",
-        count=True,
-        max=3,
+    update: bool = Option(
+        False,
+        "--update",
+        is_eager=True,
+        callback=update_cli,
         show_default=False,
-        help="Increase the verbosity of messages.",
+        help="Update the CLI and exit",
     ),
-    version: t.Optional[bool] = typer.Option(  # pylint: disable=unused-argument
-        None,
+    completion: bool = Option(
+        False,
+        "--completion",
+        is_eager=True,
+        callback=show_completion,
+        show_default=False,
+        help="Show shell completion and exit",
+    ),
+    version: bool = Option(
+        False,
         "-V",
         "--version",
-        callback=version_callback,
         is_eager=True,
-        help="Display this application version.",
-    ),
-    show_completion: bool = typer.Option(
-        None,
-        "--completion",
-        is_flag=True,
-        callback=typer.completion.show_callback,
-        expose_value=False,
-        help="Show completion for the current shell.",
+        callback=show_version,
+        show_default=False,
+        help="Show the CLI version and exit",
     ),
 ) -> None:
-    """Flywheel command line interface."""
-    update_state(ctx)
+    """Setup logging and update the state with the global options."""
+    # TODO make this so eager that it happens before version/update/completion
+    state = get_state()
+    state.profile_name = profile
+    state.debug = debug
+    if debug:
+        setup_logging(level="DEBUG", handler="stderr")
+    else:
+        setup_logging(level="DEBUG", handler="file", filename=state.log_file)
+        state.log_file.parent.mkdir(parents=True, exist_ok=True)
+        if state.log_file.exists():
+            for handler in logging.root.handlers:
+                handler.doRollover()  # type: ignore
+    log.info(f"Flywheel CLI {APP_VERSION} on {platform.platform()}")
+    log.info(f"Command: {sys.argv}")
 
-    # setup logging
-    state.config.log_dir.mkdir(parents=True, exist_ok=True)
-    log_file = state.config.log_dir / "log.txt"
-    setup_logging(level="DEBUG", handler="file", filename=log_file)
 
-    log.info(f"CLI version: {__version__}")
-    log.info(f"CLI args: {sys.argv}")
-    log.info(f"Platform: {sys.platform}")
-    python_version = sys.version.replace("\n", " ")
-    log.info(f"Python version: {python_version}")
-    log.info(f"Python executable: {sys.executable}")
+def add_command(func, **kwargs):
+    """Register a CLI command."""
+    app.command(context_settings=context_settings, **kwargs)(func)
+
+
+add_command(login)
+add_command(ls)
+add_command(cp)
+add_command(import_, name="import")
+add_command(export)
+add_command(logout)
 
 
 if __name__ == "__main__":

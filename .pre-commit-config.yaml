@@ -1,12 +1,4 @@
 repos:
-  - repo: local
-    hooks:
-      - id: generate-doc
-        name: generate-doc
-        language: system
-        entry: poetry run typer cli.main utils docs --output DOCS.md
-        types: [python]
-        pass_filenames: false
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
     rev: 8165e636ae5f760b40f97d0fb9cb101c99721905
     hooks:
@@ -16,3 +8,12 @@ repos:
       - id: test:pre-commit:pylint
       - id: test:pre-commit:pylint-tests
       - id: test:pre-commit:pytest
+  # TODO implement as gitlab pages
+  # - repo: local
+  #   hooks:
+  #     - id: generate-docs
+  #       name: generate-docs
+  #       language: system
+  #       entry: poetry run typer cli.main utils docs --name fw --output DOCS.md
+  #       types: [python]
+  #       pass_filenames: false

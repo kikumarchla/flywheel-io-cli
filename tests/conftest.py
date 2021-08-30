@@ -1,125 +1,76 @@
-"""Pytest config defining fixtures used by test modules."""
-# pylint: disable=invalid-name,unused-argument,redefined-outer-name
+"""Shared test fixtures."""
 import os
 import shlex
-import shutil
-import tempfile
-import textwrap
+from pathlib import Path
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
-from cli.config import AuthConfig
 from cli.main import app
-from cli.models import Login
-from cli.net import get_core_client, get_http_client
-from cli.utils import write_json_file
+from cli.state import get_state
 
 pytest_plugins = "fw_http_testserver"
 
 
-AUTH_STATUS_USER = dict(
-    is_device=False,
-    origin=dict(type="user", id="user@flywheel.io"),
-    roles=["site_admin"],
-    user_id="user@flywheel.io",
-    user_is_admin=True,
-)
-
-
-USER_INFO = dict(
-    email="user@flywheel.io",
-    firstname="Foo",
-    lastname="Bar",
-)
-
-AUTH_CONFIG_FILE = "./config/auth.json"
-
-
-@pytest.fixture(autouse=True)
-def cache_clear():
-    get_core_client.cache_clear()
-    get_http_client.cache_clear()
+@pytest.fixture
+def cli(app_dir, env):  # pylint: disable=unused-argument
+    return FWRunner(mix_stderr=False)
 
 
 @pytest.fixture
-def env(mocker):
-    # make sure to clear config cache
-    mocker.patch.dict(
-        os.environ,
-        dict(
-            FW_CORE_RETRY_TOTAL="1",
-            FW_CORE_CONNECT_TIMEOUT="1",
-            FW_CLI_LOG_DIR="logs",
-            FW_CLI_CONFIG_DIR="./config",
-            FW_CORE_SECURE="false",
-        ),
-    )
-
-
-@pytest.fixture(autouse=True)
-def isolated_filesystem():
-    """Fixture that creates a temp dir set as the current working dir."""
+def app_dir(tmp_path):
     cwd = os.getcwd()
-    t = tempfile.mkdtemp()
-    os.chdir(t)
+    os.chdir(tmp_path)
     try:
-        yield t
+        yield tmp_path
     finally:
         os.chdir(cwd)
-        try:
-            shutil.rmtree(t)
-        except (OSError, IOError):
-            pass
 
 
 @pytest.fixture
-def run(env, isolated_filesystem):
-    """Fixture that returns a typer.testing.CliRunner instance."""
-    cli_runner = CliRunner(mix_stderr=False)
-
-    def invoke(cmd, **kwargs):
-        return cli_runner.invoke(app, args=shlex.split(cmd), **kwargs)
-
-    yield invoke
+def env(app_dir, mocker):
+    get_state.cache_clear()
+    env = dict(
+        LANG="C.UTF-8",
+        LC_ALL="C.UTF-8",
+        FW_CLI_INSTALL_DIR=str(app_dir),
+        FW_CLI_DEBUG="true",
+    )
+    return mocker.patch.dict(os.environ, env, clear=True)
 
 
 @pytest.fixture
-def core(http_testserver):
+def api(http_testserver):
     return http_testserver
 
 
-@pytest.fixture
-def as_user(core):
-    profile = create_login_profile(site=core.url, api_key=f"{core.url}:key")
-    auth_config = AuthConfig(
-        profile="default",
-        logins=dict(default=profile),
-    )
-    write_json_file(AUTH_CONFIG_FILE, auth_config.dict())
-    core.add_response("/api/auth/status", AUTH_STATUS_USER)
-    core.add_response("/api/users/self", USER_INFO)
-    return USER_INFO
+@pytest.fixture(autouse=True)
+def config(cli, api):
+    profile = {
+        "name": "default",
+        "api_key": f"{api.url}:user",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+    cli.set_config({"profiles": [profile]})
 
 
-def create_login_profile(**kwargs):
-    profile = dict(
-        name="foo",
-        api_key="host:key",
-        api_version="0.1.0",
-        auth_status=dict(
-            is_admin=AUTH_STATUS_USER["user_is_admin"],
-            is_device=AUTH_STATUS_USER["is_device"],
-            info=USER_INFO,
-            roles=AUTH_STATUS_USER["roles"],
-        ),
-        site="host",
-        updated_at=1,
-    )
-    # override defaults
-    profile.update(kwargs)
-    return Login(**profile)
+class FWRunner(CliRunner):
+    config_file = Path("config.yml")
 
+    def get_config(self):
+        if self.config_file.exists():
+            return yaml.safe_load(self.config_file.read_text())
+        return None
 
-def format_output(expected):
-    return textwrap.dedent(expected).lstrip()
+    def set_config(self, config):
+        if config is not None:
+            self.config_file.write_text(yaml.safe_dump(config))
+        elif self.config_file.exists():
+            self.config_file.unlink()
+
+    def run(self, cmd, **kwargs):
+        kwargs.setdefault("catch_exceptions", False)
+        return self.invoke(app, args=shlex.split(cmd), prog_name="fw", **kwargs)
