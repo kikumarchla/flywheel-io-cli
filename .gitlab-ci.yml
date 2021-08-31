@@ -19,13 +19,16 @@ release-python-standalone:
       when: never # TODO remove
     - exists:
         - PYTHON_VERSION
-      when: never # TODO manual
+      when: manual # TODO manual
   before_script:
     - export POETRY_VIRTUALENVS_CREATE=true
     - export POETRY_VIRTUALENVS_IN_PROJECT=true
     - poetry install
   script:
     - poetry run python get_python_binary.py python_package
+    - |-
+      find python_package -type f -exec \
+      sh -c "shasum -a 256 {} | cut -d\" \" -f1 > {}.sha256sum" \;
     - poetry run gsutil
         -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
         -h "Cache-Control:no-cache,max-age=0"

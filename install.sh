@@ -40,7 +40,7 @@ main() {
     mkdir -p "$DIR" "$DIST_DIR" "$INST_DIR" "$BIN_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
     download "cli-$VERSION-$PLATFORM.tar.gz"
-    PYTHON_VERSION=$(cat "$INST_DIR/lib/cli/PYTHON_VERSION")
+    PYTHON_VERSION=$(cat "$INST_DIR/cli/PYTHON_VERSION")
     download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
     create_bin
     update_profile
@@ -51,18 +51,18 @@ download() {(
     ARC=$1
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
 
-    log "Downloading $DIST/$ARC.sha256"
+    log "Downloading $DIST/$ARC.sha256sum"
 
-    log "Downloading $ARC.sha256"
-    curl -fLSO "$DIST/$ARC.sha256"
-    if shasum -csa256 "$ARC.sha256"; then
+    log "Downloading $ARC.sha256sum"
+    curl -fLSO "$DIST/$ARC.sha256sum"
+    if shasum -csa256 "$ARC.sha256sum"; then
         log "Using existing $ARC"
     else
         log "Downloading $ARC"
         curl -fLSO "$DIST/$ARC"
     fi
     log "Extracting $ARC"
-    tar -xzf "$ARC" -C "$INST_DIR"
+    tar -xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
 )}
 
 
@@ -121,7 +121,7 @@ cleanup() {
         log "Installation complete"
     else
         err "Installation failed"
-        rm -rf "$INST_DIR"
+        #rm -rf "$INST_DIR"
     fi
     exit "$EXIT_CODE"
 }
