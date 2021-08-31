@@ -13,11 +13,12 @@ release-python-standalone:
   variables:
     DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
+    # - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    #   changes:
+    #     - PYTHON_VERSION
+    - exists:
         - PYTHON_VERSION
-      when: never # TODO remove
-    - when: manual # TODO manual
+      when: manual
   before_script:
     - export POETRY_VIRTUALENVS_CREATE=true
     - export POETRY_VIRTUALENVS_IN_PROJECT=true
