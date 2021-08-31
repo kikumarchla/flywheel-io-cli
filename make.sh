@@ -125,7 +125,7 @@ add_vendor_dependencies() {
 }
 
 create_archive() {
-    ARCHIVE_NAME=cli-$CI_COMMIT_REF_NAME-$PLATFORM.tar.gz
+    ARCHIVE_NAME=cli-$PLATFORM.tar.gz
     log "Create archive $ARCHIVE_NAME ..."
     tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
     shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \

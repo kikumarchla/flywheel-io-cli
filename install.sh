@@ -10,7 +10,7 @@ The VERSION to install can be specified as an optional arg. [default: latest]
 The 'fw' command is added to the \$PATH via the current user's shell profile.
 "
 
-DIST=https://storage.googleapis.com/flywheel-dist/fw-cli
+DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
 DIR=${FW_CLI_INSTALL_DIR:-"~/.fw-cli"}
 DIST_DIR=$DIR/dist
 INST_DIR=$DIR/inst
@@ -59,7 +59,7 @@ download() {(
         curl -fLSO "$DIST/$ARC"
     fi
     log "Extracting $ARC"
-    tar xzC "$INST_DIR" "$ARC"
+    tar -xzf "$ARC" -C "$INST_DIR"
 )}
 
 
