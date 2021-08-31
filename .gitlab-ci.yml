@@ -17,9 +17,7 @@ release-python-standalone:
       changes:
         - PYTHON_VERSION
       when: never # TODO remove
-    - exists:
-        - PYTHON_VERSION
-      when: manual # TODO manual
+    - when: manual # TODO manual
   before_script:
     - export POETRY_VIRTUALENVS_CREATE=true
     - export POETRY_VIRTUALENVS_IN_PROJECT=true
