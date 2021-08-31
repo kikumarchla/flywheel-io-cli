@@ -29,11 +29,11 @@ pylint = "^2.6.0"
 pytest = "^6.0.2"
 pytest-cov = "^2.10.1"
 pytest-mock = "^3.3.1"
-zstandard = "^0.15.2"
 pytest-testmon = "^1.1.1"
 pytest-watch = "^4.2.0"
 types-pyyaml = "^5.4.7"
 types-tabulate = "^0"
+zstandard = "^0.15.2"
 
 [tool.poetry.scripts]
 fw = "cli.main:app"
