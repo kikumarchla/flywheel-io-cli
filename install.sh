@@ -1,207 +1,134 @@
 #!/usr/bin/env bash
 test -z "$TRACE" || set -x
-test -t 1 || PIPED=1
 set -euo pipefail
-
-INSTALL_DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw"}
-BIN_DIR=$INSTALL_DIR/bin
 
 USAGE="Usage:
-    $0 [VERSION]
+  install.sh [VERSION]
 
-Download and install FLywheel CLI and its dependencies.
-
-Everything including the dependencies will be installed at \"$INSTALL_DIR\".
-Use the 'FW_CLI_INSTALL_DIR' environment variable to override the install directory.
-
-The 'fw' command will be located at \"$BIN_DIR\".
-
-This path will be added to your 'PATH' environment variable by
-modifying existing profile files:
-    - $HOME/.profile
-    - $HOME/.bash_profile
-    - ${ZDOTDIR:-$HOME}/.zshrc
-
-Supported Operating Systems:
-    - OSX 10.10+
-    - Fedora 21+
-    - RHEL/CentOS 7+
-    - openSUSE 13.2+
-    - Debian 8+ (Jessie)
-    - Ubuntu 14.04+
-
-For linux systems glibc 2.19+ is required.
-
-Example:
-    $0 0.1.0
+Download and install FLywheel CLI to \$FW_CLI_INSTALL_DIR\" [default: ~/.fw-cli]
+The VERSION to install can be specified as an optional arg. [default: latest]
+The 'fw' command is added to the \$PATH via the current user's shell profile.
 "
 
-DIST_URL=https://storage.googleapis.com/flywheel-dist
+DIST=https://storage.googleapis.com/flywheel-dist/fw-cli
+DIR=${FW_CLI_INSTALL_DIR:-"~/.fw-cli"}
+DIST_DIR=$DIR/dist
+INST_DIR=$DIR/inst
+BIN_DIR=$DIR/bin
 
-CACHE_DIR=$INSTALL_DIR/cache
-LIB_DIR=$INSTALL_DIR/lib
-LIB_BACKUP_DIR=$INSTALL_DIR/lib-backup
-PYTHON_DIR=$INSTALL_DIR/python
-PYTHON_BACKUP_DIR=$INSTALL_DIR/python-backup
+
+# TODO make python version
+# TODO update tar.gz folder structure (so that "tar -x" just works)
+#   - put cli together with vendor packages
+#   - make sure that the bootstrap script invokes CLI with correct sys.path
+# TODO update tar.gz naming style: (cli|python)-$VERSION-$PLATFORM.tar.gz
+# TODO enable latest on master builds
+# TODO consider publishing on pypi / renaming to fw-cli
+# TODO add dockerfile for an alternative distribution mechanism
+
 
 main() {
-    echo "${1:-}" | grep -Eqx "help|-h|--help" && echo "$USAGE" && exit 0
-
-    trap clean_up INT EXIT
-
-    VERSION=$1
-    PLATFORM=$(get_platform)
-    log "Installing Flywheel CLI $VERSION to $INSTALL_DIR ..."
-
-    # backup currrent installation
-    create_backup
-
-    # get cli tar.gz
-    download_and_extract_archive "$DIST_URL/fw-cli/$VERSION" "cli-$VERSION-$PLATFORM.tar.gz" "$LIB_DIR"
-
-    # get the required python version for the CLI
-    PYTHON_VERSION=$(cat "$LIB_DIR/cli/PYTHON_VERSION")
-    PYTHON_DEP_BASE_URL=$DIST_URL/dependencies/cpython-$PYTHON_VERSION
-    PYTHON_ARCHIVE_NAME=cpython-$PYTHON_VERSION-$PLATFORM.tar.gz
-    download_and_extract_archive "$PYTHON_DEP_BASE_URL" "$PYTHON_ARCHIVE_NAME" "$INSTALL_DIR"
-
-    remove_backup
-
-    create_bin
-
-    update_path
-
-    success "Successfully installed Flywheel CLI to $INSTALL_DIR"
-    exit 0
-}
-
-get_platform() {
-    local PLATFORM
+    echo "$*" | grep -Eqvw "help|-h|--help" || { echo "$USAGE"; exit; }
+    VERSION=${1:-latest}
     PLATFORM=$(uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
-    echo "$PLATFORM" | grep -E "^(linux-x86_64|darwin-x86_64)$" \
+    echo "$PLATFORM" | grep -Eqx "linux-x86_64|darwin-x86_64" \
         || die "Unsupported platform: $PLATFORM"
+    log "Detected platform $PLATFORM"
+    log "Installing Flywheel CLI $VERSION to $DIR..."
+    trap cleanup INT EXIT
+    rm -rf "$INST_DIR"
+    mkdir -p "$DIR" "$DIST_DIR" "$INST_DIR" "$BIN_DIR"
+    cd "$DIR" || die "Cannot cd into $DIR"
+    download "cli-$VERSION-$PLATFORM.tar.gz"
+    PYTHON_VERSION=$(cat "$INST_DIR/lib/cli/PYTHON_VERSION")
+    download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
+    create_bin
+    update_profile
 }
 
-create_backup() {
-    if [ -d "$LIB_DIR" ]; then
-        move_dir "$LIB_DIR" "$LIB_BACKUP_DIR"
-    fi
-    if [ -d "$PYTHON_DIR" ]; then
-        move_dir "$PYTHON_DIR" "$PYTHON_BACKUP_DIR"
-    fi
-}
 
-download_and_extract_archive() {
-    BASE_URL=$1
-    ARCHIVE_NAME=$2
-    DST_DIR=$3
-
-    mkdir -p "$CACHE_DIR" "$DST_DIR"
-
-    SHA256SUM=$(curl -fs --show-error "$BASE_URL/$ARCHIVE_NAME.sha256sum")
-    if  echo "$SHA256SUM  $CACHE_DIR/$ARCHIVE_NAME" | shasum -a 256 -c > /dev/null 2>&1; then
-        log "Using $ARCHIVE_NAME from cache ..."
+download() {(
+    ARC=$1
+    cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
+    log "Downloading $ARC.sha256"
+    curl -fLSO "$DIST/$ARC.sha256"
+    if shasum -csa256 "$ARC.sha256"; then
+        log "Using existing $ARC"
     else
-        log "Downloading $ARCHIVE_NAME ..."
-        (cd "$CACHE_DIR" && curl -fsO --show-error "$BASE_URL/$ARCHIVE_NAME")
+        log "Downloading $ARC"
+        curl -fLSO "$DIST/$ARC"
     fi
+    log "Extracting $ARC"
+    tar xzC "$INST_DIR" "$ARC"
+)}
 
-    tar xzf "$CACHE_DIR/$ARCHIVE_NAME" -C "$DST_DIR"
-}
-
-remove_backup() {
-    if [ -d "$LIB_BACKUP_DIR" ]; then
-        rm -r "$LIB_BACKUP_DIR"
-    fi
-    if [ -d "$PYTHON_BACKUP_DIR" ]; then
-        rm -r "$PYTHON_BACKUP_DIR"
-    fi
-}
 
 create_bin() {
-    mkdir -p "$BIN_DIR"
-
-    cat >"$BIN_DIR/fw" << EOF
+    log "Creating bin/fw"
+    touch bin/fw
+    chmod +x bin/fw
+    cat >bin/fw <<'EOF'
 #!/usr/bin/env bash
+test -z "$TRACE" || set -x
 set -euo pipefail
-export FW_CLI_INSTALL_DIR=$INSTALL_DIR
-CLI_MAIN=$INSTALL_DIR/lib/cli/cli/main.py
-PYTHON_BIN=$INSTALL_DIR/python/install/bin/python3.8
-
-main() {
-    "\$PYTHON_BIN" -I "\$CLI_MAIN" "\$@"
-    exit 0
-}
-
-main "\$@"
+DIR=$(cd "$(dirname $0)" && pwd)
+if [ -d "$DIR/inst" ]; then
+    if [ -d "$DIR/run" ]; then
+        rm -rf "$DIR/run.bkp"
+        mv "$DIR/run" "$DIR/run.bkp"
+    fi
+    mv "$DIR/inst" "$DIR/run"
+fi
+export FW_CLI_INSTALL_DIR=$DIR
+PYTHON=$DIR/run/python/install/bin/python
+MAINPY=$DIR/run/lib/cli/cli/main.py
+exec "$PYTHON" -I "$MAINPY" "$@"
 EOF
-
-    chmod +x "$BIN_DIR/fw"
 }
 
-update_path() {
-    local UPDATE="export PATH=\"$BIN_DIR:\$PATH\""
 
-    for PROFILE in "$HOME/.profile" "$HOME/.bash_profile" "${ZDOTDIR:-$HOME}/.zshrc"; do
+update_profile() {
+    log "Updating profile"
+    # shellcheck disable=SC2088
+    PROFILES="~/.profile ~/.bash_profile ${ZDOTDIR:-~}/.zshrc"
+    PATH_UPDATE="export PATH=\"\$PATH\:$DIR/bin\""
+    PATH_UPDATED=false
+    for PROFILE in $PROFILES; do
         if [ ! -f "$PROFILE" ]; then
+            log "Skipping $PROFILE (doesn't exist)"
             continue
         fi
-
-        local CONTENT
-        CONTENT=$(cat "$PROFILE")
-
-        if [[ ! "$CONTENT" == *"$UPDATE"* ]]; then
-            printf "\n%s\n" "$UPDATE" >> "$PROFILE"
-            log "Updated $PROFILE with $UPDATE"
+        if grep -qx "$PATH_UPDATE" "$PROFILE"; then
+            log "Skipping $PROFILE (already updated)"
+            continue
         fi
+        log "Updating $PROFILE - adding 'fw' to PATH"
+        echo "$PATH_UPDATE" >>"$PROFILE"
+        PATH_UPDATED=true
     done
-}
-
-move_dir() {
-    SRC_DIR=$1
-    DST_DIR=$2
-
-    if [ -d "$DST_DIR" ]; then
-        rm -r "$DST_DIR"
+    if "$PATH_UPDATED"; then
+        log "Restart the shell to enable the 'fw' command"
     fi
-
-    mv "$SRC_DIR" "$DST_DIR"
 }
 
-clean_up() {
+
+cleanup() {
     EXIT_CODE=$?
-    if [ ! "$EXIT_CODE" = 0 ]; then
-        err "Error happend during the installation"
-        if [ -d "$LIB_BACKUP_DIR" ]; then
-            log "Restore $LIB_DIR from backup ..."
-            move_dir "$LIB_BACKUP_DIR" "$LIB_DIR"
-        fi
-        if [ -d "$PYTHON_BACKUP_DIR" ]; then
-            log "Restore $PYTHON_DIR from backup ..."
-            move_dir "$PYTHON_BACKUP_DIR" "$PYTHON_DIR"
-        fi
+    if [ "$EXIT_CODE" = 0 ]; then
+        log "Installation complete"
+    else
+        err "Installation failed"
+        rm -rf "$INST_DIR"
     fi
-    exit $EXIT_CODE
+    exit "$EXIT_CODE"
 }
 
-log() { printf "%b\n" "$@"; }
 
-err() {
-    if [ -z "${PIPED:-}" ]; then
-        log "\033[1;31m$*\033[0m"
-    else
-        log "Error: $*"
-    fi
-} >&2
+test -t 1 && INFO=INFO || INFO="\033[1;32mINFO\033[0m"
+test -t 1 && ERROR=ERROR || ERROR="\033[1;31mERROR\033[0m"
+log() { printf "$INFO %s\n" "$*" >&2; }
+err() { printf "$ERROR %s\n" "$*" >&2; }
+die() { err "$@"; exit 1; }
 
-die() { err "$@"; exit 1; } >&2
-
-success() {
-    if [ -z "${PIPED:-}" ]; then
-        log "\033[1;32m$*\033[0m"
-    else
-        log "$@"
-    fi
-}
 
 main "$@"

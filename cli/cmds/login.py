@@ -1,0 +1,113 @@
+"""Login and logout commands."""
+from typer import Exit, Option, echo
+
+from .. import ENV_PREFIX
+from ..state import Profile, get_core_client, get_state
+from ..utils import cyan
+
+
+def show_status(status_option: bool) -> None:
+    """Display the current login status and exit when using --status."""
+    if not status_option:
+        return
+    state = get_state()
+    if not state.has_profile:
+        echo("Not logged in")
+    else:
+        echo(f"Logged in to {format_profile(state.profile)}")
+    raise Exit()
+
+
+def show_list(list_option: bool) -> None:
+    """Display the saved profiles and exit when using --list."""
+    if not list_option:
+        return
+    state = get_state()
+    if not state.config.profiles:
+        echo("No login profiles found")
+    else:
+        for profile in state.config.profiles:
+            active = profile.name == state.profile_name
+            prefix = "*" if active else " "
+            echo(f"{prefix} {format_profile(profile)}")
+    raise Exit()
+
+
+def login(
+    status: bool = Option(  # pylint: disable=unused-argument
+        False,
+        "--status",
+        is_eager=True,
+        callback=show_status,
+        show_default=False,
+        help="Show the login status and exit",
+    ),
+    list_: bool = Option(  # pylint: disable=unused-argument
+        False,
+        "-l",
+        "--list",
+        is_eager=True,
+        callback=show_list,
+        show_default=False,
+        help="List saved login profiles and exit",
+    ),
+    api_key: str = Option(
+        None,
+        "--api-key",
+        hidden=True,
+        prompt="Flywheel API key",
+        hide_input=True,
+        envvar=f"{ENV_PREFIX}_API_KEY",
+        show_envvar=False,
+        show_default=False,
+    ),
+):
+    """Log in using a Flywheel API key."""
+    state = get_state()
+    # TODO 400 500 connection
+    fw = get_core_client(api_key=api_key)
+    auth_status = fw.get("/auth/status")
+    profile = Profile(
+        name=state.profile_name,
+        api_key=api_key,
+        id=auth_status["origin"]["id"],
+        is_admin=auth_status["user_is_admin"],
+        is_drone=auth_status["is_device"],
+    )
+    if not state.has_profile:
+        state.config.profiles.append(profile)
+        state.profile = profile
+    elif state.profile != profile:
+        state.profile.__dict__.update(profile.__dict__)
+    state.save_config()
+    echo(f"Logged in to {format_profile(state.profile)}")
+
+
+def logout(
+    all_: bool = Option(
+        False,
+        "-a",
+        "--all",
+        show_default=False,
+        help="Log out from all saved profiles",
+    ),
+):
+    """Log out and remove profile credentials."""
+    state = get_state()
+    if all_ and state.config.profiles:
+        state.config.profiles.clear()
+        state.save_config()
+        echo("Logged out from all saved profiles")
+    elif state.has_profile:
+        state.config.profiles.remove(state.profile)
+        state.save_config()
+        echo(f"Logged out from {format_profile(state.profile)}")
+    else:
+        echo("Not logged in")
+
+
+def format_profile(profile: Profile) -> str:
+    """Format a profile as a colorized string."""
+    site = profile.api_key.rsplit(":", maxsplit=1)[0]
+    user = f"drone {profile.id}" if profile.is_drone else profile.id
+    return f"{cyan(site)} as {cyan(user)} (profile: {profile.name})"

@@ -6,37 +6,38 @@ authors = ["Flywheel <support@flywheel.io>"]
 license = "MIT"
 
 [tool.poetry.dependencies]
-python = "^3.8"
+python = "^3.9"
 
-fw-core-client = "^0"
-fw-http-client = "^1.0.8"
-fw-logging = "^0"
+fw-core-client = "^1.0.0"
+fw-logging = "^1.0.0"
 memoization = "^0"
-orjson = "^3.4.3"
 pydantic = "^1.6.1"
-python-dotenv = "^0"
 pyyaml = "^5.3.1"
-requests = "^2.24.0"
-semver = "^2.13.0"
 tabulate = "^0"
-typer = {extras = ["all"], version = "^0"}
-types-tabulate = "^0.1.1"
+typer = {version = "^0.4.0", extras = ["all"]}
+# TODO uncomment when next typer-cli release hits for typer 0.4.0
+# typer-cli = "^0.0.12"
 
 [tool.poetry.dev-dependencies]
-fw-http-testserver = "^0"
+fw-http-testserver = "^1.0.0"
 gsutil = "^4.61"
+ipython = "^7.24.0"
 isort = "^5.7.0"
 mypy = "^0"
+ptpython = "^3.0.17"
 pylint = "^2.6.0"
 pytest = "^6.0.2"
 pytest-cov = "^2.10.1"
 pytest-mock = "^3.3.1"
-typer-cli = "^0"
 zstandard = "^0.15.2"
+pytest-testmon = "^1.1.1"
+pytest-watch = "^4.2.0"
+types-pyyaml = "^5.4.7"
+types-tabulate = "^0"
 
 [tool.poetry.scripts]
 fw = "cli.main:app"
 
 [build-system]
-requires = ["poetry>=0.12"]
-build-backend = "poetry.masonry.api"
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
