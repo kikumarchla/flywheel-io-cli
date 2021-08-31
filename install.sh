@@ -50,6 +50,9 @@ main() {
 download() {(
     ARC=$1
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
+
+    log "Downloading $DIST/$ARC.sha256"
+
     log "Downloading $ARC.sha256"
     curl -fLSO "$DIST/$ARC.sha256"
     if shasum -csa256 "$ARC.sha256"; then

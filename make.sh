@@ -125,12 +125,17 @@ add_vendor_dependencies() {
 }
 
 create_archive() {
-    ARCHIVE_NAME=cli-$PLATFORM.tar.gz
+    ARCHIVE_NAME=cli-latest-$PLATFORM.tar.gz
     log "Create archive $ARCHIVE_NAME ..."
     tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
     shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \
         | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum"
     log "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
+    VERSION=$(get_version)
+    VERSION_ARCHIVE_NAME=cli-$VERSION-$PLATFORM.tar.gz
+    log "Create archive $VERSION_ARCHIVE_NAME ..."
+    cp "$ARCHIVES_DIR/$ARCHIVE_NAME" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME"
+    cp "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME.sha256sum"
 }
 
 clean_up() {
@@ -140,6 +145,10 @@ clean_up() {
         mv pyproject.toml.bak pyproject.toml
     fi
     exit $EXIT_CODE
+}
+
+get_version() {
+    grep -E "^version = " pyproject.toml 2>/dev/null | sed -E 's/.*"(.*)"/\1/'
 }
 
 log() { printf "\e[32mINFO\e[0m %s\n" "$*" >&2; }
