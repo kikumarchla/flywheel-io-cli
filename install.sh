@@ -116,7 +116,7 @@ cleanup() {
         log "Installation complete"
     else
         err "Installation failed"
-        #rm -rf "$INST_DIR"
+        rm -rf "$INST_DIR"
     fi
     exit "$EXIT_CODE"
 }
