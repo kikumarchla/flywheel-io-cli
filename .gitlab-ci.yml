@@ -4,8 +4,7 @@ variables:
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 8165e636
-
+    ref: 0b2a86acaa7d742fa996189a2fc0847ecbc4ff30
 
 publish-python-standalone:
   image: flywheel/python:master.2f8d3e7e
