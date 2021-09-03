@@ -14,7 +14,6 @@ from pathlib import Path
 
 import requests
 import zstandard
-
 from fw_http_client import HttpClient
 
 REMOVE_EXTENSION = [
@@ -63,16 +62,8 @@ def get_best_candidates(version):
         + r"-x86_64-unknown-linux-gnu-pgo\+lto-[0-9T]+\..*",
     }
 
-    def iter_candidates(data):
-        for release in data:
-            for asset in release.get("assets", {}):
-                yield {
-                    "name": name,
-                    "url": asset.get("browser_download_url")
-                }
-
-
     def get_candidates(data):
+        candidates = dict.fromkeys(platform_regex.keys())
         for release in data:
             for asset in release.get("assets", {}):
                 if not asset.get("browser_download_url") or not asset.get("name"):
@@ -90,8 +81,10 @@ def get_best_candidates(version):
         return candidates
 
     client = HttpClient()
-    data = client.get("https://api.github.com/repos/indygreg/python-build-standalone/releases")
-    candidates = get_candidates(resp)
+    data = client.get(
+        "https://api.github.com/repos/indygreg/python-build-standalone/releases"
+    )
+    candidates = get_candidates(data)
 
     for platform, _ in platform_regex.items():
         if not candidates.get(platform, {}).get("url"):
@@ -238,7 +231,7 @@ def main(args=None):
         extracted_path = download_and_extract_candidate(out_dir, platform, candidate)
         cleanup_package(extracted_path)
         out_path = os.path.join(out_dir, f"cpython-{version}-{platform}-x86_64.tar.gz")
-        with tarfile.open(out_path, "w:gz") as tar:
+        with tarfile.open(out_path, "w:bz2") as tar:
             tar.add(os.path.join(extracted_path, "python"), arcname="python")
         shutil.rmtree(extracted_path)
 
