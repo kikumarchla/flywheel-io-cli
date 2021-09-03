@@ -27,7 +27,7 @@ release-python-standalone:
     - poetry run python get_python_binary.py python_package
     - |-
       find python_package -type f -exec \
-      sh -c "shasum -a 256 {} | cut -d\" \" -f1 > {}.sha256sum" \;
+      sh -c "shasum -a 256 {} | cut -d\" \" -f1 > {}.sha256" \;
     - poetry run gsutil
         -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
         -h "Cache-Control:no-cache,max-age=0"

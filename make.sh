@@ -129,13 +129,13 @@ create_archive() {
     log "Create archive $ARCHIVE_NAME ..."
     tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
     shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \
-        | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum"
+        | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256"
     log "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
     VERSION=$(get_version)
     VERSION_ARCHIVE_NAME=cli-$VERSION-$PLATFORM.tar.gz
     log "Create archive $VERSION_ARCHIVE_NAME ..."
     cp "$ARCHIVES_DIR/$ARCHIVE_NAME" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME"
-    cp "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME.sha256sum"
+    cp "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME.sha256"
 }
 
 clean_up() {

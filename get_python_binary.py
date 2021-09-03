@@ -105,7 +105,7 @@ def download_and_extract_candidate(out_dir, platform, candidate):
 
     response = requests.get(candidate.get("url"), stream=True)
     with open(out_file_path, "wb") as out_file:
-        for chunk in response.iter_content(chunk_size=1024):
+        for chunk in response.iter_content(chunk_size=2<<12):
             out_file.write(chunk)
 
     if out_file_path.endswith("tar.zst"):
@@ -143,7 +143,6 @@ def cleanup_package(package_path):  # pylint: disable=too-many-locals, too-many-
         build_dir = os.path.dirname(file)
         with open(file, "r", encoding="utf-8") as fp:
             build_info = json.load(fp)
-        break
 
     if not build_info or not build_dir:
         print("Could nor find/parse PYTHON.json")
@@ -188,17 +187,14 @@ def cleanup_package(package_path):  # pylint: disable=too-many-locals, too-many-
     tests = build_info.get("python_stdlib_test_packages", [])
     for test in tests:
         t_dir = re.sub(r"\.", re.escape(os.path.sep), test)
-        found = False
         for m_dir in module_paths:
             path = os.path.join(m_dir, t_dir)
             if os.path.isdir(path):
                 shutil.rmtree(path)
-                found = True
-                break
-        if not found:
-            print(f"test '{test}' not found")
+                print(f"removed '{test}' test")
         else:
-            print(f"removed '{test}' test")
+            print(f"test '{test}' not found")
+
 
     # remove so
     for pattern in REMOVE_SO:
