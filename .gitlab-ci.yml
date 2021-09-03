@@ -4,18 +4,17 @@ variables:
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 8165e636
+    ref: 0b2a86acaa7d742fa996189a2fc0847ecbc4ff30
 
-
-release-python-standalone:
+publish-python-standalone:
   image: flywheel/python:master.2f8d3e7e
-  stage: release
+  stage: publish
   variables:
     DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
   rules:
-    # - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    #   changes:
-    #     - PYTHON_VERSION
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - PYTHON_VERSION
     - exists:
         - PYTHON_VERSION
       when: manual
@@ -26,8 +25,13 @@ release-python-standalone:
   script:
     - poetry run python get_python_binary.py python_package
     - |-
-      find python_package -type f -exec \
-      sh -c "shasum -a 256 {} | cut -d\" \" -f1 > {}.sha256" \;
+      (
+        cd python_package; \
+        for filename in *tar.gz; do \
+        [ -f "$filename" ] || break
+        shasum -a 256 "$filename" > "$filename.sha256"
+        done
+      )
     - poetry run gsutil
         -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
         -h "Cache-Control:no-cache,max-age=0"

@@ -68,16 +68,17 @@ build() {
     if [ -d "$DIST_DIR" ]; then
         rm -r "$DIST_DIR"
     fi
-    mkdir -p "$DIST_DIR"
-
-    # install cli itself to the target dir
-    poetry run pip install "dist/$WHEEL" \
-        --target "$TARGET_DIR" \
-        --no-deps
+    mkdir -p "$DIST_DIR" "$TARGET_DIR"
 
     export_requirements
 
     add_vendor_dependencies
+
+    # install cli itself to the target dir
+    poetry run pip install "dist/$WHEEL" \
+        --target "$TARGET_DIR/site-packages" \
+        --no-deps \
+        --upgrade
 
     create_archive
 }
@@ -115,11 +116,11 @@ export_requirements() {
 }
 
 add_vendor_dependencies() {
-    log "Add vendor dependencies to $TARGET_DIR/vendor ..."
+    log "Add vendor dependencies to $TARGET_DIR/site-packages ..."
     poetry run pip install \
         -r "$TARGET_DIR/requirements.txt" \
         --find-links "$WHEEL_CACHE_DIR" \
-        --target "$TARGET_DIR/vendor" \
+        --target "$TARGET_DIR/site-packages" \
         --platform "$WHEEL_PLATFORM" \
         --no-deps
 }
@@ -128,14 +129,25 @@ create_archive() {
     ARCHIVE_NAME=cli-latest-$PLATFORM.tar.gz
     log "Create archive $ARCHIVE_NAME ..."
     tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
+<<<<<<< HEAD
     shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \
         | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256"
+=======
+>>>>>>> d79b63d38acc59dc6a9ca010e9be57f4595424f2
     log "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
     VERSION=$(get_version)
     VERSION_ARCHIVE_NAME=cli-$VERSION-$PLATFORM.tar.gz
     log "Create archive $VERSION_ARCHIVE_NAME ..."
     cp "$ARCHIVES_DIR/$ARCHIVE_NAME" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME"
+<<<<<<< HEAD
     cp "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME.sha256"
+=======
+    (
+        cd "$ARCHIVES_DIR";
+        shasum -a 256 "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256sum"
+        shasum -a 256 "$VERSION_ARCHIVE_NAME" > "$VERSION_ARCHIVE_NAME.sha256sum"
+    )
+>>>>>>> d79b63d38acc59dc6a9ca010e9be57f4595424f2
 }
 
 clean_up() {

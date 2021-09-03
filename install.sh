@@ -41,17 +41,16 @@ main() {
     cd "$DIR" || die "Cannot cd into $DIR"
     download "cli-$VERSION-$PLATFORM.tar.gz"
     PYTHON_VERSION=$(cat "$INST_DIR/cli/PYTHON_VERSION")
-    download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
+    download "cpython-$PYTHON_VERSION-$PLATFORM.tar.gz"
+    cp -RT "$INST_DIR/cli/site-packages" "$INST_DIR/python/install/lib/python3.9/site-packages"
+    rm -rf "$INST_DIR/cli"
     create_bin
     update_profile
 }
 
-
 download() {(
     ARC=$1
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
-
-    log "Downloading $DIST/$ARC.sha256"
 
     log "Downloading $ARC.sha256"
     curl -fLSO "$DIST/$ARC.sha256"
@@ -64,7 +63,6 @@ download() {(
     log "Extracting $ARC"
     tar xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
 )}
-
 
 create_bin() {
     log "Creating bin/fw"
@@ -81,12 +79,10 @@ if [ -d "$DIR/inst" ]; then
         rm -rf "$DIR/run.bkp"
         mv "$DIR/run" "$DIR/run.bkp"
     fi
-    mv "$DIR/inst" "$DIR/run"
+    mv "$DIR/../inst" "$DIR/run"
 fi
-export FW_CLI_INSTALL_DIR=$DIR
-PYTHON=$DIR/run/python/install/bin/python
-MAINPY=$DIR/run/lib/cli/cli/main.py
-exec "$PYTHON" -I "$MAINPY" "$@"
+PYTHON=$DIR/run/python/install/bin/python3
+exec "$PYTHON" -I -m cli.main "$@"
 EOF
 }
 
@@ -122,7 +118,7 @@ cleanup() {
         log "Installation complete"
     else
         err "Installation failed"
-        #rm -rf "$INST_DIR"
+        rm -rf "$INST_DIR"
     fi
     exit "$EXIT_CODE"
 }
