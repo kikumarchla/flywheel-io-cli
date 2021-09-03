@@ -105,7 +105,7 @@ def download_and_extract_candidate(out_dir, platform, candidate):
 
     response = requests.get(candidate.get("url"), stream=True)
     with open(out_file_path, "wb") as out_file:
-        for chunk in response.iter_content(chunk_size=2<<12):
+        for chunk in response.iter_content(chunk_size=2 << 12):
             out_file.write(chunk)
 
     if out_file_path.endswith("tar.zst"):
@@ -194,7 +194,6 @@ def cleanup_package(package_path):  # pylint: disable=too-many-locals, too-many-
                 print(f"removed '{test}' test")
         else:
             print(f"test '{test}' not found")
-
 
     # remove so
     for pattern in REMOVE_SO:
