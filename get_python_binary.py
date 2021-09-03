@@ -15,6 +15,8 @@ from pathlib import Path
 import requests
 import zstandard
 
+from fw_http_client import HttpClient
+
 REMOVE_EXTENSION = [
     "_ctypes_test",
     "_curses_panel",
@@ -61,15 +63,22 @@ def get_best_candidates(version):
         + r"-x86_64-unknown-linux-gnu-pgo\+lto-[0-9T]+\..*",
     }
 
-    def get_candidates(resp):
-        candidates = dict.fromkeys(platform_regex.keys())
-        for release in resp.json():
+    def iter_candidates(data):
+        for release in data:
+            for asset in release.get("assets", {}):
+                yield {
+                    "name": name,
+                    "url": asset.get("browser_download_url")
+                }
+
+
+    def get_candidates(data):
+        for release in data:
             for asset in release.get("assets", {}):
                 if not asset.get("browser_download_url") or not asset.get("name"):
                     print("#")
                     continue
                 name = asset.get("name")
-                # print(name)
                 for platform, regex in platform_regex.items():
                     if re.match(regex, name) and not candidates[platform]:
                         candidates[platform] = {
@@ -80,16 +89,9 @@ def get_best_candidates(version):
                             return candidates
         return candidates
 
-    with requests.Session() as sess:
-        resp = sess.get(
-            "https://api.github.com/repos/indygreg/python-build-standalone/releases",
-            allow_redirects=True,
-            timeout=10,
-        )
-        if not resp.ok:
-            print("Response not successfull")
-            sys.exit(1)
-        candidates = get_candidates(resp)
+    client = HttpClient()
+    data = client.get("https://api.github.com/repos/indygreg/python-build-standalone/releases")
+    candidates = get_candidates(resp)
 
     for platform, _ in platform_regex.items():
         if not candidates.get(platform, {}).get("url"):
@@ -192,6 +194,7 @@ def cleanup_package(package_path):  # pylint: disable=too-many-locals, too-many-
             if os.path.isdir(path):
                 shutil.rmtree(path)
                 print(f"removed '{test}' test")
+                break
         else:
             print(f"test '{test}' not found")
 
