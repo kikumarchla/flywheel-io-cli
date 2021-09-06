@@ -51,16 +51,17 @@ main() {
 download() {(
     ARC=$1
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
-    log "Downloading $ARC.sha256sum"
-    curl -fLSO "$DIST/$ARC.sha256sum"
-    if shasum -csa256 "$ARC.sha256sum"; then
+
+    log "Downloading $ARC.sha256"
+    curl -fLSO "$DIST/$ARC.sha256"
+    if shasum -csa256 "$ARC.sha256"; then
         log "Using existing $ARC"
     else
         log "Downloading $ARC"
         curl -fLSO "$DIST/$ARC"
     fi
     log "Extracting $ARC"
-    tar -xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
+    tar xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
 )}
 
 create_bin() {
@@ -72,7 +73,8 @@ create_bin() {
 test -z "$TRACE" || set -x
 set -euo pipefail
 DIR=$(cd "$(dirname $0)" && pwd)
-if [ -d "$DIR/../inst" ]; then
+DIR="$(dirname "$DIR")"
+if [ -d "$DIR/inst" ]; then
     if [ -d "$DIR/run" ]; then
         rm -rf "$DIR/run.bkp"
         mv "$DIR/run" "$DIR/run.bkp"

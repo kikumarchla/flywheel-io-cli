@@ -29,7 +29,7 @@ publish-python-standalone:
         cd python_package; \
         for filename in *tar.gz; do \
         [ -f "$filename" ] || break
-        shasum -a 256 "$filename" > "$filename.sha256sum"
+        shasum -a 256 "$filename" > "$filename.sha256"
         done
       )
     - poetry run gsutil

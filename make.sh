@@ -136,8 +136,8 @@ create_archive() {
     cp "$ARCHIVES_DIR/$ARCHIVE_NAME" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME"
     (
         cd "$ARCHIVES_DIR";
-        shasum -a 256 "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256sum"
-        shasum -a 256 "$VERSION_ARCHIVE_NAME" > "$VERSION_ARCHIVE_NAME.sha256sum"
+        shasum -a 256 "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256"
+        shasum -a 256 "$VERSION_ARCHIVE_NAME" > "$VERSION_ARCHIVE_NAME.sha256"
     )
 }
 
