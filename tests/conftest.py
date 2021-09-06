@@ -7,8 +7,8 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from cli.main import app
-from cli.state import get_state
+from fw_cli.main import app
+from fw_cli.state import get_state
 
 pytest_plugins = "fw_http_testserver"
 

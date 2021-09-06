@@ -11,7 +11,7 @@ The 'fw' command is added to the \$PATH via the current user's shell profile.
 "
 
 DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
-DIR=${FW_CLI_INSTALL_DIR:-"~/.fw-cli"}
+DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw-cli"}
 DIST_DIR=$DIR/dist
 INST_DIR=$DIR/inst
 BIN_DIR=$DIR/bin
@@ -39,11 +39,11 @@ main() {
     rm -rf "$INST_DIR"
     mkdir -p "$DIR" "$DIST_DIR" "$INST_DIR" "$BIN_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
-    download "cli-$VERSION-$PLATFORM.tar.gz"
-    PYTHON_VERSION=$(cat "$INST_DIR/cli/PYTHON_VERSION")
-    download "cpython-$PYTHON_VERSION-$PLATFORM.tar.gz"
-    cp -RT "$INST_DIR/cli/site-packages" "$INST_DIR/python/install/lib/python3.9/site-packages"
-    rm -rf "$INST_DIR/cli"
+    download "fw-cli-$VERSION-$PLATFORM.tar.bz2"
+    PYTHON_VERSION=$(cat "$INST_DIR/fw_cli/PYTHON_VERSION")
+    download "cpython-$PYTHON_VERSION-$PLATFORM.tar.bz2"
+    cp -RT "$INST_DIR/fw_cli/site-packages" "$INST_DIR/python/install/lib/python3.9/site-packages"
+    rm -rf "$INST_DIR/fw_cli"
     create_bin
     update_profile
 }
@@ -54,7 +54,7 @@ download() {(
 
     log "Downloading $ARC.sha256"
     curl -fLSO "$DIST/$ARC.sha256"
-    if shasum -csa256 "$ARC.sha256"; then
+    if [ -f "$ARC" ] && shasum -csa256 "$ARC.sha256"; then
         log "Using existing $ARC"
     else
         log "Downloading $ARC"
@@ -82,7 +82,7 @@ if [ -d "$DIR/inst" ]; then
     mv "$DIR/../inst" "$DIR/run"
 fi
 PYTHON=$DIR/run/python/install/bin/python3
-exec "$PYTHON" -I -m cli.main "$@"
+exec "$PYTHON" -I -m fw_cli.main "$@"
 EOF
 }
 

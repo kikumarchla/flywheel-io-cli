@@ -13,7 +13,7 @@ for the dependencies. For linux it uses 'manylinux2014_x86_64'
 wheels and for darwin 'macosx_10_10_x86_64' wheels.
 
 At the and it will put the CLI itself and the vendor dependencies
-into a tar.gz under 'dist/archives' directory.
+into a tar.bz2 under 'dist/archives' directory.
 
 Currently supported platforms:
     linux-x86_64
@@ -52,7 +52,7 @@ main() {
 build() {
     PLATFORM=$1
     DIST_DIR=dist/$PLATFORM
-    TARGET_DIR=$DIST_DIR/cli
+    TARGET_DIR=$DIST_DIR/fw_cli
 
     log "Build cli for $PLATFORM ..."
 
@@ -126,12 +126,12 @@ add_vendor_dependencies() {
 }
 
 create_archive() {
-    ARCHIVE_NAME=cli-latest-$PLATFORM.tar.gz
+    ARCHIVE_NAME=fw-cli-latest-$PLATFORM.tar.bz2
     log "Create archive $ARCHIVE_NAME ..."
-    tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
+    tar cjf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" fw_cli
     log "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
     VERSION=$(get_version)
-    VERSION_ARCHIVE_NAME=cli-$VERSION-$PLATFORM.tar.gz
+    VERSION_ARCHIVE_NAME=fw-cli-$VERSION-$PLATFORM.tar.bz2
     log "Create archive $VERSION_ARCHIVE_NAME ..."
     cp "$ARCHIVES_DIR/$ARCHIVE_NAME" "$ARCHIVES_DIR/$VERSION_ARCHIVE_NAME"
     (

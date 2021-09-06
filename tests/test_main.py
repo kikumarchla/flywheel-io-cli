@@ -32,7 +32,7 @@ def test_logging(cli, env, app_dir):
 
 
 def test_error_handling(cli, mocker):
-    mocker.patch("cli.cmds.login.get_core_client", side_effect=Exception("test"))
+    mocker.patch("fw_cli.cmds.login.get_core_client", side_effect=Exception("test"))
     result = cli.run("login", env={"FW_CLI_API_KEY": "foo"})
     assert result.exit_code == 1
     assert result.stderr.endswith("Error: Exception: test\n")
