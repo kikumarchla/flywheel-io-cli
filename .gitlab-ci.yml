@@ -6,11 +6,24 @@ include:
     file: ci/app.yml
     ref: 0b2a86acaa7d742fa996189a2fc0847ecbc4ff30
 
-publish-python-standalone:
+.anchor:helpers: &helpers |-
+  gsutil() {
+    poetry run gsutil
+      -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
+      -h "Cache-Control:no-cache,max-age=0 "$@"
+  }
+
+.extend:publish:dist:
   image: flywheel/python:master.2f8d3e7e
   stage: publish
   variables:
     DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
+  before_script:
+    - *poetry-install
+    - *helpers
+
+publish:python-standalone:
+  extends: .extend:publish:dist
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -18,38 +31,23 @@ publish-python-standalone:
     - exists:
         - PYTHON_VERSION
       when: manual
-  before_script:
-    - export POETRY_VIRTUALENVS_CREATE=true
-    - export POETRY_VIRTUALENVS_IN_PROJECT=true
-    - poetry install
   script:
     - poetry run python get_python_binary.py python_package
     - |-
       (
         cd python_package; \
-        for filename in *tar.gz; do \
+        for filename in *tar.bz2; do \
         [ -f "$filename" ] || break
         shasum -a 256 "$filename" > "$filename.sha256"
         done
       )
-    - poetry run gsutil
-        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
-        -h "Cache-Control:no-cache,max-age=0"
-        cp python_package/* "$DESTINATION"
-    - poetry run gsutil
-        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
-        acl ch -u AllUsers:R "$DESTINATION/*"
+    - gsutil cp python_package/* "$DESTINATION"
+    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"
 
 publish:
-  image: flywheel/python:master.2f8d3e7e
-  stage: publish
-  variables:
-    DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
+  extends: .extend:publish:dist
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
+    - *publish-rule
     - when: manual
   cache:
     key: publish
@@ -57,16 +55,7 @@ publish:
       - .cache
       - .venv
       - dist/cache
-  before_script:
-    - export POETRY_VIRTUALENVS_CREATE=true
-    - export POETRY_VIRTUALENVS_IN_PROJECT=true
-    - poetry install
   script:
     - ./make.sh linux-x86_64 darwin-x86_64
-    - poetry run gsutil
-        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
-        -h "Cache-Control:no-cache,max-age=0"
-        cp dist/archives/* "$DESTINATION"
-    - poetry run gsutil
-        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
-        acl ch -u AllUsers:R "$DESTINATION/*"
+    - gsutil cp dist/archives/* "$DESTINATION"
+    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"

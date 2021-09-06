@@ -2,9 +2,8 @@
 """Repack/optimize python standalone package."""
 
 import argparse
-import glob
 import json
-import os
+import logging
 import re
 import shutil
 import sys
@@ -15,6 +14,11 @@ from pathlib import Path
 import requests
 import zstandard
 from fw_http_client import HttpClient
+from fw_logging import setup_logging
+
+setup_logging()
+
+log = logging.getLogger("get_python_binary")
 
 REMOVE_EXTENSION = [
     "_ctypes_test",
@@ -40,14 +44,14 @@ REMOVE_MODULES = [
     "turtledemo",
 ]
 REMOVE_SO = [
-    "/**/_ctypes_test*.so",
-    "/**/_testbuffer*.so",
-    "/**/_testcapi.*.so",
-    "/**/_testimportmultiple.*.so",
-    "/**/_testmultiphase.*.so",
-    "/**/xxlimited.*.so",
-    "/**/_xxsubinterpreters.*.so",
-    "/**/_xxtestfuzz.*.so",
+    "**/_ctypes_test*.so",
+    "**/_testbuffer*.so",
+    "**/_testcapi.*.so",
+    "**/_testimportmultiple.*.so",
+    "**/_testmultiphase.*.so",
+    "**/xxlimited.*.so",
+    "**/_xxsubinterpreters.*.so",
+    "**/_xxtestfuzz.*.so",
 ]
 
 
@@ -87,27 +91,27 @@ def get_best_candidates(version):
 
     # could not find a candidate platform
     empty_platforms = [key for key, value in candidates.items() if not value]
-    print(f"Could not get candidate for {','.join(empty_platforms)}")
+    log.error(f"Could not get candidate for {','.join(empty_platforms)}")
     sys.exit(1)
 
 
 def download_and_extract_candidate(out_dir, platform, candidate):
     """Download and extract package."""
-    out_file_path = os.path.join(out_dir, candidate.get("name"))
-    extracted_path = os.path.join(out_dir, "extracted_" + platform)
+    out_file_path = out_dir / candidate.get("name")
+    extracted_path = out_dir / f"extracted_{platform}"
 
     response = requests.get(candidate.get("url"), stream=True)
     with open(out_file_path, "wb") as out_file:
         for chunk in response.iter_content(chunk_size=2 << 12):
             out_file.write(chunk)
 
-    if out_file_path.endswith("tar.zst"):
+    if out_file_path.name.endswith("tar.zst"):
         extract_zst(out_file_path, extracted_path)
     else:
-        print("Not tar.zst file")
+        log.error("Not tar.zst file")
         sys.exit(1)
 
-    os.remove(out_file_path)
+    out_file_path.unlink()
     return extracted_path
 
 
@@ -132,105 +136,105 @@ def cleanup_package(package_path):  # pylint: disable=too-many-locals, too-many-
     """Remove unnecessary files from package."""
     build_info = None
     build_dir = None
-    for file in glob.glob(package_path + "/**/PYTHON.json", recursive=True):
-        build_dir = os.path.dirname(file)
+    for file in package_path.glob("**/PYTHON.json"):
+        build_dir = file.parent
         with open(file, "r", encoding="utf-8") as fp:
             build_info = json.load(fp)
 
     if not build_info or not build_dir:
-        print("Could nor find/parse PYTHON.json")
+        log.error("Could nor find/parse PYTHON.json")
         sys.exit(1)
 
     # remove extensions
     for extension in REMOVE_EXTENSION:
         details = build_info.get("build_info", {}).get("extensions", {}).get(extension)
         if not details:
-            print(f"extension '{extension}' not found")
+            log.warning(f"extension '{extension}' not found")
             continue
 
         for detail in details:
             for obj in detail.get("objs", []):
-                os.remove(os.path.join(build_dir, obj))
+                (build_dir / obj).unlink()
 
             for obj in detail.get("license_paths", []):
-                os.remove(os.path.join(build_dir, obj))
-        print(f"removed '{extension}' extension")
+                (build_dir / obj).unlink()
+        log.info(f"removed '{extension}' extension")
 
     # remove modules
     module_paths = [
-        os.path.join(build_dir, build_info.get("python_paths", {}).get("stdlib")),
-        os.path.join(build_dir, build_info.get("python_paths", {}).get("purelib")),
-        os.path.join(build_dir, build_info.get("python_paths", {}).get("platlib")),
+        (build_dir / build_info.get("python_paths", {}).get("stdlib")),
+        (build_dir / build_info.get("python_paths", {}).get("purelib")),
+        (build_dir / build_info.get("python_paths", {}).get("platlib")),
     ]
 
     for module in REMOVE_MODULES:
         found = False
         for m_dir in module_paths:
-            path = os.path.join(m_dir, module)
-            if os.path.isdir(path):
+            path = Path(m_dir, module)
+            if path.is_dir():
                 shutil.rmtree(path)
                 found = True
                 break
         if not found:
-            print(f"module '{module}' not found")
+            log.warning(f"module '{module}' not found")
         else:
-            print(f"removed '{module}' module")
+            log.info(f"removed '{module}' module")
 
     # remove test packages
     tests = build_info.get("python_stdlib_test_packages", [])
     for test in tests:
-        t_dir = re.sub(r"\.", re.escape(os.path.sep), test)
+        t_dir = Path(*test.split("."))
         for m_dir in module_paths:
-            path = os.path.join(m_dir, t_dir)
-            if os.path.isdir(path):
+            path = m_dir / t_dir
+            if path.is_dir():
                 shutil.rmtree(path)
-                print(f"removed '{test}' test")
+                log.info(f"removed '{test}' test")
                 break
         else:
-            print(f"test '{test}' not found")
+            log.warning(f"test '{test}' not found")
 
     # remove so
     for pattern in REMOVE_SO:
-        for file in glob.glob(package_path + pattern, recursive=True):
-            os.remove(file)
-            print(f"removed {os.path.basename(file)}")
+        for file in package_path.glob(pattern):
+            file.unlink()
+            log.info(f"removed {file.name}")
 
     # remove tk/tcl/tix
     for path in build_info.get("tcl_library_paths", []):
-        full_path = os.path.join(build_dir, build_info.get("tcl_library_path"), path)
-        if os.path.exists(full_path):
+        path = Path(build_info.get("tcl_library_path"), path)
+        full_path = build_dir / path
+        if full_path.is_dir():
             shutil.rmtree(full_path)
-            print(f"removed '{os.path.join(build_info.get('tcl_library_path'), path)}'")
+            log.info(f"removed '{path}'")
 
 
 def main(args=None):
     """Get changelog."""
-    parser = argparse.ArgumentParser(
-        description="Download and optimize standalone python packages"
-    )
+    description = "Download and optimize python standalone binary"
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
         "out_dir",
         metavar="DIR",
         type=str,
         help="Directory to store the packages",
     )
-
     args = parser.parse_args(args)
 
     out_dir = Path(args.out_dir).expanduser().resolve()
-    os.makedirs(out_dir, exist_ok=True)
+    out_dir.mkdir(exist_ok=True)
 
     with open("PYTHON_VERSION", "r", encoding="utf-8") as file:
         version = file.read().strip()
 
     candidates = get_best_candidates(version)
     for platform, candidate in candidates.items():
-        print(f"Processing {platform}")
+        log.info(f"Processing {platform}")
         extracted_path = download_and_extract_candidate(out_dir, platform, candidate)
         cleanup_package(extracted_path)
-        out_path = os.path.join(out_dir, f"cpython-{version}-{platform}-x86_64.tar.gz")
-        with tarfile.open(out_path, "w:bz2") as tar:
-            tar.add(os.path.join(extracted_path, "python"), arcname="python")
+        compression = "bz2"
+        out_path = out_dir / f"cpython-{version}-{platform}-x86_64.tar.{compression}"
+        with tarfile.open(out_path, f"w:{compression}") as tar:
+            tar.add(extracted_path / "python", arcname="python")
         shutil.rmtree(extracted_path)
 
 
