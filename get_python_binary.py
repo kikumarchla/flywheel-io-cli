@@ -62,6 +62,14 @@ def get_best_candidates(version):
         + r"-x86_64-unknown-linux-gnu-pgo\+lto-[0-9T]+\..*",
     }
 
+    def match_platform(name, candidates):
+        for platform, regex in platform_regex.items():
+            if re.match(regex, name) and not candidates[platform]:
+                candidates[platform] = {
+                    "name": name,
+                    "url": url,
+                }
+
     client = HttpClient()
     data = client.get(
         "https://api.github.com/repos/indygreg/python-build-standalone/releases"
@@ -73,14 +81,9 @@ def get_best_candidates(version):
             name = asset.get("name")
             url = asset.get("browser_download_url")
             if name and url:
-                for platform, regex in platform_regex.items():
-                    if re.match(regex, name) and not candidates[platform]:
-                        candidates[platform] = {
-                            "name": name,
-                            "url": url,
-                        }
-                        if None not in candidates.values():
-                            return candidates
+                match_platform(name, candidates)
+                if None not in candidates.values():
+                    return candidates
 
     # could not find a candidate platform
     empty_platforms = [key for key, value in candidates.items() if not value]
