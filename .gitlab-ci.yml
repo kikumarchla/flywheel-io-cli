@@ -13,6 +13,24 @@ include:
       -h "Cache-Control:no-cache,max-age=0 "$@"
   }
 
+.anchor:poetry-install: &poetry-install
+  - |-
+    if [ -f pyproject.toml ]; then
+      export POETRY_VIRTUALENVS_CREATE=true
+      export POETRY_VIRTUALENVS_IN_PROJECT=true
+      if [ -n "$POETRY_INSTALL_EXTRAS" ]; then
+        poetry install --extras "$POETRY_INSTALL_EXTRAS"
+      else
+        poetry install
+      fi
+    fi
+
+.anchor:publish-rule: &publish-rule
+  if: $CI_PIPELINE_SOURCE == "schedule" || $RELEASE ||
+      $CI_COMMIT_BRANCH == "update-repo"
+  when: never
+
+
 .extend:publish:dist:
   image: flywheel/python:master.2f8d3e7e
   stage: publish
