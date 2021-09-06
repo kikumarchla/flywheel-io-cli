@@ -14,6 +14,7 @@ from pathlib import Path
 
 import requests
 import zstandard
+from fw_http_client import HttpClient
 
 REMOVE_EXTENSION = [
     "_ctypes_test",
@@ -61,41 +62,30 @@ def get_best_candidates(version):
         + r"-x86_64-unknown-linux-gnu-pgo\+lto-[0-9T]+\..*",
     }
 
-    def get_candidates(resp):
-        candidates = dict.fromkeys(platform_regex.keys())
-        for release in resp.json():
-            for asset in release.get("assets", {}):
-                if not asset.get("browser_download_url") or not asset.get("name"):
-                    print("#")
-                    continue
-                name = asset.get("name")
-                # print(name)
+    client = HttpClient()
+    data = client.get(
+        "https://api.github.com/repos/indygreg/python-build-standalone/releases"
+    )
+    candidates = dict.fromkeys(platform_regex.keys())
+
+    for release in data:
+        for asset in release.get("assets", {}):
+            name = asset.get("name")
+            url = asset.get("browser_download_url")
+            if name and url:
                 for platform, regex in platform_regex.items():
                     if re.match(regex, name) and not candidates[platform]:
                         candidates[platform] = {
                             "name": name,
-                            "url": asset.get("browser_download_url"),
+                            "url": url,
                         }
                         if None not in candidates.values():
                             return candidates
-        return candidates
 
-    with requests.Session() as sess:
-        resp = sess.get(
-            "https://api.github.com/repos/indygreg/python-build-standalone/releases",
-            allow_redirects=True,
-            timeout=10,
-        )
-        if not resp.ok:
-            print("Response not successfull")
-            sys.exit(1)
-        candidates = get_candidates(resp)
-
-    for platform, _ in platform_regex.items():
-        if not candidates.get(platform, {}).get("url"):
-            print(f"Could not get candidate for {platform}")
-            sys.exit(1)
-    return candidates
+    # could not find a candidate platform
+    empty_platforms = [key for key, value in candidates.items() if not value]
+    print(f"Could not get candidate for {','.join(empty_platforms)}")
+    sys.exit(1)
 
 
 def download_and_extract_candidate(out_dir, platform, candidate):
