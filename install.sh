@@ -10,22 +10,14 @@ The VERSION to install can be specified as an optional arg. [default: latest]
 The 'fw' command is added to the \$PATH via the current user's shell profile.
 "
 
-DIST=https://storage.googleapis.com/flywheel-dist/fw-cli
-DIR=${FW_CLI_INSTALL_DIR:-"~/.fw-cli"}
+DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
+DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw-cli"}
 DIST_DIR=$DIR/dist
 INST_DIR=$DIR/inst
 BIN_DIR=$DIR/bin
 
-
-# TODO make python version
-# TODO update tar.gz folder structure (so that "tar -x" just works)
-#   - put cli together with vendor packages
-#   - make sure that the bootstrap script invokes CLI with correct sys.path
-# TODO update tar.gz naming style: (cli|python)-$VERSION-$PLATFORM.tar.gz
-# TODO enable latest on master builds
-# TODO consider publishing on pypi / renaming to fw-cli
+# TODO consider publishing on pypi
 # TODO add dockerfile for an alternative distribution mechanism
-
 
 main() {
     echo "$*" | grep -Eqvw "help|-h|--help" || { echo "$USAGE"; exit; }
@@ -39,29 +31,31 @@ main() {
     rm -rf "$INST_DIR"
     mkdir -p "$DIR" "$DIST_DIR" "$INST_DIR" "$BIN_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
-    download "cli-$VERSION-$PLATFORM.tar.gz"
-    PYTHON_VERSION=$(cat "$INST_DIR/lib/cli/PYTHON_VERSION")
-    download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
+    download "fw-cli-$VERSION-$PLATFORM.tar.xz"
+    PYTHON_VERSION=$(cat "$INST_DIR/fw_cli/PYTHON_VERSION")
+    download "cpython-$PYTHON_VERSION-$PLATFORM.tar.xz"
+    cp -RT "$INST_DIR/fw_cli/site-packages" "$INST_DIR/python/install/lib/python3.9/site-packages"
+    rm -rf "$INST_DIR/fw_cli"
     create_bin
     update_profile
 }
 
-
 download() {(
     ARC=$1
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
+
     log "Downloading $ARC.sha256"
     curl -fLSO "$DIST/$ARC.sha256"
-    if shasum -csa256 "$ARC.sha256"; then
+    if shasum -csa256 "$ARC.sha256" 2>/dev/null; then
         log "Using existing $ARC"
     else
         log "Downloading $ARC"
         curl -fLSO "$DIST/$ARC"
+        shasum -csa256 "$ARC.sha256"
     fi
     log "Extracting $ARC"
-    tar xzC "$INST_DIR" "$ARC"
+    tar xJf "$DIST_DIR/$ARC" -C "$INST_DIR"
 )}
-
 
 create_bin() {
     log "Creating bin/fw"
@@ -72,6 +66,7 @@ create_bin() {
 test -z "$TRACE" || set -x
 set -euo pipefail
 DIR=$(cd "$(dirname $0)" && pwd)
+DIR="$(dirname "$DIR")"
 if [ -d "$DIR/inst" ]; then
     if [ -d "$DIR/run" ]; then
         rm -rf "$DIR/run.bkp"
@@ -79,10 +74,8 @@ if [ -d "$DIR/inst" ]; then
     fi
     mv "$DIR/inst" "$DIR/run"
 fi
-export FW_CLI_INSTALL_DIR=$DIR
-PYTHON=$DIR/run/python/install/bin/python
-MAINPY=$DIR/run/lib/cli/cli/main.py
-exec "$PYTHON" -I "$MAINPY" "$@"
+PYTHON=$DIR/run/python/install/bin/python3
+exec "$PYTHON" -I -m fw_cli.main "$@"
 EOF
 }
 
@@ -90,8 +83,8 @@ EOF
 update_profile() {
     log "Updating profile"
     # shellcheck disable=SC2088
-    PROFILES="~/.profile ~/.bash_profile ${ZDOTDIR:-~}/.zshrc"
-    PATH_UPDATE="export PATH=\"\$PATH\:$DIR/bin\""
+    PROFILES="$HOME/.profile $HOME/.bash_profile ${ZDOTDIR:-$HOME}/.zshrc"
+    PATH_UPDATE="export PATH=\"\$PATH:$DIR/bin\""
     PATH_UPDATED=false
     for PROFILE in $PROFILES; do
         if [ ! -f "$PROFILE" ]; then
@@ -124,8 +117,8 @@ cleanup() {
 }
 
 
-test -t 1 && INFO=INFO || INFO="\033[1;32mINFO\033[0m"
-test -t 1 && ERROR=ERROR || ERROR="\033[1;31mERROR\033[0m"
+test -t 1 || INFO=INFO && INFO="\033[1;32mINFO\033[0m"
+test -t 1 || ERROR=ERROR && ERROR="\033[1;31mERROR\033[0m"
 log() { printf "$INFO %s\n" "$*" >&2; }
 err() { printf "$ERROR %s\n" "$*" >&2; }
 die() { err "$@"; exit 1; }

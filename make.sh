@@ -13,7 +13,7 @@ for the dependencies. For linux it uses 'manylinux2014_x86_64'
 wheels and for darwin 'macosx_10_10_x86_64' wheels.
 
 At the and it will put the CLI itself and the vendor dependencies
-into a tar.gz under 'dist/archives' directory.
+into a tar.xz under 'dist/archives' directory.
 
 Currently supported platforms:
     linux-x86_64
@@ -23,12 +23,10 @@ Example:
     $0 linux-x86_64 darwin-x86_64
 "
 
-export PIP_CACHE_DIR=dist/cache/pip
-# enable caching
-export PIP_NO_CACHE_DIR=""
 ARCHIVES_DIR=dist/archives
-WHEEL_CACHE_DIR=dist/cache/wheels
 CI_COMMIT_REF_NAME=${CI_COMMIT_REF_NAME:-local}
+CI_COMMIT_SHORT_SHA=${CI_COMMIT_SHORT_SHA:-dev}
+KEY_COMMIT=$CI_COMMIT_REF_NAME.$CI_COMMIT_SHORT_SHA
 
 main() {
     echo "${1:-}" | grep -Eqx "help|-h|--help" && echo "$USAGE" && exit 0
@@ -38,7 +36,7 @@ main() {
     if [ -d "$ARCHIVES_DIR" ]; then
         rm -r "$ARCHIVES_DIR"
     fi
-    mkdir -p "$ARCHIVES_DIR" "$PIP_CACHE_DIR" "$WHEEL_CACHE_DIR"
+    mkdir -p "$ARCHIVES_DIR"
 
     build_cli_wheel
 
@@ -52,7 +50,7 @@ main() {
 build() {
     PLATFORM=$1
     DIST_DIR=dist/$PLATFORM
-    TARGET_DIR=$DIST_DIR/cli
+    TARGET_DIR=$DIST_DIR/fw_cli
 
     log "Build cli for $PLATFORM ..."
 
@@ -68,18 +66,26 @@ build() {
     if [ -d "$DIST_DIR" ]; then
         rm -r "$DIST_DIR"
     fi
-    mkdir -p "$DIST_DIR"
-
-    # install cli itself to the target dir
-    poetry run pip install "dist/$WHEEL" \
-        --target "$TARGET_DIR" \
-        --no-deps
+    mkdir -p "$DIST_DIR" "$TARGET_DIR"
 
     export_requirements
 
     add_vendor_dependencies
 
-    create_archive
+    # install cli itself to the target dir
+    poetry run pip install "dist/$WHEEL" \
+        --target "$TARGET_DIR/site-packages" \
+        --no-deps \
+        --upgrade
+
+    ARCHIVE=$(get_archive_name "$CI_COMMIT_REF_NAME")
+    create_archive "$ARCHIVE"
+    test -z "${CI_COMMIT_TAG:-}" || exit 0
+    test "$CI_COMMIT_REF_NAME" = "${CI_DEFAULT_BRANCH:-}" || exit 0
+    log "Create archive $KEY_COMMIT ..."
+    cp "$ARCHIVE" "$(get_archive_name "$KEY_COMMIT")"
+    log "Create archive latest ..."
+    cp "$ARCHIVE" "$(get_archive_name latest)"
 }
 
 
@@ -91,12 +97,11 @@ build_cli_wheel() {
         # if not tag specified update version in pyproject.toml
         # to contain branch name a short commit sha
         # to make easily identifiable which version is installed
-        BUILD=$CI_COMMIT_REF_NAME.${CI_COMMIT_SHORT_SHA:-dev}
-        log "Update version in pyproject.toml with build information $BUILD ..."
+        log "Update version in pyproject.toml with build information $KEY_COMMIT ..."
 
         cp pyproject.toml pyproject.toml.bak
         <pyproject.toml.bak \
-        sed -E "s/version = \"([^\"]*)\"/version = \"\1+$BUILD\"/" > pyproject.toml
+        sed -E "s/version = \"([^\"]*)\"/version = \"\1+$KEY_COMMIT\"/" > pyproject.toml
     fi
 
     WHEEL=$(poetry build -f wheel | sed -nE "s/.*Built (.*)/\1/p")
@@ -115,23 +120,21 @@ export_requirements() {
 }
 
 add_vendor_dependencies() {
-    log "Add vendor dependencies to $TARGET_DIR/vendor ..."
+    log "Add vendor dependencies to $TARGET_DIR/site-packages ..."
     poetry run pip install \
         -r "$TARGET_DIR/requirements.txt" \
-        --find-links "$WHEEL_CACHE_DIR" \
-        --target "$TARGET_DIR/vendor" \
+        --target "$TARGET_DIR/site-packages" \
         --platform "$WHEEL_PLATFORM" \
         --no-deps
 }
 
 create_archive() {
-    ARCHIVE_NAME=cli-$CI_COMMIT_REF_NAME-$PLATFORM.tar.gz
-    log "Create archive $ARCHIVE_NAME ..."
-    tar czf "$ARCHIVES_DIR/$ARCHIVE_NAME" -C "$DIST_DIR" cli
-    shasum -a 256 "$ARCHIVES_DIR/$ARCHIVE_NAME" \
-        | cut -d" " -f1 > "$ARCHIVES_DIR/$ARCHIVE_NAME.sha256sum"
-    log "Archive saved at $ARCHIVES_DIR/$ARCHIVE_NAME"
+    log "Create archive $1 ..."
+    XZ_OPT=-9 tar cJf "$1" -C "$DIST_DIR" fw_cli
+    log "Archive saved at $1"
 }
+
+get_archive_name() { echo "$ARCHIVES_DIR/fw-cli-$1-$PLATFORM.tar.xz"; }
 
 clean_up() {
     EXIT_CODE=$?

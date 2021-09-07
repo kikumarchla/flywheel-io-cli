@@ -65,7 +65,7 @@ def update_cli(update_option: bool) -> None:  # pragma: no cover
     """Update the CLI using the install script in a subprocess."""
     if not update_option:
         return
-    url = "https://gitlab.com/flywheel-io/tools/app/cli/-/raw/master/install.sh"
+    url = "https://gitlab.com/flywheel-io/tools/app/fw-cli/-/raw/master/install.sh"
     raise Exit(subprocess.call(f"curl {url} | bash -s", shell=True))
 
 
