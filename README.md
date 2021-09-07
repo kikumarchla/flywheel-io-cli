@@ -7,8 +7,8 @@ Flywheel command line interface.
 ## Installation
 
 ```bash
-curl https://gitlab.com/flywheel-io/tools/app/cli/-/raw/master/install.sh | \
-sh -s [VERSION]
+curl https://gitlab.com/flywheel-io/tools/app/fw-cli/-/raw/master/install.sh | \
+bash -s [VERSION]
 ```
 
 Everything including the dependencies will be installed at `$HOME/.fw` by default.

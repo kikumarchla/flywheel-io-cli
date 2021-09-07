@@ -6,33 +6,69 @@ include:
     file: ci/app.yml
     ref: 0b2a86acaa7d742fa996189a2fc0847ecbc4ff30
 
-# TODO fix and enable @abel
-.publish:
-  image: flywheel/ci-slim:master.fee88945
+.anchor:publish-rule: &publish-rule
+  if: $CI_PIPELINE_SOURCE == "schedule" || $RELEASE ||
+      $CI_COMMIT_BRANCH == "update-repo"
+  when: never
+
+.extend:publish:
   stage: publish
   variables:
-    DESTINATION: gs://flywheel-dist/fw-cli/$CI_COMMIT_REF_NAME
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
+    DESTINATION: gs://flywheel-dist/fw-cli
   cache:
     key: publish
     paths:
       - .cache
       - .venv
-      - dist/cache
   before_script:
-    - export POETRY_VIRTUALENVS_CREATE=true
-    - export POETRY_VIRTUALENVS_IN_PROJECT=true
-    - poetry install
+    - |-
+      if [ -f pyproject.toml ]; then
+        export POETRY_VIRTUALENVS_CREATE=true
+        export POETRY_VIRTUALENVS_IN_PROJECT=true
+        if [ -n "$POETRY_INSTALL_EXTRAS" ]; then
+          poetry install --extras "$POETRY_INSTALL_EXTRAS"
+        else
+          poetry install
+        fi
+      fi
+    - |-
+      gsutil() {
+        poetry run gsutil \
+          -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS" \
+          -h "Cache-Control:no-cache,max-age=0" "$@"
+      }
+    - |-
+      calc_shasum() {
+        (cd $1; for f in *.tar.xz; do shasum -a 256 "$f" > "$f.sha256"; done)
+      }
+
+publish:python:
+  extends: .extend:publish
+  rules:
+    - *publish-rule
+    - if: $PUBLISH_PYTHON
+    - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH
+      changes:
+        - get_python.py
+        - PYTHON_VERSION
+  script:
+    - mkdir -p dist/python
+    - poetry run python get_python.py dist/python
+    - calc_shasum dist/python/
+    - gsutil cp 'dist/python/*' "$DESTINATION"
+    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"
+  artifacts:
+    paths:
+      - dist/python
+    expire_in: 1 week
+
+publish:cli:
+  extends: .extend:publish
+  rules:
+    - *publish-rule
+    - when: on_success
   script:
     - ./make.sh linux-x86_64 darwin-x86_64
-    - poetry run gsutil
-        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
-        -h "Cache-Control:no-cache,max-age=0"
-        cp dist/archives/* "$DESTINATION"
-    - poetry run gsutil
-        -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
-        acl ch -u AllUsers:R "$DESTINATION/*"
+    - calc_shasum dist/archives/
+    - gsutil cp 'dist/archives/*' "$DESTINATION"
+    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"
