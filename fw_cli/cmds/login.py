@@ -1,14 +1,14 @@
 """Login and logout commands."""
-from typer import Exit, Option, echo
+from typer import Context, Exit, Option, echo
 
 from .. import ENV_PREFIX
 from ..state import Profile, get_core_client, get_state
 from ..utils import cyan
 
 
-def show_status(status_option: bool) -> None:
+def show_status(ctx: Context, status_option: bool) -> None:
     """Display the current login status and exit when using --status."""
-    if not status_option:
+    if not status_option or ctx.resilient_parsing:
         return
     state = get_state()
     if not state.has_profile:
@@ -18,9 +18,9 @@ def show_status(status_option: bool) -> None:
     raise Exit()
 
 
-def show_list(list_option: bool) -> None:
+def show_list(ctx: Context, list_option: bool) -> None:
     """Display the saved profiles and exit when using --list."""
-    if not list_option:
+    if not list_option or ctx.resilient_parsing:
         return
     state = get_state()
     if not state.config.profiles:

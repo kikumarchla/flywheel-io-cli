@@ -73,4 +73,5 @@ class FWRunner(CliRunner):
 
     def run(self, cmd, **kwargs):
         kwargs.setdefault("catch_exceptions", False)
+        kwargs.setdefault("terminal_width", 80)
         return self.invoke(app, args=shlex.split(cmd), prog_name="fw", **kwargs)

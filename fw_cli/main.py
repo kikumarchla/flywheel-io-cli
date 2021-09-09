@@ -7,13 +7,14 @@ import traceback
 
 from click import Group
 from fw_logging import setup_logging
-from typer import Option, Typer, echo
+from typer import Option, echo
 from typer.completion import show_callback as show_completion
 
-from . import APP_VERSION, ENV_PREFIX, VERSION_BANNER
+from . import APP_VERSION, ENV_PREFIX, VERSION_BANNER, FWTyper
+from .cmds.export import export
 from .cmds.login import login, logout
 from .cmds.ls import ls
-from .cmds.todo import cp, export, import_
+from .cmds.todo import cp, import_
 from .state import get_state
 from .utils import Abort, Error, Exit
 
@@ -29,6 +30,7 @@ class FWGroup(Group):
 
     def format_help_text(self, ctx, formatter):
         """Do not display the description on the main command."""
+        # by default this would display the docs of global_options
 
     def invoke(self, ctx):
         """Add error handling - log trace instead of printing."""
@@ -48,10 +50,6 @@ class FWGroup(Group):
             raise Error(msg) from None
 
 
-context_settings = dict(help_option_names=["-h", "--help"], max_content_width=100)
-app = Typer(cls=FWGroup, context_settings=context_settings, add_completion=False)
-
-
 def show_version(version_option: bool) -> None:
     """Display the CLI version and exit when using --version."""
     if not version_option:
@@ -69,7 +67,6 @@ def update_cli(update_option: bool) -> None:  # pragma: no cover
     raise Exit(subprocess.call(f"curl {url} | bash -s", shell=True))
 
 
-@app.callback()
 def global_options(  # pylint: disable=unused-argument, too-many-arguments
     profile: str = Option(
         "default",
@@ -131,17 +128,13 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
     log.info(f"Command: {sys.argv}")
 
 
-def add_command(func, **kwargs):
-    """Register a CLI command."""
-    app.command(context_settings=context_settings, **kwargs)(func)
-
-
-add_command(login)
-add_command(ls)
-add_command(cp)
-add_command(import_, name="import")
-add_command(export)
-add_command(logout)
+app = FWTyper(cls=FWGroup, callback=global_options, add_completion=False)
+app.add_command(login)
+app.add_command(cp, hidden=True)
+app.add_command(ls)
+app.add_command(import_, name="import", hidden=True)
+app.add_command(export)
+app.add_command(logout)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ def get_core_client(api_key: str, **kwargs) -> CoreClient:
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name=APP_NAME,
         client_version=APP_VERSION,
+        timeout=(2.5, 2.5),
         **kwargs,
     )
 
@@ -72,7 +73,7 @@ class State:
 
     def save_config(self):
         """Save the CLI config to disk."""
-        # TODO perm
+        # TODO handle perm err?
         self.config_file.parent.mkdir(parents=True, exist_ok=True)
         with open(self.config_file, "w", encoding="utf8") as file:
             yaml.safe_dump(self.config.dict(), file)
