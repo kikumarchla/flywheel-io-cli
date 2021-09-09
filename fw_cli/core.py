@@ -1,0 +1,122 @@
+"""Core helpers."""
+import re
+import typing as t
+from collections import defaultdict
+from difflib import get_close_matches
+
+from fw_core_client import ClientError
+
+from .state import get_state
+
+# TODO consolidate redundancy with ls
+TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
+NAME_KEY: dict[str, str] = defaultdict(lambda: "label", group="_id", file="name")
+ID_RE = re.compile(r"[0-9a-f]{24}")
+
+FWPath = t.TypeVar("FWPath", str, t.List[str])
+
+
+class Node:
+    """Node model."""
+
+    def __init__(self, node: dict):
+        """Init node from a dict as returned in responses."""
+        self.id = node["_id"]
+        self.type = node["node_type"]
+        self.name = node[NAME_KEY[self.type]]
+
+    @property
+    def sort_key(self) -> t.Tuple[int, str]:  # pragma: no cover
+        """Return node sort key."""
+        # TODO natsort
+        return TYPES.index(self.type), self.name.lower()
+
+    def __lt__(self, other) -> bool:  # pragma: no cover
+        """Return True if this node comes before the other when sorted."""
+        return self.sort_key < other.sort_key
+
+
+def lookup_project(path_or_id: str):
+    """Resolve project by path or id."""
+    path = split_path(path_or_id)
+    if len(path) == 1 and ID_RE.match(path[0]):
+        try:
+            response = get_state().fw.get(f"/projects/{path[0]}")
+        except ClientError as exc:
+            if exc.status_code == 404:
+                return None
+            raise  # pragma: no cover
+        response["node_type"] = "project"
+        return Node(response)
+    if len(path) == 2:
+        return lookup(path)
+    raise ValueError("Invalid project path/id")
+
+
+# TODO diskcache memoization
+# TODO request timeout - maybe globally in state?
+def lookup(path: FWPath) -> t.Optional[Node]:
+    """Return nodes resolved for the given path."""
+    path = split_path(path) if isinstance(path, str) else path  # type: ignore
+    try:
+        response = get_state().fw.post("/lookup", json={"path": path})
+    except ClientError as exc:  # pragma: no cover
+        if exc.status_code == 404:
+            return None
+        raise
+    return Node(response)
+
+
+def resolve(path: t.List[str]) -> t.List[Node]:  # pragma: no cover
+    """Return list of (child) nodes resolved for the given path."""
+    # TODO handle 404 as []?
+    response = get_state().fw.post("/resolve", json={"path": path})
+    return sorted(Node(child) for child in response.children)
+
+
+def split_path(path: str) -> t.List[str]:
+    """Return fw-path splitted to a list of strings."""
+    return path.replace("fw://", "").split("/")
+
+
+def join_path(path: t.List[str]) -> str:  # pragma: no cover
+    """Return fw-path joined from a list of strings."""
+    return f"fw://{'/'.join(path)}"
+
+
+def complete_path(fwpath: str, max_len: int = 6) -> t.List[str]:  # pragma: no cover
+    """Return possible fw-path completions for the given fragment."""
+    if "fw://".startswith(fwpath):
+        fwpath = "fw://"
+    path = split_path(fwpath)
+    if len(path) > max_len:
+        return []
+    parents = path[:-1]
+    hint = path[-1] if path else ""
+    path_: t.List[str] = []
+    for name in parents:
+        matches = get_matches(name, resolve(path_))
+        path_.append(matches[0].name)
+    nodes = get_matches(hint, resolve(path_))
+    paths = []
+    for node in sorted(nodes):
+        node_path = join_path(path_ + [node.name])
+        if len(path) < max_len and node.type != "file":
+            node_path += "/"
+        paths.append(node_path)
+    return paths
+
+
+def get_matches(
+    name: str, candidates: t.List[Node]
+) -> t.List[Node]:  # pragma: no cover
+    """Return nodes matching the given name fragment."""
+    name = name.lower()
+    candidate_map = {c.name.lower(): c for c in candidates}
+    matches = []
+    matches.extend([c for c in candidate_map if c.startswith(name)])
+    for cutoff in (0.8, 0.6, 0.4):
+        if matches:
+            break
+        matches.extend(get_close_matches(name, candidate_map, n=20, cutoff=cutoff))
+    return [candidate_map[c] for c in matches]

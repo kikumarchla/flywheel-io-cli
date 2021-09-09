@@ -61,18 +61,23 @@ def ls(
         None,
         help="Flywheel hierarchy path to list [optional]",
     ),
-    all_: bool = Option(  # pylint: disable=unused-argument
-        None,
+    exhaustive: bool = Option(
+        False,
         "-a",
         "--all",
         help="Show all items using site admin role",
     ),
+    # ids: bool = Option(
+    #     False,
+    #     "--ids",
+    #     help="Show container and file IDs",
+    # ),
 ) -> None:
     """List files and containers in FW.
 
     Examples:
     fw ls fw://group/Project
-    fw ls -a
+    fw ls --all
     """
     # TODO site-admin --all
     # TODO tab completion (speed? caching?)
@@ -82,7 +87,7 @@ def ls(
     # TODO support json output (maybe yaml, too?)
     # TODO tree? interactivity beyond autocomplete?
     path_list = path.replace("fw://", "").split("/") if path else []
-    nodes = sorted(resolve(path_list))
+    nodes = sorted(resolve(path_list, exhaustive=exhaustive))
     if not nodes:
         echo("Nothing to show")
     else:
@@ -96,10 +101,12 @@ def ls(
 # RESOLVE
 
 
-def resolve(path: t.List[str]) -> t.List[Node]:
+def resolve(path: t.List[str], exhaustive: bool = False) -> t.List[Node]:
     """Return list of nodes from the resolve response."""
     state = get_state()
-    result = state.fw.post("/resolve", json={"path": path})
+    result = state.fw.post(
+        "/resolve", json={"path": path}, params={"exhaustive": exhaustive}
+    )
     project = result.path[1] if len(result.path) > 1 else None
     name_keys = {"group": "_id", "file": "name"}
     nodes = []

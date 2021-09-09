@@ -80,8 +80,8 @@ build() {
 
     ARCHIVE=$(get_archive_name "$CI_COMMIT_REF_NAME")
     create_archive "$ARCHIVE"
-    test -z "${CI_COMMIT_TAG:-}" || exit 0
-    test "$CI_COMMIT_REF_NAME" = "${CI_DEFAULT_BRANCH:-}" || exit 0
+    test -z "${CI_COMMIT_TAG:-}" || return 0
+    test "$CI_COMMIT_REF_NAME" = "${CI_DEFAULT_BRANCH:-}" || return 0
     log "Create archive $KEY_COMMIT ..."
     cp "$ARCHIVE" "$(get_archive_name "$KEY_COMMIT")"
     log "Create archive latest ..."

@@ -1,10 +1,8 @@
 """CLI utilities."""
 from functools import partial
 
-from click.exceptions import Abort
 from click.exceptions import ClickException as Error
-from click.exceptions import Exit
-from typer import colors, style
+from typer import Abort, Exit, colors, style
 
 __all__ = ["Abort", "Error", "Exit", "bold", "cyan"]
 
