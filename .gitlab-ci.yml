@@ -4,7 +4,7 @@ variables:
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 0b2a86acaa7d742fa996189a2fc0847ecbc4ff30
+    ref: 4457e08f84496d85ce96411e65edb9541a752c97
 
 .anchor:publish-rule: &publish-rule
   if: $CI_PIPELINE_SOURCE == "schedule" || $RELEASE ||
