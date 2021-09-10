@@ -5,13 +5,13 @@ set -euo pipefail
 USAGE="Usage:
   install.sh [VERSION]
 
-Download and install FLywheel CLI to \$FW_CLI_INSTALL_DIR\" [default: ~/.fw-cli]
+Download and install FLywheel CLI to \$FW_CLI_INSTALL_DIR\" [default: ~/.fw]
 The VERSION to install can be specified as an optional arg. [default: latest]
 The 'fw' command is added to the \$PATH via the current user's shell profile.
 "
 
 DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
-DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw-cli"}
+DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw"}
 DIST_DIR=$DIR/dist
 INST_DIR=$DIR/inst
 BIN_DIR=$DIR/bin
