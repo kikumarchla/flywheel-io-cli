@@ -4,18 +4,38 @@ import typing as t
 from collections import defaultdict
 from datetime import datetime
 from functools import partial
+from shutil import get_terminal_size
 
 from fw_utils import hrsize, hrtime
 from rich.console import Group
 from rich.live import Live
 from rich.progress_bar import ProgressBar
 from rich.text import Text
-from typer import Context, Exit, Option
+from tabulate import tabulate
+from typer import Context, Exit, Option, echo, echo_via_pager, style
+from typer.colors import CYAN
 
 from ...core import ID_RE, lookup_project
 from ...state import get_state
 from ...utils import Error
 from . import base
+
+
+def list_exports(ctx: Context, list_option: bool):
+    """List running exports."""
+    if not list_option or ctx.resilient_parsing:
+        return
+    params = {"status": "running"}
+    # TODO support pagination
+    exports = get_state().fw.get("/xfer/exports", params=params).results
+    if not exports:
+        echo("Nothing to show")
+    else:
+        term_height = get_terminal_size()[1]
+        use_pager = len(exports) > term_height - 1
+        echo_fn = echo_via_pager if use_pager else echo
+        echo_fn(format_table(exports))  # type: ignore
+    raise Exit()
 
 
 def show_export(ctx: Context, export_id: t.Optional[str]) -> None:
@@ -49,6 +69,13 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     overwrite_existing: base.Overwrite = base.overwrite_existing_opt,
     delete_extra: bool = base.delete_extra_opt,
     dry_run: t.Optional[int] = base.dry_run_opt,
+    list_: bool = Option(
+        False,
+        "--list",
+        callback=list_exports,
+        show_default=False,
+        help="List running exports",
+    ),
     show: t.Optional[str] = Option(
         None,
         "--show",
@@ -117,7 +144,7 @@ STATUS_CLR: dict[str, str] = defaultdict(
 )
 
 
-def show_export_progress(export_id: str, follow: bool = True) -> None:
+def show_export_progress(export_id: str, follow: bool = False) -> None:
     """Display and or follow progress of an export."""
     get_stats = lambda: get_state().fw.get(f"/xfer/exports/{export_id}/stats")
     is_final = lambda st: st in ["success", "failed", "canceled"]
@@ -158,3 +185,30 @@ def format_stats_line(export_id: str, stats: t.Any) -> Text:
         speed = f"{hrsize(stats.bytes_per_sec)}/s"
         parts.append(f"{speed:>8}")
     return Text.assemble(*parts, no_wrap=True)  # type: ignore
+
+
+STYLES: dict[str, t.Callable] = dict(
+    header=partial(style, underline=True),
+    id=partial(style, fg=CYAN),
+    status=lambda st: style(st, fg=STATUS_CLR[st], bold=True),
+)
+
+
+def format_table(exports) -> str:
+    """Return a list of exports formatted as a table."""
+    headers = ["ID", "Status", "Label"]
+    return tabulate(
+        (format_row(export) for export in exports),
+        headers=[STYLES["header"](header) for header in headers],
+        tablefmt="plain",
+        colalign=["left"],
+    )
+
+
+def format_row(export) -> t.List[str]:
+    """Return the formatted columns for an export."""
+    return [
+        STYLES["id"](export._id),  # pylint: disable=protected-access
+        STYLES["status"](export.status),
+        export.label,
+    ]
