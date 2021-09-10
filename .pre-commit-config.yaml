@@ -8,6 +8,7 @@ repos:
       - id: test:pre-commit:pylint
       - id: test:pre-commit:pylint-tests
       - id: test:pre-commit:pytest
+      - id: publish:docker:test
   # TODO implement as gitlab pages
   # - repo: local
   #   hooks:
