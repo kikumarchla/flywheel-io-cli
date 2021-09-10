@@ -11,7 +11,7 @@ ID_1 = "000000000000000000000001"
 DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
 
 PRJ = {"_id": ID_0, "label": "Project"}
-EXP = {"_id": ID_0}
+EXP = {"_id": ID_0, "label": "Export", "status": "running"}
 STATS = {
     "status": "running",
     "completed_bytes": 0,
@@ -150,3 +150,24 @@ def export_post(**kwargs):
 
 def expected_stats_line(stats):
     return format_stats_line(ID_0, attrify(stats)).plain
+
+
+def test_list_empty(cli, api):
+    api.add_response("/xfer/exports", {"results": []})
+    result = cli.run("export hosted --list")
+    assert result.exit_code == 0
+    assert result.stdout == "Nothing to show\n"
+
+
+def test_list(cli, api):
+    export_1 = EXP
+    export_2 = EXP.copy()
+    export_2["label"] = "Export 2"
+    api.add_response("/xfer/exports", {"results": [export_1, export_2]})
+    result = cli.run("export hosted --list")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID                        Status    Label\n"
+        "000000000000000000000000  running   Export\n"
+        "000000000000000000000000  running   Export 2\n"
+    )
