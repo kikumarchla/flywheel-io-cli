@@ -11,6 +11,7 @@ from typer import Option, echo
 from typer.completion import show_callback as show_completion
 
 from . import APP_VERSION, ENV_PREFIX, VERSION_BANNER, FWTyper
+from .cmds.admin import admin
 from .cmds.export import export
 from .cmds.login import login, logout
 from .cmds.ls import ls
@@ -134,6 +135,7 @@ app.add_command(cp, hidden=True)
 app.add_command(ls)
 app.add_command(import_, name="import", hidden=True)
 app.add_command(export)
+app.add_command(admin)
 app.add_command(logout)
 
 
