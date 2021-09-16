@@ -57,7 +57,7 @@ class State:
 
     def __init__(self):
         """Initialize state."""
-        install_dir = os.getenv("FW_CLI_INSTALL_DIR", "~/.fw-cli")
+        install_dir = os.getenv("FW_CLI_INSTALL_DIR", "~/.fw")
         self.app_dir = Path(install_dir).expanduser().resolve()
         self.config_file = self.app_dir / "config.yml"
         self.log_file = self.app_dir / "logs/fw.log"

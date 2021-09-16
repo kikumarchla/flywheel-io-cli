@@ -1,74 +1,58 @@
 variables:
-  SKIP_COMPONENT_DEPLOY: "true"
+  FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
+  FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
+  # TODO enable publishing on pypi when ready
 
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 4457e08f84496d85ce96411e65edb9541a752c97
+    ref: fa14289ff2c9de81160ebdccfc74d4eebe18d97b
 
-.anchor:publish-rule: &publish-rule
-  if: $CI_PIPELINE_SOURCE == "schedule" || $RELEASE ||
-      $CI_COMMIT_BRANCH == "update-repo"
-  when: never
-
-.extend:publish:
+# TODO figure out release asset links (currently release comes before publish)
+publish:cli:
   stage: publish
   variables:
-    DESTINATION: gs://flywheel-dist/fw-cli
+    POETRY_VIRTUALENVS_CREATE: "true"
+    POETRY_VIRTUALENVS_IN_PROJECT: "true"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $RELEASE ||
+          $CI_COMMIT_BRANCH == "update-repo"
+      when: never
+    - when: on_success
   cache:
     key: publish
     paths:
       - .cache
       - .venv
-  before_script:
-    - |-
-      if [ -f pyproject.toml ]; then
-        export POETRY_VIRTUALENVS_CREATE=true
-        export POETRY_VIRTUALENVS_IN_PROJECT=true
-        if [ -n "$POETRY_INSTALL_EXTRAS" ]; then
-          poetry install --extras "$POETRY_INSTALL_EXTRAS"
-        else
-          poetry install
-        fi
-      fi
-    - |-
-      gsutil() {
-        poetry run gsutil \
-          -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS" \
-          -h "Cache-Control:no-cache,max-age=0" "$@"
-      }
-    - |-
-      calc_shasum() {
-        (cd $1; for f in *.tar.xz; do shasum -a 256 "$f" > "$f.sha256"; done)
-      }
-
-publish:python:
-  extends: .extend:publish
-  rules:
-    - *publish-rule
-    - if: $PUBLISH_PYTHON
-    - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH
-      changes:
-        - get_python.py
-        - PYTHON_VERSION
+      - dist
   script:
-    - mkdir -p dist/python
-    - poetry run python get_python.py dist/python
-    - calc_shasum dist/python/
-    - gsutil cp 'dist/python/*' "$DESTINATION"
-    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"
+    - poetry install
+    - make dist
+    - make install
+    - gsutil() { poetry run gsutil
+          -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
+          -h "Cache-Control:no-cache,max-age=0" -m "$@"; }
+    - |-
+      cd dist
+      test "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" || rm install.sh*
+      for FILE in $(find . -type f | sed -E 's|^./||' | sort); do
+          echo $FILE | grep -Eqx 'install\.sh|.*\.tar\.xz' || continue
+          FILE_SHA=$FILE.sha256
+          curl -fLSs $FLYWHEEL_DIST_URL/$FILE_SHA >/tmp/$FILE_SHA 2>/dev/null || :
+          if diff -q $FILE_SHA /tmp/$FILE_SHA >/dev/null; then
+              log "Skipping $FILE (SHA matches)"
+          else
+              log "Uploading $FLYWHEEL_DIST_URL/$FILE"
+              gsutil cp "$FILE*" $FLYWHEEL_DIST
+              gsutil acl ch -u AllUsers:R "$FLYWHEEL_DIST/$FILE*"
+          fi
+      done
   artifacts:
     paths:
-      - dist/python
+      - dist
     expire_in: 1 week
 
-publish:cli:
-  extends: .extend:publish
+# TODO consider removing this from qa-ci altogether
+trigger:deployments:
   rules:
-    - *publish-rule
-    - when: on_success
-  script:
-    - ./make.sh linux-x86_64 darwin-x86_64
-    - calc_shasum dist/archives/
-    - gsutil cp 'dist/archives/*' "$DESTINATION"
-    - gsutil acl ch -u AllUsers:R "$DESTINATION/*"
+    - when: never
