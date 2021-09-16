@@ -1,86 +1,131 @@
-"""Storage related commands."""
+"""Xfer storage CRUD commands."""
 import typing as t
+from collections import defaultdict
 from datetime import datetime
 from functools import partial
-from shutil import get_terminal_size
 
 from fw_core_client import ClientError
 from tabulate import tabulate
-from typer import Argument, Option, echo, echo_via_pager, style
+from typer import Argument, Option, echo, style
 from typer.colors import CYAN
 
 from ...core import ID_RE
 from ...state import get_state
-from ...utils import Error, truncate
+from ...utils import Error, autopager
 
 
-def create(
-    url: str = Argument(..., help="Storage url"),
-    label: t.Optional[str] = Option(None, help="Storage label"),
-    connector: t.Optional[str] = Option(
-        None, help="Connector to use for hosted exports"
+def create(  # pylint: disable=too-many-arguments
+    url: str = Argument(
+        ...,
+        help="Storage connection URL",
     ),
-    group: t.Optional[str] = Option(None, help="Group to link the storage to"),
-    project: t.Optional[str] = Option(None, help="Project to link the storage to"),
+    label: t.Optional[str] = Option(
+        None,
+        metavar="TXT",
+        help="Label to display in the UI  [default: generated]",
+    ),
+    group: t.Optional[str] = Option(
+        None,
+        metavar="GRP",
+        help="Group to bind storage use and permissions to",
+    ),
+    project: t.Optional[str] = Option(
+        None,
+        metavar="PRJ",
+        help="Project to bind storage use and permissions to",
+    ),
+    connector: t.Optional[str] = Option(
+        None,
+        metavar="ID",
+        hidden=True,
+        help="Connector to attach the storage to",
+    ),
+    wait: bool = Option(
+        False,
+        "--wait",
+        help="Wait for the status check to finish before exit",
+    ),
 ) -> None:
-    """Create storage for hosted exports."""
+    """Register a storage for hosted exports.
+
+    Examples:
+    fw admin create storage "s3://bucket?access_key_id=...&secret_access_key=..."
+    fw admin create storage "gs://bucket/prefix?service_account_key=~/key.json"
+
+    URLs:
+    _Type_  _Format_                         _Params_
+    Amazon  s3://bucket[/prefix]             access_key_id, secret_access_key
+    Google  gs://bucket[/prefix]             service_account_key
+    Azure   az://account/container[/prefix]  access_key
+    Local   fs:///path                       uid, gid
+
+    Credentials can be provided explicitly as part of the URL or implicitly
+    by configuring the connector to have read/write access to the storage.
+    """
     if not label:
-        label = f"Storage by CLI {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')}"
-    payload: dict = {"label": label, "url": url}
-    if group or project or connector:
-        payload.setdefault("refs", {})
-    if group:
-        payload["refs"]["group"] = group
-    if project:
-        payload["refs"]["project"] = project
-    if connector:
-        payload["refs"]["connector"] = connector
+        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        label = f"Created via CLI at {timestamp}"
+    payload = {
+        # TODO gs:// service_account_key file
+        "url": url,
+        "label": label,
+        "refs": {
+            "group": group,
+            "project": project,
+            "connector": connector,
+        },
+    }
     # TODO error handling
     storage = get_state().fw.post("/xfer/storages", json=payload)
     echo(format_table([storage]))
+    if wait:
+        pass
 
 
 def get(
-    storage: str = Argument(
-        ...,
-        help="ID of the storage to get detail about",
+    storage: t.Optional[str] = Argument(
+        None,
+        help="Storage ID to show the details for",
     ),
+    # TODO add filter options [status + TBD]
 ) -> None:
-    """Get storage."""
-    if not ID_RE.match(storage):
-        raise Error("Invalid storage id")
+    """Get a storage by ID or list multiple storages.
 
-    try:
-        storage = get_state().fw.get(f"/xfer/storages/{storage}")
-    except ClientError as exc:
-        if exc.status_code == 404:
-            raise Error("Storage not found") from None
-        raise
-    echo(format_table([storage]))
+    Examples:
+    fw admin get storage <STORAGE ID>
+    fw admin get storages
+    """
+    if storage:
+        if not ID_RE.match(storage):
+            raise Error("Invalid storage id")
+        try:
+            storage = get_state().fw.get(f"/xfer/storages/{storage}")
+        except ClientError as exc:
+            if exc.status_code == 404:
+                raise Error("Storage not found") from None
+            raise
+        echo(format_table([storage]))
+    else:
+        # TODO support pagination
+        storages = get_state().fw.get("/xfer/storages").results
+        if not storages:
+            echo("Nothing to show")
+        else:
+            autopager(format_table(storages))
 
 
-STYLES: dict[str, t.Callable] = dict(
+# TODO unify styling and coloring (especially statuses)
+# TODO row formatting should be simply f-string-based (only last col not fixed)
+STATUS_CLR = dict(success="green", failed="red")
+STYLES: dict[str, t.Callable] = defaultdict(
     header=partial(style, underline=True),
     id=partial(style, fg=CYAN),
 )
 
 
-def list_() -> None:
-    """List storages."""
-    # TODO support pagination
-    storages = get_state().fw.get("/xfer/storages").results
-    if not storages:
-        echo("Nothing to show")
-    else:
-        term_height = get_terminal_size()[1]
-        use_pager = len(storages) > term_height - 1
-        echo_fn = echo_via_pager if use_pager else echo
-        echo_fn(format_table(storages))  # type: ignore
-
-
 def format_table(storages) -> str:
     """Return a list of storages formatted as a table."""
-    headers = ["ID", "Url", "Label"]
+    headers = ["ID", "Type", "Check", "Label"]
     return tabulate(
         (format_row(st) for st in storages),
         headers=[STYLES["header"](header) for header in headers],
@@ -91,8 +136,10 @@ def format_table(storages) -> str:
 
 def format_row(storage) -> list[str]:
     """Return the formatted columns for a storage."""
+    status = storage.status_check
     return [
         STYLES["id"](storage._id),  # pylint: disable=protected-access
-        f"{truncate(storage.url, 35):>35}",
+        storage.config.type,
+        style(status, fg=STATUS_CLR.get(status, "blue")),
         storage.label,
     ]

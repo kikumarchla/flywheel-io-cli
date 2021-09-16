@@ -20,14 +20,15 @@ publish:cli:
       when: never
     - when: on_success
   cache:
-    key: publish
-    paths:
-      - .cache
-      - .venv
-      - dist
+    - key: publish
+      paths:
+        - .cache
+        - .venv
+    - key: $CI_COMMIT_REF_SLUG
+      paths:
+        - dist
   script:
     - poetry install
-    - make dist
     - make install
     - gsutil() { poetry run gsutil
           -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
@@ -42,7 +43,8 @@ publish:cli:
           if diff -q $FILE_SHA /tmp/$FILE_SHA >/dev/null; then
               log "Skipping $FILE (SHA matches)"
           else
-              log "Uploading $FLYWHEEL_DIST_URL/$FILE"
+              test -s /tmp/$FILE_SHA && ACTION=Overwriting || ACTION=Uploading
+              log "$ACTION $FLYWHEEL_DIST_URL/$FILE"
               gsutil cp "$FILE*" $FLYWHEEL_DIST
               gsutil acl ch -u AllUsers:R "$FLYWHEEL_DIST/$FILE*"
           fi

@@ -2,22 +2,20 @@
 from ... import FWTyper
 from . import storage
 
-# TODO list cmds in help on a single line
 admin = FWTyper(name="admin", help=__doc__)
 
-create = FWTyper(name="create", help="Create ...")
-get = FWTyper(name="get", help="Get ...")
-list_ = FWTyper(name="list", help="List ...")
-update = FWTyper(name="update", help="Update ...")
-delete = FWTyper(name="delete", help="Delete ...")
+create = FWTyper(name="create", help="Add a new resource.")
+get = FWTyper(name="get", help="Show one or more resources.")
+update = FWTyper(name="update", help="Change an existing resource.")
+delete = FWTyper(name="delete", help="Remove an existing resource.")
 
-admin.add_command(create)
-admin.add_command(get)  # TODO merge get/list
-admin.add_command(list_)
-admin.add_command(update, hidden=True)
-admin.add_command(delete, hidden=True)
+admin_ctx = dict(obj={"help_repl": {"COMMAND": "RESOURCE"}})
+admin.add_command(create, context_settings=admin_ctx)
+admin.add_command(get, context_settings=admin_ctx)
+admin.add_command(update, context_settings=admin_ctx)
+admin.add_command(delete, context_settings=admin_ctx)
 
-# TODO add plural and singular aliases
+# xfer storages
 create.add_command(storage.create, name="storage")
 get.add_command(storage.get, name="storage")
-list_.add_command(storage.list_, name="storages")
+get.add_command(storage.get, name="storages", hidden=True)

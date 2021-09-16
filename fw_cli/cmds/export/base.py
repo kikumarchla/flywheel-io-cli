@@ -90,7 +90,7 @@ exclude_opt: t.List[str] = Option(
     "--exclude",
     metavar="FILT",
     show_default=False,
-    help=f"Exclude any files matching filter {cyan('FILT')}   [multi allowed]",
+    help=f"Exclude any files matching filter {cyan('FILT')}  [multi allowed]",
 )
 
 template_path_opt: str = Option(
@@ -137,7 +137,7 @@ delete_extra_opt: bool = Option(
     False,
     "--delete-extra",
     show_default=False,
-    help="Remove files that are not part of this export",
+    help="Remove files that are not part of the export",
 )
 
 dry_run_opt: t.Optional[int] = Option(

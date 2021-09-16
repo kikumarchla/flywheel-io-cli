@@ -4,7 +4,6 @@ import typing as t
 from collections import defaultdict
 from datetime import datetime
 from functools import partial
-from shutil import get_terminal_size
 
 from fw_utils import hrsize, hrtime
 from rich.console import Group
@@ -31,10 +30,7 @@ def list_exports(ctx: Context, list_option: bool):
     if not exports:
         echo("Nothing to show")
     else:
-        term_height = get_terminal_size()[1]
-        use_pager = len(exports) > term_height - 1
-        echo_fn = echo_via_pager if use_pager else echo
-        echo_fn(format_table(exports))  # type: ignore
+        echo_via_pager(format_table(exports))
     raise Exit()
 
 
@@ -42,7 +38,7 @@ def show_export(ctx: Context, export_id: t.Optional[str]) -> None:
     """Display progress of an export."""
     if not export_id or ctx.resilient_parsing:
         return
-    show_export_progress(export_id, follow=ctx.params["follow"])
+    show_export_progress(export_id, wait=ctx.params["wait"])
     raise Exit()
 
 
@@ -51,7 +47,7 @@ def cancel_export(ctx: Context, export_id: t.Optional[str]) -> None:
     if not export_id or ctx.resilient_parsing:
         return
     get_state().fw.post(f"/xfer/exports/{export_id}/cancel")
-    show_export_progress(export_id, follow=ctx.params["follow"])
+    show_export_progress(export_id, wait=ctx.params["wait"])
     raise Exit()
 
 
@@ -69,12 +65,10 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     overwrite_existing: base.Overwrite = base.overwrite_existing_opt,
     delete_extra: bool = base.delete_extra_opt,
     dry_run: t.Optional[int] = base.dry_run_opt,
-    list_: bool = Option(
+    ignore_conflicts: bool = Option(
         False,
-        "--list",
-        callback=list_exports,
-        show_default=False,
-        help="List running exports",
+        "--ignore-conflicts",
+        help="Enable multiple exports on overlapping storages",
     ),
     show: t.Optional[str] = Option(
         None,
@@ -82,7 +76,20 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         metavar="ID",
         callback=show_export,
         show_default=False,
-        help="",
+        help="Show status and progress of an existing export",
+    ),
+    wait: bool = Option(
+        False,
+        "--wait",
+        is_eager=True,
+        help="Wait for the export to finish before exit",
+    ),
+    list_: bool = Option(
+        False,
+        "--list",
+        callback=list_exports,
+        show_default=False,
+        help="List currently running exports",
     ),
     cancel: t.Optional[str] = Option(
         None,
@@ -90,20 +97,14 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         metavar="ID",
         callback=cancel_export,
         show_default=False,
-        help="",
-    ),
-    follow: bool = Option(
-        False,
-        "-f",
-        "--follow",
-        is_eager=True,
-        help="",
+        help="Cancel a running export",
     ),
 ) -> None:
     """Export via the connector service.
 
     Examples:
-    fw export hosted fw://group/Project "S3 Storage"
+    fw export hosted fw://group/Project <STORAGE ID> --include type=dicom --unzip
+    fw export hosted --show <EXPORT ID> --wait
     """
     try:
         project_ = lookup_project(project)
@@ -130,10 +131,11 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
         dry_run=dry_run,
+        ignore_conflicts=ignore_conflicts,
     )
 
     response = get_state().fw.post("/xfer/exports", json=create.dict(exclude_none=True))
-    show_export_progress(response["_id"], follow=follow)
+    show_export_progress(response["_id"], wait=wait)
 
 
 STATUS_CLR: dict[str, str] = defaultdict(
@@ -144,8 +146,8 @@ STATUS_CLR: dict[str, str] = defaultdict(
 )
 
 
-def show_export_progress(export_id: str, follow: bool = False) -> None:
-    """Display and or follow progress of an export."""
+def show_export_progress(export_id: str, wait: bool = False) -> None:
+    """Display and or wait progress of an export."""
     get_stats = lambda: get_state().fw.get(f"/xfer/exports/{export_id}/stats")
     is_final = lambda st: st in ["success", "failed", "canceled"]
     pbar = partial(ProgressBar, complete_style="bar.finished")
@@ -155,13 +157,13 @@ def show_export_progress(export_id: str, follow: bool = False) -> None:
         yield st_ln
         # show progressbar if feasible
         cb, tb = stats.completed_bytes, stats.total_bytes
-        if not follow or is_final(stats.status) or cb is None or tb is None:
+        if not wait or is_final(stats.status) or cb is None or tb is None:
             return
         yield pbar(width=len(st_ln), completed=cb, total=(tb or 1))  # pragma: no cover
 
     stats = get_stats()
     with Live(Group(*details(stats)), auto_refresh=False) as live:
-        while not is_final(stats.status) and follow:  # pragma: no cover
+        while not is_final(stats.status) and wait:  # pragma: no cover
             time.sleep(5)
             stats = get_stats()
             live.update(Group(*details(stats)), refresh=True)
