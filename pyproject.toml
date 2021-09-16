@@ -36,7 +36,6 @@ pytest-testmon = "^1.1.1"
 pytest-watch = "^4.2.0"
 types-pyyaml = "^5.4.7"
 types-tabulate = "^0"
-zstandard = "^0.15.2"
 
 [tool.poetry.scripts]
 fw = "fw_cli.main:app"

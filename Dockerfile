@@ -1,16 +1,20 @@
-FROM flywheel/python:master.27637f21 AS base
+FROM flywheel/python:master.25269f00
 WORKDIR /src
+RUN apt-get update; \
+    apt-get install -y --no-install-recommends bash-completion=1:2.8-6; \
+    echo ". /etc/bash_completion" >>~/.bashrc; \
+    rm -rf /var/lib/apt/lists/*
 COPY poetry.lock pyproject.toml ./
 RUN poetry install --no-dev --no-root
 COPY fw_cli fw_cli
-RUN test -n "${COMMIT_TAG:-}" || \
-    sed -Ei "s/version = \"([^\"]*)\"/version = \"\1+${COMMIT:-dev}\"/" pyproject.toml; \
-    poetry build -f wheel; \
-    pip --no-cache-dir install /src/dist/*.whl
-
-FROM flywheel/python:master.27637f21
-ARG PYSITE=/usr/local/lib/python3.9/site-packages
-COPY --from=base $PYSITE $PYSITE
+RUN test -n "${CI_COMMIT_TAG:-}" \
+        || poetry version "$(poetry version -s)+${KEY_COMMIT:-dev}"; \
+    poetry install --no-dev; \
+    fw --completion >/etc/bash_completion.d/fw
+# TODO fix completion
+# TODO docs for bind-mounting data
+# TODO auto-gosu for data perms
 COPY entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]
+WORKDIR "/root"
 CMD ["bash"]
