@@ -17,9 +17,9 @@ INST_DIR=$DIR/inst
 
 
 main() {
-    echo "$*" | grep -Eqvw "help|-h|--help" || { echo "$USAGE"; exit; }
+    echo "$*" | grep -Eqvx "help|-h|--help" || { echo "$USAGE"; exit; }
     # TODO default to the latest *stable release* - maybe floating stable?
-    VERSION=${1:-latest}
+    VERSION=$(echo "${1:-latest}" | tr "[:upper:]" "[:lower:]" | tr "-" ".")
     PLATFORM=$(uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
     echo "$PLATFORM" | grep -Eqx "linux-x86_64|darwin-x86_64" \
         || die "Unsupported platform: $PLATFORM"

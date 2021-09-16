@@ -35,6 +35,11 @@ PLATFORM_PYTHON := cpython-$(PYTHON_VERSION)-x86_64-apple-darwin-pgo%2Blto
 PLATFORM_WHEEL  := macosx_10_10_x86_64
 endif
 
+install: dist  ## Install CLI to the install/ directory
+	rm -rf install && mkdir -p install
+	cp -r dist install
+	FW_CLI_INSTALL_DIR=$$(pwd)/install ./install.sh $(CLI_VERSION)
+	./install/fw --version
 dist: linux darwin  ## Create CLI and python dist/ archives for linux and darwin
 	# TODO consider install.sh versioning
 	cp install.sh dist
@@ -43,11 +48,6 @@ dist: linux darwin  ## Create CLI and python dist/ archives for linux and darwin
 		echo $$FILE | grep -Eqx 'install\.sh|.*\.tar\.xz' || continue; \
 		shasum -a256 $$FILE >$$FILE.sha256; \
 	done
-install: dist  ## Extract dist/ archives to the install/ directory
-	rm -rf install && mkdir -p install
-	cp -r dist install
-	FW_CLI_INSTALL_DIR=$$(pwd)/install ./install.sh $(CLI_VERSION)
-	./install/fw --version
 linux darwin:
 	PLATFORM=$@ make cli python
 cli: $(CLI_ARCHIVE)  ## Create CLI archive for PLATFORM [default: linux]

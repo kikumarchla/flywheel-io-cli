@@ -31,7 +31,7 @@ class FWGroup(Group):
 
     def format_help_text(self, ctx, formatter):
         """Do not display the description on the main command."""
-        # by default this would display the docs of global_options
+        # by default this would print the global_options docstring
 
     def invoke(self, ctx):
         """Add error handling - log trace instead of printing."""

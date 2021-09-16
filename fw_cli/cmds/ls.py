@@ -3,17 +3,16 @@ import datetime
 import re
 import typing as t
 from functools import partial
-from shutil import get_terminal_size
 
 from fw_utils import hrsize
 from memoization import cached
 from pydantic import BaseModel
 from tabulate import tabulate
-from typer import Argument, Option, echo, echo_via_pager, style
+from typer import Argument, Option, echo, style
 from typer.colors import BLUE, GREEN, RED, YELLOW
 
 from ..state import get_state
-from ..utils import bold
+from ..utils import autopager
 
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
 FILE_R_ACTIONS = {"files_download", "files_view_contents", "files_view_metadata"}
@@ -92,10 +91,7 @@ def ls(
         echo("Nothing to show")
     else:
         # TODO non-interactive?
-        term_height = get_terminal_size()[1]
-        use_pager = len(nodes) > term_height - 1
-        echo_fn = echo_via_pager if use_pager else echo
-        echo_fn(format_table(nodes))  # type: ignore
+        autopager(format_table(nodes))
 
 
 # RESOLVE
@@ -164,6 +160,7 @@ SPACER = "-"
 STYLES = dict(
     header=partial(style, underline=True),
     perm_t=partial(style, bold=True, fg=BLUE),
+    perm_t_alt=partial(style, bold=True),
     perm_r=partial(style, bold=True, fg=GREEN),
     perm_w=partial(style, bold=True, fg=YELLOW),
     perm_d=partial(style, bold=True, fg=RED),
@@ -199,7 +196,7 @@ def format_perms(node: Node) -> str:
     """Return the formatted permissions column for a file."""
     type_map = {"subject": "S", "analysis": "A", "file": "."}
     type_char = type_map.get(node.type, node.type[0])
-    type_style = bold if type_char in {"A", "."} else STYLES["perm_t"]
+    type_style = STYLES["perm_t_alt" if type_char in {"A", "."} else "perm_t"]
     perms = [
         type_style(type_char),
         STYLES["perm_r"]("r") if node.perms.r else SPACER,

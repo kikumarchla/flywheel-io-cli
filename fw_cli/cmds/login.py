@@ -62,7 +62,12 @@ def login(
         show_default=False,
     ),
 ):
-    """Log in using a Flywheel API key."""
+    """Log in using a Flywheel API key.
+
+    Examples:
+    fw login
+    fw login --status
+    """
     state = get_state()
     # TODO 400 500 connection
     fw = get_core_client(api_key=api_key)
