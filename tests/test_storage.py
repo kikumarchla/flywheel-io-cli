@@ -14,7 +14,7 @@ STORAGE = {
 
 
 def test_get_storages_empty(cli, api):
-    api.add_response("/xfer/storages", {"results": []})
+    api.add_response("/xfer/storages", {"total": 0, "results": []})
     result = cli.run("admin get storages")
     assert result.exit_code == 0
     assert result.stdout == "Nothing to show\n"
@@ -24,7 +24,22 @@ def test_get_storages(cli, api):
     storage_1 = STORAGE
     storage_2 = STORAGE.copy()
     storage_2["label"] = "Storage 2"
-    api.add_response("/xfer/storages", {"results": [storage_1, storage_2]})
+
+    def callback(*_, **__):
+        request = api.requests[-1]
+        if request.params.get("after_id"):
+            data = {"total": 2, "count": 0, "next_after_id": "0", "results": []}
+        else:
+            data = {
+                "total": 2,
+                "count": 2,
+                "next_after_id": "0",
+                "results": [storage_1, storage_2],
+            }
+
+        return data, 200, {}
+
+    api.add_callback("/xfer/storages", callback, ["GET"])
     result = cli.run("admin get storages")
     assert result.exit_code == 0
     assert result.stdout == (
