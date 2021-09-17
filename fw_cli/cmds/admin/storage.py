@@ -107,11 +107,27 @@ def get(
         echo(format_table([storage]))
     else:
         # TODO support pagination
-        storages = get_state().fw.get("/xfer/storages").results
-        if not storages:
+        response = get_state().fw.get("/xfer/storages")
+        if not response.total:
             echo("Nothing to show")
         else:
-            autopager(format_table(storages))
+            autopager(paginate_storages(response))
+
+
+def paginate_storages(response) -> t.Generator[str, None, None]:
+    """Storage paginator."""
+    header_shown = False
+    while True:
+        if not response.count:
+            return None
+        table = format_table(response.results)
+        lines = table.splitlines()
+        for line in lines[1 if header_shown else 0 :]:
+            header_shown = True
+            yield f"{line}\n"
+        response = get_state().fw.get(
+            "/xfer/storages", params={"after_id": response.next_after_id}
+        )
 
 
 # TODO unify styling and coloring (especially statuses)
