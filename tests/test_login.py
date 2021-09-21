@@ -1,4 +1,6 @@
 """Test login and logout."""
+from unittest.mock import call
+
 import pytest
 from fw_utils import AttrDict, assert_like
 
@@ -70,7 +72,20 @@ def test_login_list_with_profiles_as_other(cli, profiles):
 def test_login_with_invalid_api_key_format(cli):
     result = cli.run("login --api-key foo")
     assert result.exit_code == 1
-    assert result.stderr.endswith("Invalid API key format - expected <site>:<key>\n")
+    assert result.stderr.endswith(
+        "Error: Invalid API key format - expected <site>:<key>\n"
+    )
+
+
+def test_login_with_invalid_api_url(cli, mocker):
+    sleep = mocker.patch("time.sleep")
+    result = cli.run("login --api-key flywheel.test:key")
+    assert result.exit_code == 1
+    assert result.stderr.endswith(
+        "Error: GET https://flywheel.test/api/auth/status - "
+        "[Errno -2] Name or service not known\n"
+    )
+    assert sleep.mock_calls == [call(0.2), call(0.4), call(0.8), call(1.6)]
 
 
 def test_login_with_envvar(cli, api):
