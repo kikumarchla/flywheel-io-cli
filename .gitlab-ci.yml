@@ -6,7 +6,7 @@ variables:
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: fa14289ff2c9de81160ebdccfc74d4eebe18d97b
+    ref: FLYW-0-refact
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
@@ -48,13 +48,12 @@ publish:cli:
           fi
       done
     - |-
-      INSTALLERS=$CI_COMMIT_REF_NAME
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-          if [ -z "$CI_COMMIT_TAG" ]; then
-              INSTALLERS+=" latest"
-          elif echo "$CI_COMMIT_TAG" | grep -qv rc; then
-              INSTALLERS+=" stable"
-          fi
+      set -x
+      INSTALLERS=${CI_COMMIT_REF_NAME/$CI_DEFAULT_BRANCH/latest}
+      if echo "$CI_COMMIT_TAG" | grep -Eqx "[0-9]+\.[0-9]+\.[0-9]"; then
+          echo "$CI_COMMIT_BRANCH"
+          echo "$CI_COMMIT_MESSAGE"
+          INSTALLERS+=" stable"
       fi
       for INSTALLER in $INSTALLERS; do
           log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.sh"
@@ -65,8 +64,3 @@ publish:cli:
     paths:
       - dist
     expire_in: 1 week
-
-# TODO consider removing this from qa-ci altogether
-trigger:deployments:
-  rules:
-    - when: never
