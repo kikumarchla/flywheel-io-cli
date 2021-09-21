@@ -1,4 +1,4 @@
-"""Options and arguments shared between hosted and local exports."""
+"""Arguments shared between hosted and local exports."""
 import enum
 import typing as t
 
@@ -6,7 +6,7 @@ from pydantic import BaseModel, validator
 from typer import Argument, Option
 from yaml import safe_load
 
-from ...utils import cyan
+from ...styles import cyan
 from .templates import Level, Template
 
 

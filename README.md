@@ -1,76 +1,37 @@
-# CLI
+# Flywheel CLI (beta)
 
-Flywheel command line interface.
-
-- [Documentation](DOCS.md)
+Flywheel command line interface for managing data and site configuration.
 
 ## Installation
 
 ```bash
-curl https://gitlab.com/flywheel-io/tools/app/fw-cli/-/raw/master/install.sh | \
-bash -s [VERSION]
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/latest/install.sh | bash
 ```
-
-Everything including the dependencies will be installed at `$HOME/.fw` by default.
-Use the `FW_CLI_INSTALL_DIR` environment variable to override the install directory.
-
-The `fw` command will be located at `$HOME/.fw/bin`.
-
-This path will be added to your `PATH` environment variable by
-modifying existing profile files:
-
-- `$HOME/.profile`
-- `$HOME/.bash_profile`
-- `${ZDOTDIR:-$HOME}/.zshrc`
-
-Supported Operating Systems:
-
-- OSX 10.10+
-- Fedora 21+
-- RHEL/CentOS 7+
-- openSUSE 13.2+
-- Debian 8+ (Jessie)
-- Ubuntu 14.04+
-
-For linux systems glibc 2.19+ is required.
 
 ## Usage
 
-```python
+Most commands require authentication - log in to your site first:
+
+```bash
 fw login
-fw status
+```
+
+Use `--help` to explore the available commands and options:
+
+```bash
+fw --help
 ```
 
 ## Development
 
-Install the package and it's dependencies using `poetry` and enable `pre-commit`:
+Once cloned, install the project using `poetry` and enable `pre-commit`:
 
 ```bash
 poetry install
 pre-commit install
 ```
 
-## Troubleshooting
-
-CLI create separate log file for every run. Available configuration options:
-
-- `FW_CLI_LOG_DIR` log files home dir (default: `~/.fw/logs`)
-
-If something wrong with the output it is suggested to capture the output of the
-CLI using the unix [script(1)](https://man7.org/linux/man-pages/man1/script.1.html)
-command and send it to us to help diagnosing any wierd output formatting
-or progress reporting that we can later replay to see exactly what you saw.
-
-```bash
-script -q -e -T cli.out.timing cli.out -c "fw --help"
-```
-
-To replay the output use the Unix
-[scriptreplay(1)](https://man7.org/linux/man-pages/man1/scriptreplay.1.html) command:
-
-```bash
-scriptreplay -T cli.out.timing cli.out
-```
+The `fw` command is available if you enter a `poetry shell`.
 
 ## License
 

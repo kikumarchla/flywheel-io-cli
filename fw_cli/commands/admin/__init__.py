@@ -1,5 +1,5 @@
 """Manage site configuration and resources."""
-from ... import FWTyper
+from ...patch import FWTyper
 from . import storage
 
 admin = FWTyper(name="admin", help=__doc__)
@@ -15,7 +15,9 @@ admin.add_command(get, context_settings=admin_ctx)
 admin.add_command(update, context_settings=admin_ctx)
 admin.add_command(delete, context_settings=admin_ctx)
 
-# xfer storages
+# fw admin create
 create.add_command(storage.create, name="storage")
+
+# fw admin get
 get.add_command(storage.get, name="storage")
 get.add_command(storage.get, name="storages", hidden=True)

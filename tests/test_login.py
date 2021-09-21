@@ -67,6 +67,12 @@ def test_login_list_with_profiles_as_other(cli, profiles):
     assert result.stdout == f"  {profiles.default}\n* {profiles.other}\n"
 
 
+def test_login_with_invalid_api_key_format(cli):
+    result = cli.run("login --api-key foo")
+    assert result.exit_code == 1
+    assert result.stderr.endswith("Invalid API key format - expected <site>:<key>\n")
+
+
 def test_login_with_envvar(cli, api):
     api_key = f"{api.url}:user"
     auth_status = {

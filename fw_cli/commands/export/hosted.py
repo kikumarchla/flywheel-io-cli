@@ -14,10 +14,10 @@ from tabulate import tabulate
 from typer import Context, Exit, Option, echo, echo_via_pager, style
 from typer.colors import CYAN
 
-from ...core import ID_RE, lookup_project
+from ...exceptions import Error
 from ...state import get_state
-from ...utils import Error
-from . import base
+from ..utils import ID_RE, lookup_project
+from . import args
 
 
 def list_exports(ctx: Context, list_option: bool):
@@ -52,19 +52,19 @@ def cancel_export(ctx: Context, export_id: t.Optional[str]) -> None:
 
 
 def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-locals
-    project: str = base.project_arg,
-    storage: str = base.storage_arg,
-    snapshot: t.Optional[str] = base.snapshot_opt,
-    level: base.Level = base.level_opt,
-    include: t.List[str] = base.include_opt,
-    exclude: t.List[str] = base.exclude_opt,
-    template_path: str = base.template_path_opt,
-    unzip: bool = base.unzip_opt,
-    unzip_path: base.UnzipPath = base.unzip_path_opt,
-    templates: t.List[str] = base.templates_opt,
-    overwrite_existing: base.Overwrite = base.overwrite_existing_opt,
-    delete_extra: bool = base.delete_extra_opt,
-    dry_run: t.Optional[int] = base.dry_run_opt,
+    project: str = args.project_arg,
+    storage: str = args.storage_arg,
+    snapshot: t.Optional[str] = args.snapshot_opt,
+    level: args.Level = args.level_opt,
+    include: t.List[str] = args.include_opt,
+    exclude: t.List[str] = args.exclude_opt,
+    template_path: str = args.template_path_opt,
+    unzip: bool = args.unzip_opt,
+    unzip_path: args.UnzipPath = args.unzip_path_opt,
+    templates: t.List[str] = args.templates_opt,
+    overwrite_existing: args.Overwrite = args.overwrite_existing_opt,
+    delete_extra: bool = args.delete_extra_opt,
+    dry_run: t.Optional[int] = args.dry_run_opt,
     ignore_conflicts: bool = Option(
         False,
         "--ignore-conflicts",
@@ -124,7 +124,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         unzip_path=unzip_path,
     )
 
-    create = base.ExportCreate(
+    create = args.ExportCreate(
         label=f"Export by CLI {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')}",
         refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
         templates=[root_template, *templates],

@@ -7,7 +7,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from fw_cli.main import app
+from fw_cli.main import fw
 from fw_cli.state import get_state
 
 pytest_plugins = "fw_http_testserver"
@@ -62,16 +62,16 @@ class FWRunner(CliRunner):
 
     def get_config(self):
         if self.config_file.exists():
-            return yaml.safe_load(self.config_file.read_text())
+            return yaml.safe_load(self.config_file.read_text(encoding="utf8"))
         return None
 
     def set_config(self, config):
         if config is not None:
-            self.config_file.write_text(yaml.safe_dump(config))
+            self.config_file.write_text(yaml.safe_dump(config), encoding="utf8")
         elif self.config_file.exists():
             self.config_file.unlink()
 
     def run(self, cmd, **kwargs):
         kwargs.setdefault("catch_exceptions", False)
         kwargs.setdefault("terminal_width", 80)
-        return self.invoke(app, args=shlex.split(cmd), prog_name="fw", **kwargs)
+        return self.invoke(fw, args=shlex.split(cmd), prog_name="fw", **kwargs)

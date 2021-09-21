@@ -1,12 +1,15 @@
-"""Core helpers."""
+"""Utilities shared across multiple commands."""
 import re
 import typing as t
 from collections import defaultdict
 from difflib import get_close_matches
+from itertools import chain, islice
+from shutil import get_terminal_size
 
 from fw_core_client import ClientError
+from typer import echo, echo_via_pager
 
-from .state import get_state
+from ..state import get_state
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
@@ -14,6 +17,18 @@ NAME_KEY: dict[str, str] = defaultdict(lambda: "label", group="_id", file="name"
 ID_RE = re.compile(r"[0-9a-f]{24}")
 
 FWPath = t.TypeVar("FWPath", str, t.List[str])
+
+
+def autopager(text: t.Union[str, t.Iterable[str]]) -> None:
+    """Automatically use pager based on the terminal height."""
+    if isinstance(text, str):
+        text = (f"{line}\n" for line in text.split("\n"))
+    term_height = get_terminal_size()[1]
+    head = list(islice(text, term_height))
+    if len(head) < term_height - 1:
+        echo("".join(head))
+    else:
+        echo_via_pager(chain(head, text))  # pragma: no cover
 
 
 class Node:

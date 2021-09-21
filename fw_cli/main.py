@@ -1,4 +1,4 @@
-"""Main entrypoint."""
+"""Main CLI entrypoint for the top-level fw command."""
 import logging
 import platform
 import subprocess
@@ -10,52 +10,26 @@ from fw_logging import setup_logging
 from typer import Option, echo
 from typer.completion import show_callback as show_completion
 
-from . import APP_VERSION, ENV_PREFIX, VERSION_BANNER, FWTyper
-from .cmds.admin import admin
-from .cmds.export import export
-from .cmds.login import login, logout
-from .cmds.ls import ls
-from .cmds.todo import cp, import_
+from . import ENV_PREFIX, __version__
+from .commands.admin import admin
+from .commands.export import export
+from .commands.login import login, logout
+from .commands.ls import ls
+from .commands.todo import cp, import_
+from .exceptions import Abort, Error, Exit
+from .patch import FWTyper
 from .state import get_state
-from .utils import Abort, Error, Exit
+from .styles import cyan
 
 log = logging.getLogger(__name__)
-
-
-class FWGroup(Group):
-    """Command group with custom help formatting and error handling."""
-
-    def get_help(self, ctx):
-        """Add version banner when displaying the main help."""
-        return f"{VERSION_BANNER}\n\n{super().get_help(ctx)}"
-
-    def format_help_text(self, ctx, formatter):
-        """Do not display the description on the main command."""
-        # by default this would print the global_options docstring
-
-    def invoke(self, ctx):
-        """Add error handling - log trace instead of printing."""
-        try:
-            super().invoke(ctx)
-        # let click exceptions through - they are formatted before exiting
-        # commands should raise an instance of these when handling errors
-        except (Abort, Error, Exit):
-            raise
-        # TODO consider adding handlers for some errors (http 500, etc)
-        # log unhandled errors and raise click exceptions from them
-        except Exception as exc:
-            msg = "".join(traceback.format_exception_only(type(exc), exc)).strip()
-            log.error(f"Unhandled {msg}", exc_info=True)
-            # TODO show trace when verbose?
-            # TODO offer uploading last run log.tar.gz?
-            raise Error(msg) from None
+banner = f"Flywheel CLI version {cyan(__version__)}"
 
 
 def show_version(version_option: bool) -> None:
     """Display the CLI version and exit when using --version."""
     if not version_option:
         return
-    echo(VERSION_BANNER)
+    echo(banner)
     raise Exit()
 
 
@@ -64,8 +38,9 @@ def update_cli(update_option: bool) -> None:  # pragma: no cover
     """Update the CLI using the install script in a subprocess."""
     if not update_option:
         return
-    url = "https://gitlab.com/flywheel-io/tools/app/fw-cli/-/raw/master/install.sh"
-    raise Exit(subprocess.call(f"curl {url} | bash -s", shell=True))
+    # TODO switch to stable once new CLI is tagged
+    url = "https://storage.googleapis.com/flywheel-dist/fw-cli/latest/install.sh"
+    raise Exit(subprocess.call(f"curl {url} | bash", shell=True))
 
 
 def global_options(  # pylint: disable=unused-argument, too-many-arguments
@@ -125,19 +100,48 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         if state.log_file.exists():
             for handler in logging.root.handlers:
                 handler.doRollover()  # type: ignore
-    log.info(f"Flywheel CLI {APP_VERSION} on {platform.platform()}")
+    log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     log.info(f"Command: {sys.argv}")
 
 
-app = FWTyper(cls=FWGroup, callback=global_options, add_completion=False)
-app.add_command(login)
-app.add_command(cp, hidden=True)
-app.add_command(ls)
-app.add_command(import_, name="import", hidden=True)
-app.add_command(export)
-app.add_command(admin)
-app.add_command(logout)
+class FWGroup(Group):
+    """Command group with custom help formatting and error handling."""
+
+    def get_help(self, ctx):
+        """Add version banner when displaying the main help."""
+        return f"{banner}\n\n{super().get_help(ctx)}"
+
+    def format_help_text(self, ctx, formatter):
+        """Do not display the description on the main command."""
+        # by default this would print the global_options docstring
+
+    def invoke(self, ctx):
+        """Add error handling - log trace instead of printing."""
+        try:
+            super().invoke(ctx)
+        # let click exceptions through - they are formatted before exiting
+        # commands should raise an instance of these when handling errors
+        except (Abort, Error, Exit):
+            raise
+        # TODO consider adding handlers for some errors (http 500, etc)
+        # log unhandled errors and raise click exceptions from them
+        except Exception as exc:
+            msg = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+            log.error(f"Unhandled {msg}", exc_info=True)
+            # TODO show trace when verbose?
+            # TODO offer uploading last run log.tar.gz?
+            raise Error(msg) from None
+
+
+fw = FWTyper(cls=FWGroup, callback=global_options, add_completion=False)
+fw.add_command(login)
+fw.add_command(cp, hidden=True)
+fw.add_command(ls)
+fw.add_command(import_, name="import", hidden=True)
+fw.add_command(export)
+fw.add_command(admin)
+fw.add_command(logout)
 
 
 if __name__ == "__main__":
-    app(prog_name="fw")  # pragma: no cover
+    fw(prog_name="fw")  # pragma: no cover
