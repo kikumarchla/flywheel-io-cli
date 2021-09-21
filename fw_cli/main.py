@@ -6,6 +6,7 @@ import sys
 import traceback
 
 from click import Group
+from fw_core_client import errors
 from fw_logging import setup_logging
 from typer import Option, echo
 from typer.completion import show_callback as show_completion
@@ -123,8 +124,12 @@ class FWGroup(Group):
         # commands should raise an instance of these when handling errors
         except (Abort, Error, Exit):
             raise
-        # TODO consider adding handlers for some errors (http 500, etc)
-        # log unhandled errors and raise click exceptions from them
+        # log connection/server errors and re-raise for display
+        except (errors.ConnectionError, errors.Timeout, errors.ServerError) as exc:
+            msg = str(exc)
+            log.error(msg)
+            raise Error(msg) from None
+        # log unhandled errors with trace and re-raise for display
         except Exception as exc:
             msg = "".join(traceback.format_exception_only(type(exc), exc)).strip()
             log.error(f"Unhandled {msg}", exc_info=True)

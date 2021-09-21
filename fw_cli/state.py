@@ -28,7 +28,9 @@ def get_core_client(api_key: str, **kwargs) -> CoreClient:
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
         client_version=__version__,
-        timeout=(2.5, 2.5),
+        connect_timeout=1.5,
+        read_timeout=1.5,
+        retry_backoff_factor=0.1,
         **kwargs,
     )
 
@@ -100,4 +102,5 @@ class State:
     @functools.cached_property
     def fw(self) -> CoreClient:
         """Return Core-API client for the current profile."""
+        # TODO pass in current command context as client_info for usage stats
         return get_core_client(api_key=self.profile.api_key)
