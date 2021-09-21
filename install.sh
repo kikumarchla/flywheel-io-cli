@@ -2,11 +2,11 @@
 test -z "$TRACE" || set -x
 set -euo pipefail
 
+CLI_VERSION=latest
 USAGE="Usage:
-  install.sh [VERSION]
+  curl https://storage.googleapis.com/flywheel-dist/fw-cli/$CLI_VERSION/install.sh | bash
 
 Download and install Flywheel CLI to \$FW_CLI_INSTALL_DIR\" [default: ~/.fw]
-The VERSION to install can be specified as an optional arg. [default: latest]
 The 'fw' command is added to the \$PATH via the current user's shell profile.
 "
 
@@ -18,18 +18,15 @@ INST_DIR=$DIR/inst
 
 main() {
     echo "$*" | grep -Eqvx "help|-h|--help" || { echo "$USAGE"; exit; }
-    # TODO default to the latest *stable release* - maybe floating stable?
-    VERSION=$(echo "${1:-latest}" | tr "[:upper:]" "[:lower:]" | tr "-" ".")
     PLATFORM=$(uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
     echo "$PLATFORM" | grep -Eqx "linux-x86_64|darwin-x86_64" \
         || die "Unsupported platform: $PLATFORM"
-    log "Detected platform $PLATFORM"
-    log "Installing Flywheel CLI $VERSION to $DIR..."
+    log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
     trap cleanup INT EXIT
     rm -rf "$INST_DIR"
     mkdir -p "$DIST_DIR" "$INST_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
-    download "fw-cli-$VERSION-$PLATFORM.tar.xz"
+    download "fw-cli-$CLI_VERSION-$PLATFORM.tar.xz"
     PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
     download "python-$PYTHON_VERSION-$PLATFORM.tar.xz"
     create_bin
@@ -37,9 +34,9 @@ main() {
 }
 
 download() {(
+    cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
     ARC=$1
     ARC_SHA=$1.sha256
-    cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
     if test -s "$ARC_SHA"; then
         log "Using cached $ARC_SHA"
     else

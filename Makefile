@@ -14,16 +14,14 @@ CLI_VERSION := $(CI_COMMIT_TAG)
 else
 VERSION := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
 BRANCH := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
-BRANCH := $(shell echo $(BRANCH) | tr '[:upper:]' '[:lower:]' | tr - .)
 COMMIT := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
-# TODO consider disabling merged result pipelines for meaningful commit hashes
-# TODO latest stable vs latest development (see also: install.sh)
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
 CLI_VERSION := $(subst master,latest,$(BRANCH))
 endif
 CLI_BUILD_DIR    := build/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
-CLI_WHEEL        := dist/fw_cli-$(CLI_FULLVER)-py3-none-any.whl
+CLI_WHEEL_VER    := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
+CLI_WHEEL        := dist/fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM)-x86_64.tar.xz
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 
@@ -37,15 +35,14 @@ endif
 
 install: dist  ## Install CLI to the install/ directory
 	rm -rf install && mkdir -p install
-	cp -r dist install
-	FW_CLI_INSTALL_DIR=$$(pwd)/install ./install.sh $(CLI_VERSION)
-	./install/fw --version
+	cp -r dist install && cd install; \
+		FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; \
+		./fw --version
 dist: linux darwin  ## Create CLI and python dist/ archives for linux and darwin
-	# TODO consider install.sh versioning
 	cp install.sh dist
 	cd dist; \
-	for FILE in `find . -type f | sed -E 's|^./||' | sort`;  do \
-		echo $$FILE | grep -Eqx 'install\.sh|.*\.tar\.xz' || continue; \
+	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=$(CLI_VERSION)/" install.sh; \
+	for FILE in `find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort`;  do \
 		shasum -a256 $$FILE >$$FILE.sha256; \
 	done
 linux darwin:
@@ -57,7 +54,7 @@ clean:  ## Remove the build/, dist/ and install/ directories
 help:  ## Show this help and exit
 	@printf "Usage: make TARGET\n\n"
 	@grep "##" Makefile | grep -v Makefile | sed -E "s/(.*):.*## (.*)/\1\t\2/"
-.PHONY: dist linux darwin cli python install clean help
+.PHONY: install dist linux darwin cli python clean help
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR)

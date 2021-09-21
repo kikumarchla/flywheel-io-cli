@@ -9,8 +9,8 @@ import yaml
 from fw_core_client import CoreClient
 from pydantic import BaseModel
 
-from . import APP_NAME, APP_VERSION
-from .utils import Error
+from . import __version__
+from .exceptions import Error
 
 log = logging.getLogger(__name__)
 
@@ -26,8 +26,8 @@ def get_core_client(api_key: str, **kwargs) -> CoreClient:
     return CoreClient(
         api_key=api_key,
         headers={"X-Accept-Feature": "Subject-Container"},
-        client_name=APP_NAME,
-        client_version=APP_VERSION,
+        client_name="fw-cli",
+        client_version=__version__,
         timeout=(2.5, 2.5),
         **kwargs,
     )

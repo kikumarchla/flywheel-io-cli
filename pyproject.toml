@@ -38,7 +38,7 @@ types-pyyaml = "^5.4.7"
 types-tabulate = "^0"
 
 [tool.poetry.scripts]
-fw = "fw_cli.main:app"
+fw = "fw_cli.main:fw"
 
 [tool.pylint.similarities]
 ignore-signatures = "yes"

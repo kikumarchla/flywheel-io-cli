@@ -1,9 +1,11 @@
 """Login and logout commands."""
+from pydantic import ValidationError
 from typer import Context, Exit, Option, echo
 
 from .. import ENV_PREFIX
+from ..exceptions import Error
 from ..state import Profile, get_core_client, get_state
-from ..utils import cyan
+from ..styles import cyan
 
 
 def show_status(ctx: Context, status_option: bool) -> None:
@@ -44,7 +46,6 @@ def login(
     ),
     list_: bool = Option(  # pylint: disable=unused-argument
         False,
-        "-l",
         "--list",
         is_eager=True,
         callback=show_list,
@@ -70,6 +71,10 @@ def login(
     """
     state = get_state()
     # TODO 400 500 connection
+    try:
+        fw = get_core_client(api_key=api_key)
+    except ValidationError as exc:
+        raise Error("Invalid API key format - expected <site>:<key>") from exc
     fw = get_core_client(api_key=api_key)
     auth_status = fw.get("/auth/status")
     profile = Profile(

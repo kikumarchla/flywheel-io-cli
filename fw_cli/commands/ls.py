@@ -12,7 +12,7 @@ from typer import Argument, Option, echo, style
 from typer.colors import BLUE, GREEN, RED, YELLOW
 
 from ..state import get_state
-from ..utils import autopager
+from .utils import autopager
 
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
 FILE_R_ACTIONS = {"files_download", "files_view_contents", "files_view_metadata"}

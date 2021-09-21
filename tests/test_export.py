@@ -4,7 +4,7 @@ import re
 import pytest
 from fw_utils import assert_like, attrify
 
-from fw_cli.cmds.export.hosted import format_stats_line
+from fw_cli.commands.export.hosted import format_stats_line
 
 ID_0 = "000000000000000000000000"
 ID_1 = "000000000000000000000001"

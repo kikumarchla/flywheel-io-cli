@@ -1,5 +1,5 @@
 """Export data from FW to a storage."""
-from ... import FWTyper
+from ...patch import FWTyper
 from .hosted import hosted
 from .local import local
 
