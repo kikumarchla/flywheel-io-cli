@@ -40,7 +40,7 @@ def update_cli(update_option: bool) -> None:  # pragma: no cover
     if not update_option:
         return
     # TODO switch to stable once new CLI is tagged
-    url = "https://storage.googleapis.com/flywheel-dist/fw-cli/latest/install.sh"
+    url = "https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh"
     raise Exit(subprocess.call(f"curl {url} | bash", shell=True))
 
 
