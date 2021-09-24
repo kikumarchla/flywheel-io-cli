@@ -3,11 +3,12 @@ test -z "$TRACE" || set -x
 set -euo pipefail
 
 CLI_VERSION=latest
+CMD=fw-beta
 USAGE="Usage:
   curl https://storage.googleapis.com/flywheel-dist/fw-cli/$CLI_VERSION/install.sh | bash
 
-Download and install Flywheel CLI to \$FW_CLI_INSTALL_DIR\" [default: ~/.fw]
-The 'fw' command is added to the \$PATH via the current user's shell profile.
+Download and install Flywheel CLI beta to \$FW_CLI_INSTALL_DIR [default: ~/.fw]
+The '$CMD' command is added to the \$PATH via the current user's shell profile.
 "
 
 DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
@@ -56,10 +57,10 @@ download() {(
 )}
 
 create_bin() {
-    log "Creating executable in $DIR/fw"
-    touch fw
-    chmod +x fw
-    cat >fw <<'EOF'
+    log "Creating executable in $DIR/$CMD"
+    touch "$CMD"
+    chmod +x "$CMD"
+    cat >"$CMD" <<'EOF'
 #!/usr/bin/env bash
 test -z "$TRACE" || set -x
 set -euo pipefail
@@ -88,7 +89,7 @@ update_profile() {
     fi
     log "Updating profile $PROFILE for $SHELL"
     echo "$PATH_UPDATE" >>"$PROFILE"
-    log "Start a new shell or source your profile to enable the 'fw' command"
+    log "Start a new shell or source your profile to use '$CMD'"
 }
 
 

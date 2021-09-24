@@ -5,7 +5,7 @@ Flywheel command line interface for managing data and site configuration.
 ## Installation
 
 ```bash
-curl https://storage.googleapis.com/flywheel-dist/fw-cli/latest/install.sh | bash
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | bash
 ```
 
 ## Usage
@@ -13,13 +13,13 @@ curl https://storage.googleapis.com/flywheel-dist/fw-cli/latest/install.sh | bas
 Most commands require authentication - log in to your site first:
 
 ```bash
-fw login
+fw-beta login
 ```
 
 Use `--help` to explore the available commands and options:
 
 ```bash
-fw --help
+fw-beta --help
 ```
 
 ## Development
@@ -31,7 +31,7 @@ poetry install
 pre-commit install
 ```
 
-The `fw` command is available if you enter a `poetry shell`.
+The `fw-beta` command is available if you enter a `poetry shell`.
 
 ## License
 

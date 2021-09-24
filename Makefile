@@ -37,7 +37,7 @@ install: dist  ## Install CLI to the install/ directory
 	rm -rf install && mkdir -p install
 	cp -r dist install && cd install; \
 		FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; \
-		./fw --version
+		./fw-beta --version
 dist: linux darwin  ## Create CLI and python dist/ archives for linux and darwin
 	cp install.sh dist
 	cd dist; \
