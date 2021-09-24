@@ -23,7 +23,7 @@ from .state import get_state
 from .styles import cyan
 
 log = logging.getLogger(__name__)
-banner = f"Flywheel CLI version {cyan(__version__)}"
+banner = f"Flywheel CLI (beta) {cyan(__version__)}"
 
 
 def show_version(version_option: bool) -> None:
@@ -149,4 +149,4 @@ fw.add_command(logout)
 
 
 if __name__ == "__main__":
-    fw(prog_name="fw")  # pragma: no cover
+    fw(prog_name="fw-beta")  # pragma: no cover

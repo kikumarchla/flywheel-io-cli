@@ -18,6 +18,7 @@ class FWTyper(typer.Typer):
         """Init with custom ctx settings."""
         ctx = kwargs.get("context_settings", {})
         kwargs["context_settings"] = {**self.fw_ctx, **ctx}
+        kwargs.setdefault("no_args_is_help", True)
         super().__init__(**kwargs)
         self.cmd_names = []
 
