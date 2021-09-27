@@ -19,8 +19,10 @@ tabulate = "^0"
 typer = {version = "^0.4.0", extras = ["all"]}
 # TODO uncomment when next typer-cli release hits for typer 0.4.0
 # typer-cli = "^0.0.12"
+flywheel-gear-toolkit = { git="https://gitlab.com/flywheel-io/public/gear-toolkit.git", rev="hotfix-0.4.1"}
 
 [tool.poetry.dev-dependencies]
+flywheel-sdk = "^15.8.0"
 fw-http-testserver = "^1.0.0"
 gsutil = "^4.61"
 ipython = "^7.24.0"

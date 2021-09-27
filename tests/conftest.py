@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 from fw_cli.main import fw
 from fw_cli.state import get_state
 
-pytest_plugins = "fw_http_testserver"
+pytest_plugins = ("fw_http_testserver", "flywheel_gear_toolkit.testing")
 
 
 @pytest.fixture
