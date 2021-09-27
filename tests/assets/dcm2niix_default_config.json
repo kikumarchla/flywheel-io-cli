@@ -1,0 +1,11 @@
+{
+    "config": {
+        "anonymize_bids": true, 
+        "bids_sidecar": "n", 
+        "coil_combine": false, 
+        "comment": "",
+        "timezone": "CST"
+    }, 
+    "inputs": {}, 
+    "destination": {}
+}

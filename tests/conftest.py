@@ -12,6 +12,8 @@ from fw_cli.state import get_state
 
 pytest_plugins = ("fw_http_testserver", "flywheel_gear_toolkit.testing")
 
+assets = Path(__file__).parents[0] / "assets"
+
 
 @pytest.fixture
 def cli(app_dir, env):  # pylint: disable=unused-argument
