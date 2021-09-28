@@ -1,5 +1,10 @@
 import json
 
+import pytest
+
+pytest.importorskip("flywheel_gear_toolkit")
+pytest_plugins = "flywheel_gear_toolkit.testing"
+
 
 def test_gear_validate_manifest_success(cli, tmp_path, manifest):
     with open(tmp_path / "manifest.json", "w", encoding="utf-8") as fp:

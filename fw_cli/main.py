@@ -11,10 +11,9 @@ from fw_logging import setup_logging
 from typer import Option, echo
 from typer.completion import show_callback as show_completion
 
-from . import ENV_PREFIX, __version__
+from . import ENV_PREFIX, __version__, flywheel_gear_toolkit
 from .commands.admin import admin
 from .commands.export import export
-from .commands.gear import gear
 from .commands.login import login, logout
 from .commands.ls import ls
 from .commands.todo import cp, import_
@@ -22,6 +21,10 @@ from .exceptions import Abort, Error, Exit
 from .patch import FWTyper
 from .state import get_state
 from .styles import cyan
+
+if flywheel_gear_toolkit:
+    from .commands.gear import gear
+
 
 log = logging.getLogger(__name__)
 banner = f"Flywheel CLI (beta) {cyan(__version__)}"
@@ -145,7 +148,8 @@ fw.add_command(cp, hidden=True)
 fw.add_command(ls)
 fw.add_command(import_, name="import", hidden=True)
 fw.add_command(export)
-fw.add_command(gear)
+if flywheel_gear_toolkit:
+    fw.add_command(gear)
 fw.add_command(admin)
 fw.add_command(logout)
 
