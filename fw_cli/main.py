@@ -24,6 +24,7 @@ from .styles import cyan
 
 if flywheel_gear_toolkit:
     from .commands.gear import gear
+    from .commands.job import job
 
 
 log = logging.getLogger(__name__)
@@ -150,6 +151,7 @@ fw.add_command(import_, name="import", hidden=True)
 fw.add_command(export)
 if flywheel_gear_toolkit:
     fw.add_command(gear)
+    fw.add_command(job)
 fw.add_command(admin)
 fw.add_command(logout)
 

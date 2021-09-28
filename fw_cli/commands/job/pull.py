@@ -1,0 +1,107 @@
+"""Job Pull module."""
+import json
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from flywheel_gear_toolkit.utils.manifest import Manifest
+from fw_core_client import ClientError, CoreClient, ServerError
+from rich.progress import Progress, TaskID
+from typer import Argument, echo
+
+from ...exceptions import Error
+from ...state import get_state
+from ..gear.utils import mount_dirs, write_run_sh
+
+log = logging.getLogger(__name__)
+
+
+def pull(  # pylint: disable=too-many-locals
+    job_id: str = Argument(..., help="ID of job to pull"),
+    output_dir: Path = Argument(Path.cwd(), help="Output directory path"),
+):
+    """Pull job assets and generate docker command to run job locally."""
+    state = get_state()
+    if not state.profile.is_admin:
+        raise Error("Job pull requires site-admin privileges!")
+
+    echo(f"Getting job {job_id}")
+    # Get the job
+    job = state.fw.get(f"/jobs/{job_id}")
+
+    # Build the output directories
+    gear = job.gear_info  # type: ignore
+    job_folder = f"{gear.name}-{gear.version}-{job.id}"  # type: ignore
+    root_dir = Path(output_dir).expanduser().absolute() / job_folder
+    for sub_dir in ["work", "input", "output"]:
+        (root_dir / sub_dir).mkdir(parents=True, exist_ok=True)
+
+    # Pull job assets
+    inputs = job.config.get("inputs")  # type: ignore
+    input_dir = root_dir / "input"
+    echo(f"Pulling manifest for {gear.name}")
+    manifest = pull_config(state.fw, job, root_dir)
+    echo("Pulling job inputs")
+    with Progress() as progress:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {}
+            for k, v in inputs.items():
+                if k == "api-key" or v["base"] != "file":
+                    log.debug(f"Skipping input {k} as it's not a file")
+                    continue
+                task_id = progress.add_task(f"Downloading {k}", v["location"]["name"])
+                (input_dir / k).mkdir(exist_ok=True)
+                futures["task"] = pool.submit(
+                    pull_input, state.fw, v, input_dir / k, progress, task_id
+                )
+            for k, v in futures.items():
+                res = v.result()
+                if res:
+                    raise Error(res)
+
+    echo("Writing run.sh script for docker command")
+    write_run_sh(
+        root_dir, manifest.get_docker_image_name_tag(), mount_dirs(root_dir, [])
+    )
+
+
+def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:
+    """Creates config.json, manifest.json and saves it at `root_dir`."""
+    gear = client.get(f"/gears/{job.gear_id}").gear  # type: ignore
+
+    # Dump to config file
+    config_file = Path(root_dir) / "config.json"
+    manifest_file = Path(root_dir) / "manifest.json"
+    with open(config_file, "w", encoding="utf-8") as fp:
+        json.dump(job["config"], fp, indent=4)
+    with open(manifest_file, "w", encoding="utf-8") as fp:
+        json.dump(dict(gear), fp, indent=4)
+    return Manifest(manifest_file)
+
+
+def pull_input(
+    client: CoreClient,
+    i_file: Dict[str, Any],
+    dest: Path,
+    progress: Progress,
+    task_id: TaskID,
+) -> Optional[str]:
+    """Pull input file from Flywheel."""
+    filename = i_file["location"]["name"]
+    parent_id = i_file["hierarchy"]["id"]
+    parent_type = i_file["hierarchy"]["type"]
+    endpoint = "analyses" if parent_type == "analysis" else f"{parent_type}s"
+    try:
+        resp = client.get(f"/{endpoint}/{parent_id}/files/{filename}", stream=True)
+        progress.update(task_id, total=int(resp.headers["Content-Length"]))
+        with open(dest / filename, "wb") as dest_file:
+            for data in resp.iter_content():
+                dest_file.write(data)
+                progress.update(task_id, advance=len(data))
+    except (ServerError, ClientError) as exc:
+        if exc.response.status_code == 404:
+            return "Input file doesn't exist"
+        return f"Unhandled error downloading input: {exc}"
+
+    return None
