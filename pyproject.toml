@@ -4,12 +4,13 @@ version = "0.3.0"
 description = "Flywheel Command Line Interface."
 authors = ["Flywheel <support@flywheel.io>"]
 license = "MIT"
+repository = "https://gitlab.com/flywheel-io/tools/app/cli"
+documentation = "https://gitlab.com/flywheel-io/tools/app/cli/-/blob/master/README.md"
 
 [tool.poetry.dependencies]
 python = "^3.9"
 
-colorama = "*"
-flywheel-gear-toolkit = { git="https://gitlab.com/flywheel-io/public/gear-toolkit.git", rev="hotfix-0.4.1"}
+colorama = "*"  # indirect dep - dist workaround
 fw-core-client = "^1.0.0"
 fw-logging = "^1.0.0"
 memoization = "^0"
@@ -21,8 +22,10 @@ typer = {version = "^0.4.0", extras = ["all"]}
 # TODO uncomment when next typer-cli release hits for typer 0.4.0
 # typer-cli = "^0.0.12"
 
+flywheel-gear-toolkit = { version = "^0", optional = true}
+
 [tool.poetry.dev-dependencies]
-flywheel-sdk = "^15.8.0"
+flywheel-sdk = "*"  # indirect dep - gear toolkit testing
 fw-http-testserver = "^1.0.0"
 gsutil = "^4.61"
 ipython = "^7.24.0"
@@ -37,6 +40,9 @@ pytest-testmon = "^1.1.1"
 pytest-watch = "^4.2.0"
 types-pyyaml = "^5.4.7"
 types-tabulate = "^0"
+
+[tool.poetry.extras]
+all = ["flywheel-gear-toolkit"]
 
 [tool.poetry.scripts]
 fw = "fw_cli.main:fw"

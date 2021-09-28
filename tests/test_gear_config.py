@@ -6,6 +6,8 @@ import pytest
 
 from .conftest import assets
 
+pytest.importorskip("flywheel_gear_toolkit")
+
 
 @pytest.fixture
 def default_man(tmp_path):
