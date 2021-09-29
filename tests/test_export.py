@@ -150,7 +150,7 @@ def export_post(**kwargs):
     path = "{subject.label}/{session.label}/{acquisition.label}/{file.name}"
     root_tmpl.setdefault("path", path)
     root_tmpl.setdefault("unzip", False)
-    root_tmpl.setdefault("unzip_path", "original")
+    root_tmpl.setdefault("unzip_paths", "original")
     kwargs.setdefault("overwrite_existing", "auto")
     kwargs.setdefault("delete_extra", False)
     return kwargs
