@@ -65,6 +65,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         envvar=f"{ENV_PREFIX}_DEBUG",
         show_envvar=False,
         show_default=False,
+        hidden=True,
         help="Enable logging to stderr",
     ),
     update: bool = Option(
@@ -73,6 +74,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         is_eager=True,
         callback=update_cli,
         show_default=False,
+        hidden=True,
         help="Update the CLI and exit",
     ),
     completion: bool = Option(
@@ -81,6 +83,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         is_eager=True,
         callback=show_completion,
         show_default=False,
+        hidden=True,
         help="Show shell completion and exit",
     ),
     version: bool = Option(
@@ -150,8 +153,8 @@ fw.add_command(ls)
 fw.add_command(import_, name="import", hidden=True)
 fw.add_command(export)
 if flywheel_gear_toolkit:
-    fw.add_command(gear)
-    fw.add_command(job)
+    fw.add_command(gear, hidden=True)
+    fw.add_command(job, hidden=True)
 fw.add_command(admin)
 fw.add_command(logout)
 

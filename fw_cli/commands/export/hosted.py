@@ -55,6 +55,12 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     project: str = args.project_arg,
     storage: str = args.storage_arg,
     snapshot: t.Optional[str] = args.snapshot_opt,
+    label: t.Optional[str] = Option(
+        None,
+        "--label",
+        metavar="TXT",
+        help="Label to assign to the export  [default: generated]",
+    ),
     level: args.Level = args.level_opt,
     include: t.List[str] = args.include_opt,
     exclude: t.List[str] = args.exclude_opt,
@@ -103,8 +109,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     """Export via the connector service.
 
     Examples:
-    fw export hosted fw://group/Project <STORAGE ID> --include type=dicom --unzip
-    fw export hosted --show <EXPORT ID> --wait
+    fw-beta export hosted fw://group/Project <STORAGE> --include type=dicom --unzip
     """
     try:
         project_ = lookup_project(project)
@@ -115,7 +120,11 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     if not ID_RE.match(storage):
         raise Error("Invalid storage id")
 
-    root_template = dict(
+    if not label:
+        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        label = f"Created via CLI at {timestamp}"
+
+    template = dict(
         level=level,
         include=include,
         exclude=exclude,
@@ -125,9 +134,9 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     )
 
     create = args.ExportCreate(
-        label=f"Export by CLI {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')}",
+        label=label,
         refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
-        templates=[root_template, *templates],
+        templates=[template, *templates],
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
         dry_run=dry_run,
@@ -135,7 +144,13 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     )
 
     response = get_state().fw.post("/xfer/exports", json=create.dict(exclude_none=True))
-    show_export_progress(response["_id"], wait=wait)
+    export_id = response["_id"]
+    show_export_progress(export_id, wait=wait)
+    if not wait:
+        echo(
+            "\nTo watch the export progress run the following command:\n"
+            f"fw-beta export hosted --show {export_id} --wait"
+        )
 
 
 STATUS_CLR: dict[str, str] = defaultdict(
@@ -149,10 +164,11 @@ STATUS_CLR: dict[str, str] = defaultdict(
 def show_export_progress(export_id: str, wait: bool = False) -> None:
     """Display and or wait progress of an export."""
     get_stats = lambda: get_state().fw.get(f"/xfer/exports/{export_id}/stats")
-    is_final = lambda st: st in ["success", "failed", "canceled"]
+    is_final = lambda st: st in {"success", "failed", "canceled"}
     pbar = partial(ProgressBar, complete_style="bar.finished")
 
     def details(stats):
+        # TODO add task info
         st_ln = format_stats_line(export_id, stats)
         yield st_ln
         # show progressbar if feasible
@@ -163,11 +179,10 @@ def show_export_progress(export_id: str, wait: bool = False) -> None:
 
     stats = get_stats()
     with Live(Group(*details(stats)), auto_refresh=False) as live:
-        while not is_final(stats.status) and wait:  # pragma: no cover
+        while wait and not is_final(stats.status):  # pragma: no cover
             time.sleep(5)
             stats = get_stats()
             live.update(Group(*details(stats)), refresh=True)
-
     if stats.status == "failed":
         raise Exit(code=1)
 
@@ -175,8 +190,12 @@ def show_export_progress(export_id: str, wait: bool = False) -> None:
 def format_stats_line(export_id: str, stats: t.Any) -> Text:
     """Format export stats line."""
     hstatus = stats.status.replace("_", " ")
-    parts = [("Export", "bold"), (f" {export_id}", "cyan"), " -"]
-    parts.append((f" {hstatus:<20}", f"bold {STATUS_CLR[stats.status]}"))
+    parts = [
+        ("Export", "bold"),
+        (f" {export_id}", "cyan"),
+        " -",
+        (f" {hstatus:<20}", f"bold {STATUS_CLR[stats.status]}"),
+    ]
     if total_time := stats.total_time:
         parts.append(f"{hrtime(total_time):>8}")
     completed, total = stats.completed_bytes, stats.total_bytes
@@ -207,7 +226,7 @@ def format_table(exports) -> str:
     )
 
 
-def format_row(export) -> t.List[str]:
+def format_row(export) -> list[str]:
     """Return the formatted columns for an export."""
     return [
         STYLES["id"](export._id),  # pylint: disable=protected-access

@@ -53,7 +53,11 @@ EXPORT_CMD = f"export hosted {ID_0} {ID_0}"
 def test_export_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_stats_line(STATS)
+    assert result.stdout == (
+        f"{expected_stats_line(STATS)}\n"
+        "To watch the export progress run the following command:\n"
+        "fw-beta export hosted --show 000000000000000000000000 --wait\n"
+    )
     assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
 
 
@@ -78,7 +82,11 @@ def test_export_with_project_path(cli, api):
     api.add_response("/api/lookup", lookup_resp, method="POST")
     result = cli.run(f"export hosted grp/prj {ID_0}")
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_stats_line(STATS)
+    assert result.stdout == (
+        f"{expected_stats_line(STATS)}\n"
+        "To watch the export progress run the following command:\n"
+        "fw-beta export hosted --show 000000000000000000000000 --wait\n"
+    )
 
 
 def test_export_show(cli):
@@ -131,7 +139,7 @@ def test_export_raises_with_invalid_filter_filed(cli):
 
 
 def export_post(**kwargs):
-    kwargs.setdefault("label", re.compile(f"Export by CLI {DT_RE}"))
+    kwargs.setdefault("label", re.compile(f"Created via CLI at {DT_RE}"))
     refs = kwargs.setdefault("refs", {})
     refs.setdefault("project", ID_0)
     refs.setdefault("storage", ID_0)

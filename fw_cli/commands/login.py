@@ -66,8 +66,8 @@ def login(
     """Log in using a Flywheel API key.
 
     Examples:
-    fw login
-    fw login --status
+    fw-beta login
+    fw-beta login --status
     """
     state = get_state()
     # TODO 400 500 connection

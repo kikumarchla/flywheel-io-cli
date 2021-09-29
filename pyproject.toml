@@ -45,9 +45,10 @@ types-tabulate = "^0"
 all = ["flywheel-gear-toolkit"]
 
 [tool.poetry.scripts]
-fw = "fw_cli.main:fw"
+fw-beta = "fw_cli.main:fw"
 
 [tool.pylint.similarities]
+ignore-imports = "yes"
 ignore-signatures = "yes"
 
 [build-system]
