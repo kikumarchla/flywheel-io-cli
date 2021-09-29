@@ -167,7 +167,7 @@ class Template(BaseModel):
         title="Extract zipped files when exporting",
     )
 
-    unzip_path: t.Literal["original", "underscore", "basename"] = Field(
+    unzip_paths: t.Literal["original", "underscore", "basename"] = Field(
         "original",
         title="Zip member naming strategy to use with unzip",
     )

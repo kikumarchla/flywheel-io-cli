@@ -5,7 +5,7 @@ import subprocess
 import sys
 import traceback
 
-from click import Group
+from click import ClickException, Group
 from fw_core_client import errors
 from fw_logging import setup_logging
 from typer import Option, echo
@@ -130,7 +130,7 @@ class FWGroup(Group):
             super().invoke(ctx)
         # let click exceptions through - they are formatted before exiting
         # commands should raise an instance of these when handling errors
-        except (Abort, Error, Exit):
+        except (Abort, ClickException, Exit):
             raise
         # log connection/server errors and re-raise for display
         except (errors.ConnectionError, errors.Timeout, errors.ServerError) as exc:

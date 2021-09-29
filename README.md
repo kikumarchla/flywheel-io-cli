@@ -27,7 +27,7 @@ fw-beta --help
 Once cloned, install the project using `poetry` and enable `pre-commit`:
 
 ```bash
-poetry install
+poetry install -E all
 pre-commit install
 ```
 

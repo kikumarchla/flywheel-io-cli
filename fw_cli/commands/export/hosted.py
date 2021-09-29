@@ -130,7 +130,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         exclude=exclude,
         path=template_path,
         unzip=unzip,
-        unzip_path=unzip_path,
+        unzip_paths=unzip_path,
     )
 
     create = args.ExportCreate(
