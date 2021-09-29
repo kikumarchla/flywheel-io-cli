@@ -68,7 +68,7 @@ def test_ls_site(api, cli):
     assert result.exit_code == 0
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
-        "grwd          -  1999-12-31 23:59  group\n\n"
+        "grwd          -  1999-12-31 23:59  group\n"
     )
 
 
@@ -82,7 +82,7 @@ def test_ls_group(api, cli):
     assert result.exit_code == 0
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
-        "prwd          -  1999-12-31 23:59  Project\n\n"
+        "prwd          -  1999-12-31 23:59  Project\n"
     )
 
 
@@ -98,7 +98,7 @@ def test_ls_group_no_project_perms(api, cli):
     assert result.exit_code == 0
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
-        "p---          -  1999-12-31 23:59  Project\n\n"
+        "p---          -  1999-12-31 23:59  Project\n"
     )
 
 
@@ -113,7 +113,7 @@ def test_ls_project(api, cli):
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
         "Srwd          -  1999-12-31 23:59  Subject\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
     )
 
 
@@ -128,7 +128,7 @@ def test_ls_subject(api, cli):
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
         "srwd          -  1999-12-31 23:59  Session\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
     )
 
 
@@ -143,7 +143,7 @@ def test_ls_session(api, cli):
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
         "arwd          -  1999-12-31 23:59  Acquisition\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
     )
 
 
@@ -159,5 +159,5 @@ def test_ls_acquisition(api, cli):
     assert result.exit_code == 0
     assert result.stdout == (
         "Perms      Size  Modified          Name\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n\n"
+        ".rwd       512B  1999-12-31 23:59  file.txt\n"
     )

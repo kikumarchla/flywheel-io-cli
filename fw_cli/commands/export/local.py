@@ -22,6 +22,6 @@ def local(  # pylint: disable=too-many-arguments,unused-argument
     """Export through the local machine.
 
     Examples:
-    fw export fw://group/Project s3://bucket
+    fw-beta export fw://group/Project s3://bucket
     """
     raise NotImplementedError  # pragma: no cover

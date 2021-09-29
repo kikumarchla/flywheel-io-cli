@@ -26,7 +26,7 @@ def autopager(text: t.Union[str, t.Iterable[str]]) -> None:
     term_height = get_terminal_size()[1]
     head = list(islice(text, term_height))
     if len(head) < term_height - 1:
-        echo("".join(head))
+        echo("".join(head).rstrip())
     else:
         echo_via_pager(chain(head, text))  # pragma: no cover
 

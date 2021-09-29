@@ -45,7 +45,7 @@ def test_get_storages(cli, api):
     assert result.stdout == (
         "ID                        Type    Check    Label\n"
         "000000000000000000000000  fs      success  Storage\n"
-        "000000000000000000000000  fs      success  Storage 2\n\n"
+        "000000000000000000000000  fs      success  Storage 2\n"
     )
 
 

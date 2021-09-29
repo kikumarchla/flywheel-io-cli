@@ -10,7 +10,7 @@ COPY fw_cli fw_cli
 RUN test -n "${CI_COMMIT_TAG:-}" \
         || poetry version "$(poetry version -s)+${KEY_COMMIT:-dev}"; \
     poetry install -E all --no-dev; \
-    fw --completion >/etc/bash_completion.d/fw
+    fw-beta --completion >/etc/bash_completion.d/fw-beta
 # TODO fix completion
 # TODO docs for bind-mounting data
 # TODO auto-gosu for data perms

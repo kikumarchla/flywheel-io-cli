@@ -12,8 +12,8 @@ delete = FWTyper(name="delete", help="Remove an existing resource.")
 admin_ctx = dict(obj={"help_repl": {"COMMAND": "RESOURCE"}})
 admin.add_command(create, context_settings=admin_ctx)
 admin.add_command(get, context_settings=admin_ctx)
-admin.add_command(update, context_settings=admin_ctx)
-admin.add_command(delete, context_settings=admin_ctx)
+admin.add_command(update, context_settings=admin_ctx, hidden=True)
+admin.add_command(delete, context_settings=admin_ctx, hidden=True)
 
 # fw admin create
 create.add_command(storage.create, name="storage")

@@ -1,10 +1,13 @@
 """Xfer storage CRUD commands."""
+import time
 import typing as t
 from collections import defaultdict
 from datetime import datetime
 from functools import partial
 
 from fw_core_client import ClientError
+from rich.live import Live
+from rich.text import Text
 from tabulate import tabulate
 from typer import Argument, Option, echo, style
 from typer.colors import CYAN
@@ -22,7 +25,7 @@ def create(  # pylint: disable=too-many-arguments
     label: t.Optional[str] = Option(
         None,
         metavar="TXT",
-        help="Label to display in the UI  [default: generated]",
+        help="Label to assign to the storage  [default: generated]",
     ),
     group: t.Optional[str] = Option(
         None,
@@ -49,8 +52,8 @@ def create(  # pylint: disable=too-many-arguments
     """Register a storage for hosted exports.
 
     Examples:
-    fw admin create storage "s3://bucket?access_key_id=...&secret_access_key=..."
-    fw admin create storage "gs://bucket/prefix?service_account_key=~/key.json"
+    fw-beta admin create storage "s3://bucket?access_key_id=...&secret_access_key=..."
+    fw-beta admin create storage "gs://bucket/prefix?service_account_key=~/key.json"
 
     URLs:
     _Type_  _Format_                         _Params_
@@ -77,9 +80,19 @@ def create(  # pylint: disable=too-many-arguments
     }
     # TODO error handling
     storage = get_state().fw.post("/xfer/storages", json=payload)
-    echo(format_table([storage]))
-    if wait:
-        pass
+    # TODO display storage note
+    # TODO unify styling to only use rich / console markup
+    # https://rich.readthedocs.io/en/latest/markup.html#syntax
+    if not wait:
+        echo(format_table([storage]))
+    # TODO merge wait / no-wait code-paths after style unification
+    else:  # pragma: no cover
+        text = Text(format_table([storage]))
+        with Live(text, auto_refresh=False) as live:
+            while wait and storage.status_check not in {"success", "failed"}:
+                time.sleep(1)
+                storage = get_state().fw.get(f"/xfer/storages/{storage['_id']}")
+                live.update(Text(format_table([storage])), refresh=True)
 
 
 def get(
@@ -92,8 +105,8 @@ def get(
     """Get a storage by ID or list multiple storages.
 
     Examples:
-    fw admin get storage <STORAGE ID>
-    fw admin get storages
+    fw-beta admin get storage <STORAGE>
+    fw-beta admin get storages
     """
     if storage:
         if not ID_RE.match(storage):
@@ -117,11 +130,10 @@ def get(
 def paginate_storages(response) -> t.Generator[str, None, None]:
     """Storage paginator."""
     header_shown = False
-    while True:
-        if not response.count:
-            return None
+    while response.count:
         table = format_table(response.results)
         lines = table.splitlines()
+        # TODO refactor without header flag + rich text
         for line in lines[1 if header_shown else 0 :]:
             header_shown = True
             yield f"{line}\n"

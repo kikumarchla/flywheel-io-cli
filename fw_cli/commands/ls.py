@@ -48,6 +48,7 @@ class Node(BaseModel):
     @property
     def sort_key(self) -> t.Tuple[int, str]:
         """Return node sort key."""
+        # TODO natsorted
         return TYPES.index(self.type), self.name.lower()
 
     def __lt__(self, other) -> bool:
@@ -75,8 +76,8 @@ def ls(
     """List files and containers in FW.
 
     Examples:
-    fw ls fw://group/Project
-    fw ls --all
+    fw-beta ls fw://group/Project
+    fw-beta ls --all
     """
     # TODO site-admin --all
     # TODO tab completion (speed? caching?)
