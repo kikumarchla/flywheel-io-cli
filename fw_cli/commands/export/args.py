@@ -43,6 +43,7 @@ class ExportCreate(BaseModel):
     overwrite_existing: Overwrite
     delete_extra: bool
     dry_run: t.Optional[int]
+    ignore_conflicts: bool
 
     @validator("templates", pre=True)
     @classmethod
