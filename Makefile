@@ -58,7 +58,7 @@ help:  ## Show this help and exit
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR)
-	poetry export --without-hashes | sed 's/;.*//' >$(CLI_BUILD_DIR)/requirements.txt
+	poetry export --without-hashes >$(CLI_BUILD_DIR)/requirements.txt
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
 		--platform $(PLATFORM_WHEEL) --requirement $(CLI_BUILD_DIR)/requirements.txt
