@@ -27,14 +27,14 @@ flywheel-gear-toolkit = { version = "^0", optional = true}
 [tool.poetry.dev-dependencies]
 flywheel-sdk = "*"  # indirect dep - gear toolkit testing
 fw-http-testserver = "^1.0.0"
-gsutil = "^4.61"
+gsutil = "^5.3"
 ipython = "^7.24.0"
 isort = "^5.7.0"
 mypy = "^0"
 ptpython = "^3.0.17"
 pylint = "^2.6.0"
 pytest = "^6.0.2"
-pytest-cov = "^2.10.1"
+pytest-cov = "^3.0.0"
 pytest-mock = "^3.3.1"
 pytest-testmon = "^1.1.1"
 pytest-watch = "^4.2.0"
