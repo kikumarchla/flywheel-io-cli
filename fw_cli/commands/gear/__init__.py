@@ -1,9 +1,10 @@
 """Build and interact with FW gears."""
 from ...patch import FWTyper
-from . import config, upload, validate_manifest
+from . import config, run, upload, validate_manifest
 
 gear = FWTyper(name="gear", help=__doc__)
 
 gear.add_command(config.gear_config, name="config")
 gear.add_command(upload.gear_upload, name="upload")
+gear.add_command(run.run_gear, name="run")
 gear.add_command(validate_manifest.validate, name="validate-manifest")

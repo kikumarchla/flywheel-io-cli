@@ -1,6 +1,7 @@
 """Shared test fixtures."""
 import os
 import shlex
+import shutil
 from pathlib import Path
 
 import pytest
@@ -56,6 +57,22 @@ def config(cli, api):
         "is_drone": False,
     }
     cli.set_config({"profiles": [profile]})
+
+
+@pytest.fixture
+def default_gear(tmp_path):
+    def gen():
+        shutil.copy(
+            assets / "dcm2niix.json",
+            tmp_path / "manifest.json",
+        )
+        shutil.copy(
+            assets / "dcm2niix_default_config.json",
+            tmp_path / "config.json",
+        )
+        return tmp_path
+
+    return gen
 
 
 class FWRunner(CliRunner):

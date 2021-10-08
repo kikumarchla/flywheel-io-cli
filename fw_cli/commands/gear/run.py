@@ -1,0 +1,222 @@
+"""Gear run module."""
+import json
+import logging
+import shutil
+import typing as t
+from pathlib import Path
+
+import docker
+import dockerpty
+from docker.errors import APIError
+from flywheel_gear_toolkit.utils.config import Config
+from flywheel_gear_toolkit.utils.manifest import Manifest
+from typer import Argument, Option, echo
+
+from ...exceptions import Error
+from ...styles import green, red, yellow
+from .utils import (
+    get_docker_container,
+    mount_dirs,
+    validate_config,
+    validate_manifest,
+    write_run_sh,
+)
+
+log = logging.getLogger(__name__)
+
+
+def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
+    location: Path = Argument(
+        Path.cwd(),
+        help=(
+            "Location of the gear directory (optional).\nDirectory "
+            "must contain at minimum manifest to determine docker image to use. \n"
+            "Must also contain a config.json if the --prepare flag is specified.\n"
+        ),
+    ),
+    prepare: bool = Option(
+        False,
+        "-p",
+        "--prepare",
+        help=(
+            "Prepare gear run directory default=/tmp/gear/<gear_name>_<gear_version>)"
+        ),
+    ),
+    prepare_dir: t.Optional[Path] = Option(
+        None,
+        "-d",
+        "--prepare-directory",
+        show_default=False,
+        help=(
+            "Location where to prepare gear run directory (optional,"
+            "default=/tmp/gear/<gear_name>_<gear_version>)"
+        ),
+    ),
+    rm: bool = Option(True, help="Remove container when done running."),
+    interactive: bool = Option(
+        False, "-i", "--interactive", help="Run the container interactively."
+    ),
+    entrypoint: str = Option("", help="Override container entrypoint."),
+    volumes: t.List[str] = Option(
+        [],
+        "-v",
+        help=(
+            "Extra volume to attach in docker format. i.e.: "
+            '--volume "~/config:/flywheel/v0/input" --volume'
+            '"~/output:/flywheel/v0/output"'
+        ),
+    ),
+):
+    """Run a Flywheel gear locally.
+
+    Flywheel gears run with the following directory structure.
+
+    .
+    ├── config.json             # Config file
+    ├── manifest.json           # Gear manifest
+    ├── input                   # Input directory
+    │   ├── ...
+    │   └── input1              # Input1
+    │       └── input1.nii.gz   # File for Input1
+    ├── output                  # Output directory
+    └── work                    # Working directory
+
+    Therefore to mimic a flywheel gear structure, this should be present
+    locally and mounted into the container that runs the gear.
+
+    If this structure is already present, either built manually, or from
+    `job pull`, you can run `gear run` directly from this directory or
+    by passing the directory into <dir>.
+
+    If this structure is NOT already present, pass the `--target <dir>`
+    flag and `gear run` will prepare this structure in the target directory.
+    """
+    location = location.resolve()
+    vols = []
+    gear_dir = None
+    if not (location.exists() and location.is_dir()):
+        raise Error(f"Cannot find gear location {location.resolve()}")
+    if prepare:
+        config, manifest, gear_dir = populate_target(
+            location,
+            prepare_dir,
+        )
+    else:
+        # Require valid manifest and config
+        manifest = validate_manifest(location)
+        config = validate_config(location)
+        gear_dir = location
+    image = manifest.get_docker_image_name_tag()  # type: ignore
+    vols = mount_dirs(gear_dir, volumes)
+    populate_inputs(location, config, manifest, gear_dir)  # type: ignore
+    echo("Dumping run command in run.sh")
+    write_run_sh(gear_dir, image, vols, rm, interactive, entrypoint)  # type: ignore
+    echo(f"Creating container from {image}")
+    client = docker.from_env()
+    container = get_docker_container(
+        image, interactive, entrypoint, vols  # type: ignore
+    )
+    try:
+        if interactive:
+            echo(green("Starting container in interactive mode."))
+            dockerpty.start(client.api, container.id)
+            echo("Exited container")
+        else:
+            echo(green("Running container."))
+            container.start()
+            echo(f"{'-'*10} Docker output {'-'*10}")
+            for line in container.logs(stream=True):
+                # Replace unicode decode errors with U+FFFD
+                #   https://docs.python.org/3/library/codecs.html#error-handlers
+                echo(line.decode(errors="replace").strip("\r\n"))
+            echo(f"{'-'*10} End docker output {'-'*10}")
+            container.stop()
+        if rm:
+            echo("Removing container")
+            container.remove()
+    except APIError as exc:
+        log.debug("Unhandled docker exception", exc_info=True)
+        # TODO: change to str(exc) when fw-http-client is patched
+        #   to accesc exx.request.method instead of exc.method
+        raise Error(f"Could not run docker container {exc.explanation}") from exc
+
+
+def populate_target(
+    wdir: Path, target: t.Optional[Path]
+) -> t.Tuple[Config, Manifest, Path]:
+    """Populate target directory with gear structure."""
+    workdir = Path(wdir).resolve()
+    # Require valid manifest
+    manifest = validate_manifest(workdir)
+    # Require valid config
+    config = validate_config(workdir)
+    # Populate directory structure
+    if target is None:
+        target = Path(
+            f"/tmp/gear/{manifest.name}_{manifest.version}"  # type:ignore
+        )
+    echo(f"Building gear structure in {target}.")
+    target.mkdir(parents=True, exist_ok=True)
+    for path in ["input", "output", "work"]:
+        new_dir = target / path
+        new_dir.mkdir(exist_ok=True)
+    # Copy over Config and Manifest.
+    shutil.copy(workdir / "config.json", target / "config.json")
+    shutil.copy(workdir / "manifest.json", target / "manifest.json")
+    # Copy over input map if it exists
+    input_map = (workdir / ".input_map.json").resolve()
+    if input_map.exists() and input_map.is_file():
+        shutil.copy(input_map, target / ".input_map.json")
+    return config, manifest, target  # type: ignore
+
+
+def populate_inputs(  # pylint: disable=too-many-locals
+    location: Path, config: Config, manifest: Manifest, target: Path
+) -> None:
+    """Perform setup actions."""
+    echo("Populating inputs.")
+    input_map = {}
+    input_map_f = (location / ".input_map.json").resolve()
+    try:
+        with open(input_map_f, "r", encoding="utf-8") as fp:
+            input_map = json.load(fp)
+    except FileNotFoundError:
+        msg = f"Could not find input map in {target}. " "Try adding with `gear config`"
+        echo(yellow(msg))
+        return
+    for key, val in manifest.inputs.items():  # type: ignore
+        # Loop through manifest inputs, if defined in config should
+        #   also be defined in input map.  Try to copy from source to
+        #   destination as specified in input map.
+        if val["base"] == "file" and key in config.inputs:
+            input_item = target / f"input/{key}"
+            input_item.mkdir(exist_ok=True)
+            conf_val = config.inputs[key]
+            docker_path = conf_val["location"]["path"]
+            file_name = conf_val["location"]["name"]
+            if docker_path in input_map:
+                source = Path(input_map[docker_path]).expanduser().resolve()
+                dest = target / f"input/{key}/{file_name}"
+                msg = (
+                    f"Found file input with source path: {source}, "
+                    f"copying to destination: {dest}"
+                )
+                echo(green(msg))
+                try:
+                    shutil.copy(source, dest)
+                except shutil.SameFileError:  # pragma: no cover
+                    # Ignore same file error that comes when file exists.
+                    pass
+                except:  # pylint: disable=bare-except
+                    msg = (
+                        f"Couldn't copy input {key}: {file_name}"
+                        " please ensure it exists."
+                    )
+                    echo(red(msg))
+                    log.debug(msg, exc_info=True)
+            else:
+                msg = (
+                    f"Local path for input {key} not found. "
+                    f"Try adding with `gear config --{key} <path>"
+                )
+                echo(yellow(msg))

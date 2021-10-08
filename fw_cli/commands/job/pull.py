@@ -40,26 +40,35 @@ def pull(  # pylint: disable=too-many-locals
     # Pull job assets
     inputs = job.config.get("inputs")  # type: ignore
     input_dir = root_dir / "input"
+    input_map_f = root_dir / ".input_map.json"
+    input_map = {}
     echo(f"Pulling manifest for {gear.name}")
     manifest = pull_config(state.fw, job, root_dir)
     echo("Pulling job inputs")
     with Progress() as progress:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = {}
-            for k, v in inputs.items():
-                if k == "api-key" or v["base"] != "file":
-                    log.debug(f"Skipping input {k} as it's not a file")
+            for i_name, i_value in inputs.items():
+                if i_name == "api-key" or i_value["base"] != "file":
+                    log.debug(f"Skipping input {i_name} as it's not a file")
                     continue
-                task_id = progress.add_task(f"Downloading {k}", v["location"]["name"])
-                (input_dir / k).mkdir(exist_ok=True)
-                futures["task"] = pool.submit(
-                    pull_input, state.fw, v, input_dir / k, progress, task_id
+                task_id = progress.add_task(
+                    f"Downloading {i_name}", i_value["location"]["name"]
                 )
-            for k, v in futures.items():
+                (input_dir / i_name).mkdir(exist_ok=True)
+                futures["task"] = pool.submit(
+                    pull_input, state.fw, i_value, input_dir / i_name, progress, task_id
+                )
+                docker_path = i_value["location"]["path"]
+                filename = i_value["location"]["name"]
+                input_map[docker_path] = str((input_dir / i_name) / filename)
+            for _, v in futures.items():
                 res = v.result()
                 if res:
                     raise Error(res)
 
+    with open(input_map_f, "w", encoding="utf-8") as fp:
+        json.dump(input_map, fp)
     echo("Writing run.sh script for docker command")
     write_run_sh(
         root_dir, manifest.get_docker_image_name_tag(), mount_dirs(root_dir, [])
