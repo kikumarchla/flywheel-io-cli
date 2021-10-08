@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 
@@ -27,7 +30,10 @@ def test_success(cli_admin, api, tmp_path):
                     "api-key": {"base": "api-key"},
                     "test1": {
                         "base": "file",
-                        "location": {"name": "test-file"},
+                        "location": {
+                            "name": "test-file",
+                            "path": "/flywheel/v0/input/test1/test-file",
+                        },
                         "hierarchy": {"id": "test", "type": "acquisition"},
                     },
                 }
@@ -61,6 +67,12 @@ def test_success(cli_admin, api, tmp_path):
             "$IMAGE\n"
         )
         assert fp.read() == exp
+    with open(base_dir / ".input_map.json", "r", encoding="utf-8") as fp:
+        i_map = json.load(fp)
+        assert len(i_map) == 1
+        assert i_map["/flywheel/v0/input/test1/test-file"] == str(
+            Path(base_dir / "input/test1/test-file")
+        )
 
 
 @pytest.mark.parametrize(
@@ -83,7 +95,10 @@ def test_fails_downloading_input(cli_admin, api, tmp_path, code, exp):
                     "api-key": {"base": "api-key"},
                     "test1": {
                         "base": "file",
-                        "location": {"name": "test-file"},
+                        "location": {
+                            "name": "test-file",
+                            "path": "/flywheel/v0/input/test1/test-file",
+                        },
                         "hierarchy": {"id": "test", "type": "acquisition"},
                     },
                 }

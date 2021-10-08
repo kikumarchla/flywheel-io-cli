@@ -25,6 +25,7 @@ typer = {version = "^0.4.0", extras = ["all"]}
 
 flywheel-gear-toolkit = { version = "^0.5", optional = true}
 docker = "^5.0.2"
+dockerpty = "^0.4.1"
 
 [tool.poetry.dev-dependencies]
 flywheel-sdk = "*"  # indirect dep - gear toolkit testing

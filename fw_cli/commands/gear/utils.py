@@ -3,6 +3,9 @@ import logging
 import typing as t
 from pathlib import Path
 
+import docker
+from docker.errors import ImageLoadError, ImageNotFound
+from docker.models.containers import Container
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
 from typer import echo
@@ -13,9 +16,7 @@ from ...styles import yellow
 log = logging.getLogger(__name__)
 
 # Ignore coverage for now
-def validate_manifest(
-    workdir: Path, err: bool = True
-) -> t.Optional[Manifest]:  # pragma: no cover
+def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
     """Validate manifest.json return manifest object if successful, fail otherwise."""
     manifest_path = Path(workdir) / "manifest.json"
     if not manifest_path.is_file():
@@ -33,9 +34,8 @@ def validate_manifest(
 def validate_config(
     workdir: Path, err: bool = True
 ) -> t.Optional[Config]:  # pragma: no cover
-    """Validate config.json, return config object if successful fail otherwise."""
+    """Validate config.json return config object if successful, fail otherwise."""
     config_path = Path(workdir) / "config.json"
-
     if not config_path.is_file():
         if err:
             raise Error(
@@ -50,6 +50,45 @@ def validate_config(
     return conf
 
 
+def get_docker_container(
+    image: str,
+    interactive: bool,
+    entrypoint: t.Optional[str] = None,
+    vols: t.Optional[t.List[str]] = None,
+) -> Container:
+    """Helper to build a docker container."""
+    echo("Building docker container")
+    client = docker.from_env()
+    # Handle bind mounts
+    binds = {}
+    if vols:
+        for vol in vols:
+            conf = vol.split(":")
+            try:
+                host = conf[0]
+                bind = conf[1]
+                binds[host] = {"bind": bind, "mode": "rw"}
+                if len(conf) > 2:
+                    mode = conf[2]
+                    binds[host]["mode"] = mode
+            except IndexError as e:
+                raise Error(f"Volume not in proper format: {vol}") from e
+    kwargs = {
+        "image": image,
+        "stdin_open": interactive,
+        "tty": interactive,
+        "volumes": binds,
+    }
+    if entrypoint:
+        kwargs["entrypoint"] = entrypoint
+    try:
+        container = client.containers.create(**kwargs)
+        return container  # type: ignore
+    except (ImageNotFound, ImageLoadError) as e:
+        log.debug("Couldn't find or load image", exc_info=True)
+        raise Error(f"Could not find image {image}") from e
+
+
 def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
     """Return list of directories to mount in docker format."""
     dirs = []
@@ -60,13 +99,12 @@ def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
         (directory / "config.json", "/flywheel/v0/config.json"),
         (directory / "manifest.json", "/flywheel/v0/manifest.json"),
     ]
-    # function will be tested in gear-run
-    for (local_p, docker_p) in dirs_to_mount:  # pragma: no cover
+    for (local_p, docker_p) in dirs_to_mount:
         if not local_p.exists():
             echo(yellow(f"{local_p} does not exist, skipping."))
             continue
         dirs.append(f"{local_p}:{docker_p}")
-    if volumes:  # pragma: no cover
+    if volumes:
         dirs.extend(volumes)
     return dirs
 
