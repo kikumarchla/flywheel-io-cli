@@ -1,9 +1,11 @@
 """Xfer storage CRUD commands."""
+import re
 import time
 import typing as t
 from collections import defaultdict
 from datetime import datetime
 from functools import partial
+from pathlib import Path
 
 from fw_core_client import ClientError
 from rich.live import Live
@@ -68,8 +70,8 @@ def create(  # pylint: disable=too-many-arguments
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         label = f"Created via CLI at {timestamp}"
+
     payload = {
-        # TODO gs:// service_account_key file
         "url": url,
         "label": label,
         "refs": {
@@ -78,6 +80,14 @@ def create(  # pylint: disable=too-many-arguments
             "connector": connector,
         },
     }
+
+    match = re.match(r"gs://.*\?.*(service_account_key=([^&]+))", url)
+    if match:
+        path = Path(match.groups()[1]).expanduser().resolve()
+        value = path.read_text(encoding="utf8") if path.exists() else match.groups()[1]
+        payload["url"] = url.replace(match.groups()[0], "").rstrip("? ")
+        payload["env"] = {"GS_SERVICE_ACCOUNT_KEY": value}
+
     # TODO error handling
     storage = get_state().fw.post("/xfer/storages", json=payload)
     # TODO display storage note

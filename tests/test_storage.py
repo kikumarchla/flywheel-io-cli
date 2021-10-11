@@ -1,4 +1,5 @@
 """Storage admin commands tests."""
+import json
 import re
 
 from fw_utils import assert_like
@@ -98,4 +99,42 @@ def test_create_with_options(cli, api):
         "label": "label",
         "url": "s3://bucket/prefix",
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
+    }
+
+
+def test_create_gs_key_json(cli, api):
+    api.add_response("/xfer/storages", STORAGE, method="POST")
+    cmd = (
+        "admin create storage gs://bucket/prefix?"
+        'service_account_key={\'"key": "value"\'} --label label'
+    )
+    cmd = f"{cmd} --connector {ID_0} --group {ID_0} --project {ID_0}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    request = api.pop_first()
+    assert request.json == {
+        "label": "label",
+        "url": "gs://bucket/prefix",
+        "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
+        "env": {"GS_SERVICE_ACCOUNT_KEY": '{"key": "value"}'},
+    }
+
+
+def test_create_gs_key_file(cli, api, tmp_path):
+    with open(tmp_path / "key.json", "w", encoding="utf-8") as fp:
+        json.dump({"key": "value"}, fp)
+    api.add_response("/xfer/storages", STORAGE, method="POST")
+    cmd = (
+        "admin create storage gs://bucket/prefix?"
+        f"service_account_key={tmp_path / 'key.json'} --label label"
+    )
+    cmd = f"{cmd} --connector {ID_0} --group {ID_0} --project {ID_0}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    request = api.pop_first()
+    assert request.json == {
+        "label": "label",
+        "url": "gs://bucket/prefix",
+        "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
+        "env": {"GS_SERVICE_ACCOUNT_KEY": '{"key": "value"}'},
     }
