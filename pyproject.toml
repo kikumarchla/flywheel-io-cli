@@ -5,7 +5,7 @@ description = "Flywheel Command Line Interface."
 authors = ["Flywheel <support@flywheel.io>"]
 license = "MIT"
 repository = "https://gitlab.com/flywheel-io/tools/app/cli"
-documentation = "https://gitlab.com/flywheel-io/tools/app/cli/-/blob/master/README.md"
+documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 
 [tool.poetry.dependencies]
 python = "^3.9"
@@ -49,6 +49,10 @@ all = ["flywheel-gear-toolkit"]
 
 [tool.poetry.scripts]
 fw-beta = "fw_cli.main:fw"
+
+[tool.pytest.ini_options]
+addopts = "--pdbcls=IPython.terminal.debugger:TerminalPdb"
+testpaths = ["tests"]
 
 [tool.pylint.similarities]
 ignore-imports = "yes"

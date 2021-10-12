@@ -28,8 +28,8 @@ def get_core_client(api_key: str, **kwargs) -> CoreClient:
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
         client_version=__version__,
-        connect_timeout=1.5,
-        read_timeout=1.5,
+        connect_timeout=2.5,
+        read_timeout=5.0,
         retry_backoff_factor=0.1,
         **kwargs,
     )
