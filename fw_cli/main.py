@@ -5,11 +5,12 @@ import subprocess
 import sys
 import traceback
 
-from click import ClickException, Group
+from click import ClickException
 from fw_core_client import errors
 from fw_logging import setup_logging
 from typer import Option, echo
 from typer.completion import show_callback as show_completion
+from typer.core import TyperGroup
 
 from . import ENV_PREFIX, __version__, flywheel_gear_toolkit
 from .commands.admin import admin
@@ -83,7 +84,6 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         is_eager=True,
         callback=show_completion,
         show_default=False,
-        hidden=True,
         help="Show shell completion and exit",
     ),
     version: bool = Option(
@@ -113,7 +113,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
     log.info(f"Command: {sys.argv}")
 
 
-class FWGroup(Group):
+class FWGroup(TyperGroup):
     """Command group with custom help formatting and error handling."""
 
     def get_help(self, ctx):
