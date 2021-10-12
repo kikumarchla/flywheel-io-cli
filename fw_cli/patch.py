@@ -3,10 +3,13 @@ import re
 
 import typer
 import typer.main
-from click import Command, Group, HelpFormatter, MultiCommand, formatting
+from click import Command, Group, HelpFormatter, formatting
+from typer.completion import completion_init
 from typer.core import TyperGroup, _typer_format_options
 
 from .styles import bold, cyan, underline
+
+completion_init()
 
 
 class FWTyper(typer.Typer):
@@ -70,12 +73,6 @@ def list_commands(self, ctx):  # pylint: disable=unused-argument
     return getattr(self, "cmd_names", self.commands)
 
 
-def click_format_options(self, ctx, formatter):
-    """Output commands first and options second."""
-    self.format_commands(ctx, formatter)
-    Command.format_options(self, ctx, formatter)
-
-
 def typer_format_options(self, ctx, formatter):  # pragma: no cover
     """Output commands first and options second."""
     self.format_commands(ctx, formatter)
@@ -107,7 +104,6 @@ def wrap_text(  # pylint: disable=unused-argument
 
 Command.get_help = get_help  # type: ignore
 Group.list_commands = list_commands  # type: ignore
-MultiCommand.format_options = click_format_options  # type: ignore
 HelpFormatter.write_heading = write_heading  # type: ignore
 HelpFormatter.write_dl = write_dl  # type: ignore
 formatting.wrap_text = wrap_text  # type: ignore
