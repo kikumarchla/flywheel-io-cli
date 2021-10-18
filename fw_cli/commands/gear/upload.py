@@ -6,7 +6,18 @@ from pathlib import Path
 
 import docker
 from fw_core_client import ClientError, ServerError
-from rich.progress import Progress, TaskID
+from rich.progress import (
+    BarColumn,
+    DownloadColumn,
+    Progress,
+    Task,
+    TaskID,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+    TransferSpeedColumn,
+)
+from rich.table import Column, Table
 from typer import Argument, Option, echo
 
 from ...exceptions import Error
@@ -146,11 +157,69 @@ def add_gear(state: State, src_image: str, gear_doc: t.Dict) -> None:
         raise Error(f"Unhandled error occured saving gear {exc}") from exc
 
 
+finished_statuses = ["Layer already exists", "Pushed", "Mounted from"]
+pending_statuses = ["Waiting", "Preparing"]
+
+
+class ProgressWithHeader(Progress):  # pragma: no cover
+    """Override progress class to show headers."""
+
+    def make_tasks_table(self, tasks: t.Iterable[Task]) -> Table:
+        """Get a table to render the Progress display."""
+        table_columns = (
+            (
+                Column(no_wrap=True)
+                if isinstance(_column, str)
+                else _column.get_table_column().copy()
+            )
+            for _column in self.columns
+        )
+        table = Table(
+            *table_columns,
+            padding=(0, 1),
+            expand=self.expand,
+            box=None,
+            show_header=True,
+            show_footer=False,
+            show_edge=False,
+        )
+
+        for task in tasks:
+            if not task.visible:
+                continue
+            cols = (
+                (
+                    column.format(task=task)  # pylint: disable=no-member
+                    if isinstance(column, str)
+                    else column(task)
+                )
+                for column in self.columns
+            )
+            table.add_row(*cols)
+        return table
+
+
+progress_bar = ProgressWithHeader(
+    TextColumn(
+        "[progress.description]{task.description}",
+        table_column=Column(no_wrap=True, header="Status"),
+    ),
+    BarColumn(table_column=Column(header="Progress")),
+    TextColumn(
+        "[progress.percentage]{task.percentage:>3.0f}%",
+        table_column=Column(no_wrap=True, header="Percentage"),
+    ),
+    DownloadColumn(table_column=Column(header="Downloaded")),
+    TransferSpeedColumn(table_column=Column(header="Speed")),
+    TimeElapsedColumn(table_column=Column(header="Elapsed")),
+    TimeRemainingColumn(table_column=Column(header="Remaining")),
+)
+
+
 def render_docker_push(stream: t.Generator[dict, None, None]) -> t.Optional[str]:
     """Render docker push stream with Progress, return Digest."""
     layers: t.Dict[str, TaskID] = {}
-    with Progress() as progress_bar:
-        finished_statuses = ["Layer already exists", "Pushed", "Mounted from"]
+    with progress_bar:
         for msg in stream:
             # Return digest if in message
             if "aux" in msg and msg["aux"]:
@@ -164,28 +233,36 @@ def render_docker_push(stream: t.Generator[dict, None, None]) -> t.Optional[str]
                     progress = msg["progressDetail"]
                     if layer not in layers:
                         layers[layer] = progress_bar.add_task(
-                            f"{msg['status']}: {layer}", start=False, total=100
+                            f"{msg['status']}: {layer}", start=False, total=1
                         )
+                    # Don't start task if status is preparing or waiting
+                    elif any(pending in msg["status"] for pending in pending_statuses):
+                        continue
                     else:
+                        task_id = layers[layer]
+                        task = progress_bar._tasks[  # pylint: disable=protected-access
+                            task_id
+                        ]
+                        if not task.started:
+                            progress_bar.start_task(layers[layer])
                         # Manually set status to finished for these states.
                         if any(
                             finished in msg["status"] for finished in finished_statuses
                         ):
-                            progress_bar.start_task(layers[layer])
                             progress_bar.update(
                                 layers[layer],
                                 description=f"{msg['status']}: {layer}",
-                                completed=100,
-                                total=100,
+                                completed=1,
+                                total=1,
                             )
                             continue
-                        progress_bar.start_task(layers[layer])
-                        progress_bar.update(
-                            layers[layer],
-                            description=f"{msg['status']}: {layer}",
-                            completed=int(progress.get("current", 0)),
-                            total=int(progress.get("total", 0)),
-                        )
+                        to_update_kwargs = {
+                            "description": f"{msg['status']}: {layer}",
+                            "completed": int(progress.get("current", 0)),
+                        }
+                        if task.total == 1:
+                            to_update_kwargs["total"] = int(progress.get("total", 0))
+                        progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
             else:
                 if "status" in msg:
                     progress_bar.console.log(msg["status"])

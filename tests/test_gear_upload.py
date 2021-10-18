@@ -4,6 +4,8 @@ from unittest.mock import MagicMock
 import docker
 import pytest
 
+from fw_cli.commands.gear.upload import render_docker_push
+
 from .conftest import assets
 
 
@@ -141,6 +143,11 @@ def setup_gear_upload(tmp_path, mocker):
     image.reload.return_value = image
     d_mock.return_value.images.get.return_value = image
     return tmp_path, d_mock, image
+
+
+@pytest.mark.skip(reason="Not a test, meant to be run to check what render looks like")
+def test_render_docker_push():
+    render_docker_push(mock_push_response())
 
 
 @pytest.mark.parametrize("category", [None, "analysis"])
