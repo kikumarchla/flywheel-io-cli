@@ -21,6 +21,14 @@ def cli(app_dir, env):  # pylint: disable=unused-argument
 
 
 @pytest.fixture
+def cli_admin(cli):
+    existing = cli.get_config()
+    existing["profiles"][0]["is_admin"] = True
+    cli.set_config(existing)
+    return cli
+
+
+@pytest.fixture
 def app_dir(tmp_path):
     cwd = os.getcwd()
     os.chdir(tmp_path)

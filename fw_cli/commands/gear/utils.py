@@ -1,5 +1,6 @@
 """Utilities for gear commands."""
 import logging
+import re
 import typing as t
 from pathlib import Path
 
@@ -8,12 +9,17 @@ from docker.errors import ImageLoadError, ImageNotFound
 from docker.models.containers import Container
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
+from fw_core_client import CoreClient
+from rich.table import Table
 from typer import echo
 
 from ...exceptions import Error
 from ...styles import yellow
 
 log = logging.getLogger(__name__)
+
+ID_REGEX = re.compile(r"^[0-9a-fA-F]{24}$")
+
 
 # Ignore coverage for now
 def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
@@ -161,3 +167,90 @@ def write_run_sh(  # pylint: disable=too-many-arguments
         fp.write("# Command:\n")
         fp.write(cmdline)
         fp.write("\n")
+
+
+def parse_gear_name_or_id(
+    names_or_ids: t.List[str],
+) -> t.Tuple[t.List[str], t.List[str]]:
+    """Parse names or ids from a list of possibly both by regex.."""
+    names = []
+    ids = []
+    for name_or_id in names_or_ids:
+        if ID_REGEX.match(name_or_id):
+            ids.append(name_or_id)
+        else:
+            names.append(name_or_id)
+
+    return names, ids
+
+
+def get_gears_by_filter(filter_: str, fw: CoreClient, **kwargs):
+    """Get all gears matching a name and optional version."""
+    params: t.Dict[str, t.Any] = dict(
+        all_versions=True,
+        include_invalid=True,
+    )
+    params.update(kwargs)
+    if filter_:
+        params["filter"] = filter_
+    res = fw.get("/gears", params=params)
+    gear_dict = []
+    for g in res:
+        enabled = not g.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
+        gear_dict.append(
+            {
+                "id": g._id,  # pylint: disable=protected-access
+                "name": g.gear.name,
+                "label": g.gear.label,
+                "version": g.gear.version,
+                "enabled": enabled,
+            }
+        )
+    return gear_dict
+
+
+def get_gear_by_id(id_: str, fw: CoreClient):
+    """Get a single gear by id."""
+    res = fw.get(f"/gears/{id_}")
+    enabled = not res.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
+    return {
+        "id": res._id,  # pylint: disable=protected-access
+        "name": res.gear.name,
+        "label": res.gear.label,
+        "version": res.gear.version,
+        "enabled": enabled,
+    }
+
+
+def gears_dict(names: t.List[str], ids: t.List[str], fw: CoreClient) -> t.Dict:
+    """Create a list of gear dictionaries from names or ids."""
+    idx = 0
+    gear_dict: t.Dict = {}
+    for name in names:
+        if ":" in name:
+            n, v = name.split(":")
+            filter_ = f"gear.name={n},gear.version={v}"
+        else:
+            filter_ = f"gear.name={name}"
+        for g in get_gears_by_filter(filter_, fw):
+            gear_dict[idx] = g
+            idx += 1
+    for id_ in ids:
+        gear_dict[idx] = get_gear_by_id(id_, fw)
+        idx += 1
+    return gear_dict
+
+
+def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
+    """Get table of gears."""
+    table = Table("", "id", "name", "label", "version", "enabled", show_lines=True)
+    for idx, g in gear_dict.items():
+        table.add_row(
+            str(idx),
+            g["id"],
+            g["name"],
+            g["label"],
+            g["version"],
+            ":white_check_mark:" if g["enabled"] else ":x:",
+        )
+    return table
