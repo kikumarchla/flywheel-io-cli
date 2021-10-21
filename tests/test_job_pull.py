@@ -4,14 +4,6 @@ from pathlib import Path
 import pytest
 
 
-@pytest.fixture
-def cli_admin(cli):
-    existing = cli.get_config()
-    existing["profiles"][0]["is_admin"] = True
-    cli.set_config(existing)
-    return cli
-
-
 def test_user_not_admin(cli):
     res = cli.run("job pull test test")
     assert res.exit_code == 1
