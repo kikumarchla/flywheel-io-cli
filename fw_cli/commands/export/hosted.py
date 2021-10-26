@@ -64,13 +64,14 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     level: args.Level = args.level_opt,
     include: t.List[str] = args.include_opt,
     exclude: t.List[str] = args.exclude_opt,
-    template_path: str = args.template_path_opt,
+    template_path: t.Optional[str] = args.template_path_opt,
     unzip: bool = args.unzip_opt,
     unzip_path: args.UnzipPath = args.unzip_path_opt,
     templates: t.List[str] = args.templates_opt,
     overwrite_existing: args.Overwrite = args.overwrite_existing_opt,
     delete_extra: bool = args.delete_extra_opt,
-    dry_run: t.Optional[int] = args.dry_run_opt,
+    dry_run: bool = args.dry_run_opt,
+    limit: t.Optional[int] = args.limit_opt,
     ignore_conflicts: bool = Option(
         False,
         "--ignore-conflicts",
@@ -140,6 +141,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
         dry_run=dry_run,
+        limit=limit,
         ignore_conflicts=ignore_conflicts,
     )
 

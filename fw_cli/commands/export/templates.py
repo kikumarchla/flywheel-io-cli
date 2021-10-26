@@ -125,11 +125,11 @@ class Level(str, enum.Enum):
     acquisition = "acquisition"
 
 
-DEFAULT_PATH_TEMPLATES = {
-    Level.project: "{file}",
-    Level.subject: "{subject}/{file}",
-    Level.session: "{subject}/{session}/{file}",
-    Level.acquisition: "{subject}/{session}/{acquisition}/{file}",
+DEFAULT_PATHS = {
+    Level.project: "{prj}/{file}",
+    Level.subject: "{prj}/{sub}/{file}",
+    Level.session: "{prj}/{sub}/{ses}/{file}",
+    Level.acquisition: "{prj}/{sub}/{ses}/{acq}/{file}",
 }
 
 
@@ -159,7 +159,7 @@ class Template(BaseModel):
 
     path: t.Optional[str] = Field(
         title="Export path template",
-        example=DEFAULT_PATH_TEMPLATES[Level.acquisition],
+        example=DEFAULT_PATHS[Level.acquisition],
     )
 
     unzip: bool = Field(
@@ -178,7 +178,7 @@ class Template(BaseModel):
         """Validate the path template and the include/exclude filters."""
         level = Level(values["level"])
         if not values["path"]:
-            values["path"] = DEFAULT_PATH_TEMPLATES[level]
+            values["path"] = DEFAULT_PATHS[level]
         values["include"], values["exclude"] = validate_filters(
             level, include=values["include"], exclude=values["exclude"]
         )
