@@ -147,7 +147,10 @@ def export_post(**kwargs):
     root_tmpl.setdefault("level", "acquisition")
     root_tmpl.setdefault("include", [])
     root_tmpl.setdefault("exclude", [])
-    path = "{subject.label}/{session.label}/{acquisition.label}/{file.name}"
+    path = (
+        "{project.label}/{subject.label}/{session.label}/"
+        "{acquisition.label}/{file.name}"
+    )
     root_tmpl.setdefault("path", path)
     root_tmpl.setdefault("unzip", False)
     root_tmpl.setdefault("unzip_paths", "original")

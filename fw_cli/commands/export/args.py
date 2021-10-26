@@ -7,7 +7,7 @@ from typer import Argument, Option
 from yaml import safe_load
 
 from ...styles import cyan
-from .templates import Level, Template
+from .templates import DEFAULT_PATHS, Level, Template
 
 
 class UnzipPath(str, enum.Enum):
@@ -42,7 +42,8 @@ class ExportCreate(BaseModel):
     templates: t.List[Template]
     overwrite_existing: Overwrite
     delete_extra: bool
-    dry_run: t.Optional[int]
+    dry_run: bool
+    limit: t.Optional[int]
     ignore_conflicts: bool
 
     @validator("templates", pre=True)
@@ -95,11 +96,11 @@ exclude_opt: t.List[str] = Option(
 )
 
 template_path_opt: str = Option(
-    "{sub}/{ses}/{acq}/{file}",
+    None,
     "--template-path",
     metavar="PTRN",
     show_default=False,
-    help=f"Destination path pattern  [{cyan('{sub}/{ses}/{acq}/{file}')}]",
+    help=f"Destination path pattern  [{cyan(DEFAULT_PATHS[Level.acquisition])}]",
 )
 
 unzip_opt: bool = Option(
@@ -141,9 +142,16 @@ delete_extra_opt: bool = Option(
     help="Remove files that are not part of the export",
 )
 
-dry_run_opt: t.Optional[int] = Option(
-    None,
+dry_run_opt: bool = Option(
+    False,
     "--dry-run",
+    show_default=False,
+    help="Process files without actually transferring them",
+)
+
+limit_opt: t.Optional[int] = Option(
+    None,
+    "--limit",
     metavar="N",
-    help=f"Process {cyan('N')} files without transferring data",
+    help=f"Process max {cyan('N')} files and skip the rest",
 )
