@@ -84,6 +84,9 @@ def test_login_with_invalid_api_url(cli, mocker):
     assert result.stderr.endswith(
         "Error: GET https://flywheel.test/api/auth/status - "
         "[Errno -2] Name or service not known\n"
+    ) or result.stderr.endswith(
+        "Error: GET https://flywheel.test/api/auth/status - "
+        "[Errno 8] nodename nor servname provided, or not known\n"
     )
     assert sleep.mock_calls == [call(0.2), call(0.4), call(0.8), call(1.6)]
 

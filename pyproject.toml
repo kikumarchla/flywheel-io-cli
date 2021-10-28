@@ -23,7 +23,7 @@ typer = {version = "^0.4.0", extras = ["all"]}
 # TODO uncomment when next typer-cli release hits for typer 0.4.0
 # typer-cli = "^0.0.12"
 
-flywheel-gear-toolkit =  "^0.5"
+flywheel-gear-toolkit = "^0.5"
 docker = "^5.0.2"
 dockerpty = "^0.4.1"
 
