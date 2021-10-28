@@ -118,7 +118,7 @@ def handle_docker(  # pylint: disable=too-many-arguments
 
 
 def render_docker_build(
-    stream: t.Generator[dict, None, None]
+    stream: t.Iterable[dict],
 ) -> t.Optional[str]:  # pragma: no cover
     """Render docker build stream with Progress."""
     progress = Progress(
@@ -140,8 +140,7 @@ def render_docker_build(
     image_id = None
     with Live(Panel(generate_group())) as live:
         for line in stream:
-            if "stream" in line:
-                msg = line["stream"].strip("\r\n")
+            if msg := line.get("stream", "").strip("\r\n"):
                 if match := DOCKER_STEP_RE.match(msg):
                     cur, tot = [int(grp) for grp in match.groups()]
                     curr_layer = msg
@@ -153,7 +152,9 @@ def render_docker_build(
                     )
                 logs.append(msg)
                 live.update(generate_group())
-            elif "aux" in line:
-                if "ID" in line["aux"]:
-                    image_id = line["aux"]["ID"]
+            elif aux_id := line.get("aux", {}).get("ID"):
+                image_id = aux_id
+            elif err := (line.get("errorDetail") or line.get("error")):
+                raise Error(err)
+
     return image_id
