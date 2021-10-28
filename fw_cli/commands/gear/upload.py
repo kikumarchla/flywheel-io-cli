@@ -216,54 +216,54 @@ progress_bar = ProgressWithHeader(
 )
 
 
-def render_docker_push(stream: t.Generator[dict, None, None]) -> t.Optional[str]:
+def render_docker_push(  # pylint: disable=too-many-branches
+    stream: t.Iterable[dict],
+) -> t.Optional[str]:
     """Render docker push stream with Progress, return Digest."""
     layers: t.Dict[str, TaskID] = {}
     with progress_bar:
         for msg in stream:
             # Return digest if in message
-            if "aux" in msg and msg["aux"]:
-                if "Digest" in msg["aux"]:
-                    progress_bar.console.log(f"Digest: {msg['aux']['Digest']}")
-                    return msg["aux"]["Digest"]
+            if digest := msg.get("aux", {}).get("Digest"):
+                progress_bar.console.log(f"Digest: {digest}")
+                return digest
             # If message is associated with a layer
-            if "id" in msg:
-                layer = msg["id"]
-                if "progressDetail" in msg:
-                    progress = msg["progressDetail"]
-                    if layer not in layers:
-                        layers[layer] = progress_bar.add_task(
-                            f"{msg['status']}: {layer}", start=False, total=1
-                        )
-                    # Don't start task if status is preparing or waiting
-                    elif any(pending in msg["status"] for pending in pending_statuses):
+            if layer := msg.get("id"):
+                if "progressDetail" not in msg:  # pragma: no cover
+                    continue
+                progress = msg["progressDetail"]
+                if layer not in layers:
+                    layers[layer] = progress_bar.add_task(
+                        f"{msg['status']}: {layer}", start=False, total=1
+                    )
+                # Don't start task if status is preparing or waiting
+                elif any(pending in msg["status"] for pending in pending_statuses):
+                    continue
+                else:
+                    task_id = layers[layer]
+                    task = progress_bar._tasks[  # pylint: disable=protected-access
+                        task_id
+                    ]
+                    if not task.started:
+                        progress_bar.start_task(layers[layer])
+                    # Manually set status to finished for these states.
+                    if msg["status"] in finished_statuses:
+                        kw: dict = {"description": f"{msg['status']}: {layer}"}
+                        if not task.completed:
+                            # Set total if not already set, mostly for
+                            # Layer already exists, etc.
+                            kw["completed"] = 1
+                        progress_bar.update(layers[layer], **kw)
                         continue
-                    else:
-                        task_id = layers[layer]
-                        task = progress_bar._tasks[  # pylint: disable=protected-access
-                            task_id
-                        ]
-                        if not task.started:
-                            progress_bar.start_task(layers[layer])
-                        # Manually set status to finished for these states.
-                        if any(
-                            finished in msg["status"] for finished in finished_statuses
-                        ):
-                            progress_bar.update(
-                                layers[layer],
-                                description=f"{msg['status']}: {layer}",
-                                completed=1,
-                                total=1,
-                            )
-                            continue
-                        to_update_kwargs = {
-                            "description": f"{msg['status']}: {layer}",
-                            "completed": int(progress.get("current", 0)),
-                        }
-                        if task.total == 1:
-                            to_update_kwargs["total"] = int(progress.get("total", 0))
-                        progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
-            else:
+                    to_update_kwargs = {
+                        "description": f"{msg['status']}: {layer}",
+                        "completed": int(progress.get("current", 0)),
+                    }
+                    if task.total == 1:
+                        to_update_kwargs["total"] = int(progress.get("total", 0))
+                    progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
+            elif status := msg.get("status"):
+                progress_bar.console.log(status)
                 if "status" in msg:
                     progress_bar.console.log(msg["status"])
     return None  # pragma: no cover
