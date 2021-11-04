@@ -63,14 +63,7 @@
       }
     },
     "pydeface_facemask": {
-      "base": "file",
-      "description": "If implementing PyDeface, optional face mask image that will be used instead of the default.",
-      "optional": true,
-      "type": {
-        "enum": [
-          "nifti"
-        ]
-      }
+      "base": "file"
     },
     "debug": {
       "base": "file",

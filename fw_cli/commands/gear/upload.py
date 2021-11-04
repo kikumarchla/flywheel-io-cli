@@ -264,6 +264,4 @@ def render_docker_push(  # pylint: disable=too-many-branches
                     progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
             elif status := msg.get("status"):
                 progress_bar.console.log(status)
-                if "status" in msg:
-                    progress_bar.console.log(msg["status"])
     return None  # pragma: no cover
