@@ -16,7 +16,7 @@ fw-logging = "^1.0.0"
 memoization = "^0"
 pywin32 = { version="227", platform="win32"}
 pydantic = "^1.6.1"
-pyyaml = "^5.3.1"
+pyyaml = "^6.0"
 rich = "^10.9.0"
 tabulate = "^0"
 typer = {version = "^0.4.0", extras = ["all"]}
@@ -41,7 +41,7 @@ pytest-cov = "^3.0.0"
 pytest-mock = "^3.3.1"
 pytest-testmon = "^1.1.1"
 pytest-watch = "^4.2.0"
-types-pyyaml = "^5.4.7"
+types-pyyaml = "^6.0.0"
 types-tabulate = "^0"
 
 [tool.poetry.scripts]
