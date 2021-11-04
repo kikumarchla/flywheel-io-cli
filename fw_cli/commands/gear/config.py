@@ -144,21 +144,21 @@ def format_val(name: str, val: t.Dict[str, str], term_width: int) -> str:
     """Helper function pretty format manifest input/config options."""
     title = f"* Name: {name}\n"
     if "base" in val:
-        details = f"- Type: {val['base']}\n"
-        if val["base"] == "file":
-            details += f"- Allowed File Types: {val['type']}\n"
+        details = f"- Type: {val.get('base')}\n"
+        if val.get("base") == "file":
+            details += f"- Allowed File Types: {val.get('type')}\n"
     else:
-        details = f"- Type: {val['type']}\n"
+        details = f"- Type: {val.get('type')}\n"
     if "description" in val:
         details += "- Description: "
         details += "\n\t".join(
-            textwrap.wrap(val["description"], width=(term_width - 4))
+            textwrap.wrap(val.get("description", ""), width=(term_width - 4))
         )
         details += "\n"
     if "optional" in val:
-        details += f"- Optional: {val['optional']}\n"
+        details += f"- Optional: {val.get('optional')}\n"
     if "default" in val:
-        details += f"- Default: {val['default']}\n"
+        details += f"- Default: {val.get('default')}\n"
     return title + textwrap.indent(details, prefix="  ")
 
 
