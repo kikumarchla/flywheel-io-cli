@@ -124,7 +124,7 @@ templates_opt: t.List[str] = Option(
     "--template",
     metavar="TPL",
     show_default=False,
-    help="Additional export templates  [multi allowed]",
+    help="Additional export template  [inline YAML, multi allowed]",
 )
 
 overwrite_existing_opt: Overwrite = Option(
