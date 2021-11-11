@@ -54,7 +54,7 @@ def test_export_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_stats_line(STATS)}\n"
+        f"{expected_stats_line(STATS)}\n\n"
         "To watch the export progress run the following command:\n"
         "fw-beta export hosted --show 000000000000000000000000 --wait\n"
     )
@@ -83,7 +83,7 @@ def test_export_with_project_path(cli, api):
     result = cli.run(f"export hosted grp/prj {ID_0}")
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_stats_line(STATS)}\n"
+        f"{expected_stats_line(STATS)}\n\n"
         "To watch the export progress run the following command:\n"
         "fw-beta export hosted --show 000000000000000000000000 --wait\n"
     )
