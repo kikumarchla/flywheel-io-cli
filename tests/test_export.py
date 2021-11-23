@@ -182,3 +182,22 @@ def test_list(cli, api):
         "000000000000000000000000  running   Export\n"
         "000000000000000000000000  running   Export 2\n"
     )
+
+
+def test_logs(cli, api):
+    def logs_redirect_cb():
+        return "src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n", 200
+
+    api.add_callback("/signed-url", logs_redirect_cb)
+    api.add_response(f"/xfer/exports/{ID_0}/logs", {"url": f"{api.url}/signed-url"})
+    result = cli.run(f"export hosted --logs {ID_0}")
+    assert result.exit_code == 0
+    expected = "src_path,dst_path,status,status_reason\nsrc,dst,success,"
+    assert result.stdout.strip() == expected
+
+
+def test_logs_not_raises_when_no_logs_available(cli, api):
+    api.add_response(f"/xfer/exports/{ID_0}/logs", status=404)
+    result = cli.run(f"export hosted --logs {ID_0}")
+    assert result.exit_code == 0
+    assert result.stdout.strip() == "Nothing to show"
