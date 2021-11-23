@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import datetime
 from functools import partial
 
+from fw_core_client import errors as client_errors
 from fw_utils import hrsize, hrtime
 from rich.console import Group
 from rich.live import Live
@@ -39,6 +40,21 @@ def show_export(ctx: Context, export_id: t.Optional[str]) -> None:
     if not export_id or ctx.resilient_parsing:
         return
     show_export_progress(export_id, wait=ctx.params["wait"])
+    raise Exit()
+
+
+def show_export_logs(ctx: Context, export_id: t.Optional[str]) -> None:
+    """Display progress of an export."""
+    if not export_id or ctx.resilient_parsing:
+        return
+    fw = get_state().fw
+    try:
+        log_url = fw.get(f"/xfer/exports/{export_id}/logs").url
+        headers = {"Authorization": None}
+        with fw.get(log_url, headers=headers, stream=True) as resp:
+            echo_via_pager(map(lambda l: f"{l.decode()}\n", resp.iter_lines()))
+    except client_errors.NotFound:
+        echo("Nothing to show")
     raise Exit()
 
 
@@ -84,6 +100,14 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         callback=show_export,
         show_default=False,
         help="Show status and progress of an existing export",
+    ),
+    logs: t.Optional[str] = Option(
+        None,
+        "--logs",
+        metavar="ID",
+        callback=show_export_logs,
+        show_default=False,
+        help="Show export logs",
     ),
     wait: bool = Option(
         False,
