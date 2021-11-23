@@ -97,10 +97,7 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     if not (location.exists() and location.is_dir()):
         raise Error(f"Cannot find gear location {location.resolve()}")
     if prepare:
-        config, manifest, gear_dir = populate_target(
-            location,
-            prepare_dir,
-        )
+        config, manifest, gear_dir = populate_target(location, prepare_dir)
     else:
         # Require valid manifest and config
         manifest = validate_manifest(location)
@@ -112,6 +109,9 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     vols = mount_dirs(gear_dir, volumes)
     env = manifest.environment
     populate_inputs(location, config, manifest, gear_dir)
+    if prepare:
+        echo(green(f"Success! Prepared gear structure in {gear_dir}"))
+        return
     echo("Dumping run command in run.sh")
     write_run_sh(gear_dir, image, vols, rm, interactive, entrypoint, env)
     echo(f"Creating container from {image}")
@@ -182,7 +182,10 @@ def populate_inputs(  # pylint: disable=too-many-locals
         with open(input_map_f, "r", encoding="utf-8") as fp:
             input_map = json.load(fp)
     except FileNotFoundError:
-        msg = f"Could not find input map in {target}. " "Try adding with `gear config`"
+        msg = (
+            "Could not find input map, inputs won't be populated. If you want "
+            "to use inputs, try adding them with `gear config`"
+        )
         echo(yellow(msg))
         return
     for key, val in manifest.inputs.items():  # type: ignore
