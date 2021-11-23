@@ -106,16 +106,17 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
         manifest = validate_manifest(location)
         config = validate_config(location)
         gear_dir = location
-    image = manifest.get_docker_image_name_tag()  # type: ignore
+    assert manifest is not None
+    assert config is not None
+    image = manifest.get_docker_image_name_tag()
     vols = mount_dirs(gear_dir, volumes)
-    populate_inputs(location, config, manifest, gear_dir)  # type: ignore
+    env = manifest.environment
+    populate_inputs(location, config, manifest, gear_dir)
     echo("Dumping run command in run.sh")
-    write_run_sh(gear_dir, image, vols, rm, interactive, entrypoint)  # type: ignore
+    write_run_sh(gear_dir, image, vols, rm, interactive, entrypoint, env)
     echo(f"Creating container from {image}")
     client = docker.from_env()
-    container = get_docker_container(
-        image, interactive, entrypoint, vols  # type: ignore
-    )
+    container = get_docker_container(image, interactive, entrypoint, vols, env)
     try:
         if interactive:
             echo(green("Starting container in interactive mode."))

@@ -71,7 +71,10 @@ def pull(  # pylint: disable=too-many-locals
         json.dump(input_map, fp)
     echo("Writing run.sh script for docker command")
     write_run_sh(
-        root_dir, manifest.get_docker_image_name_tag(), mount_dirs(root_dir, [])
+        root_dir,
+        manifest.get_docker_image_name_tag(),
+        mount_dirs(root_dir, []),
+        environment=manifest.environment,
     )
 
 

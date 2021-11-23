@@ -32,8 +32,8 @@ def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
     try:
         manifest = Manifest(manifest=manifest_path)
         manifest.validate()
-    except ManifestValidationError as e:
-        raise Error(str(e)) from e
+    except ManifestValidationError as exc:
+        raise Error(str(exc)) from exc
     return manifest
 
 
@@ -51,8 +51,8 @@ def validate_config(
         return None
     try:
         conf = Config(path=config_path)
-    except ConfigValidationError as e:
-        raise Error(str(e)) from e
+    except ConfigValidationError as exc:
+        raise Error(str(exc)) from exc
     return conf
 
 
@@ -61,6 +61,7 @@ def get_docker_container(
     interactive: bool,
     entrypoint: t.Optional[str] = None,
     vols: t.Optional[t.List[str]] = None,
+    environment: t.Dict[str, t.Any] = None,
 ) -> Container:
     """Helper to build a docker container."""
     echo("Building docker container")
@@ -87,6 +88,8 @@ def get_docker_container(
     }
     if entrypoint:
         kwargs["entrypoint"] = entrypoint
+    if environment:
+        kwargs["environment"] = environment
     try:
         container = client.containers.create(**kwargs)
         return container  # type: ignore
@@ -120,6 +123,7 @@ def get_docker_command(
     rm: bool = False,
     interactive: bool = False,
     entrypoint: str = "",
+    environment: t.Dict[str, t.Any] = None,
 ) -> str:
     """Return docker command with mount volumes and image.
 
@@ -140,9 +144,12 @@ def get_docker_command(
         + ("-it " if interactive else "")
         + (f"--entrypoint={entrypoint} \\\n " if entrypoint else "\\\n")
     )
+    if environment:
+        for key, val in environment.items():
+            cmdline += f"\t-e {key}={val}\\\n"
     if volumes:
         for vol in volumes:
-            cmdline += f"\t-v {vol} \\\n"
+            cmdline += f"\t-v {vol}\\\n"
     cmdline = cmdline + "\t$IMAGE"
     return cmdline
 
@@ -154,10 +161,15 @@ def write_run_sh(  # pylint: disable=too-many-arguments
     rm: bool = False,
     interactive: bool = False,
     entrypoint: str = "",
+    environment: t.Dict[str, t.Any] = None,
 ) -> None:
     """Helper to write a run.sh script."""
     cmdline = get_docker_command(
-        vols, rm=rm, interactive=interactive, entrypoint=entrypoint
+        vols,
+        rm=rm,
+        interactive=interactive,
+        entrypoint=entrypoint,
+        environment=environment,
     )
     run_script = directory / "run.sh"
     log.info("Writing run.sh script")

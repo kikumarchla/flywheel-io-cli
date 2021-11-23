@@ -28,12 +28,15 @@ def test_success(cli_admin, api, tmp_path):
                         },
                         "hierarchy": {"id": "test", "type": "acquisition"},
                     },
-                }
+                },
             },
         },
     )
     api.add_response("/api/acquisitions/test/files/test-file", {})
-    api.add_response("/api/gears/test-gear/", {"gear": {"name": "test-gear"}})
+    api.add_response(
+        "/api/gears/test-gear/",
+        {"gear": {"name": "test-gear", "environment": {"PATH": "/my/favorite/path"}}},
+    )
     res = cli_admin.run(f"job pull test {tmp_path}")
     base_dir = tmp_path / "test-gear-0.1.0-test"
     assert (base_dir / "input").is_dir()
@@ -51,11 +54,12 @@ def test_success(cli_admin, api, tmp_path):
         exp = (
             "#!/usr/bin/env bash \n\nIMAGE=None\n\n# Command:\n"
             "docker run \\\n\t"
-            f"-v {base_folder}/input:/flywheel/v0/input \\\n\t"
-            f"-v {base_folder}/output:/flywheel/v0/output \\\n\t"
-            f"-v {base_folder}/work:/flywheel/v0/work \\\n\t"
-            f"-v {base_folder}/config.json:/flywheel/v0/config.json \\\n\t"
-            f"-v {base_folder}/manifest.json:/flywheel/v0/manifest.json \\\n\t"
+            f"-e PATH=/my/favorite/path\\\n\t"
+            f"-v {base_folder}/input:/flywheel/v0/input\\\n\t"
+            f"-v {base_folder}/output:/flywheel/v0/output\\\n\t"
+            f"-v {base_folder}/work:/flywheel/v0/work\\\n\t"
+            f"-v {base_folder}/config.json:/flywheel/v0/config.json\\\n\t"
+            f"-v {base_folder}/manifest.json:/flywheel/v0/manifest.json\\\n\t"
             "$IMAGE\n"
         )
         assert fp.read() == exp
