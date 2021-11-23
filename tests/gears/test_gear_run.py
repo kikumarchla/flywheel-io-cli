@@ -73,12 +73,11 @@ def test_gear_run_mount_dirs_adds(cli, default_gear, mocker):
     e_mock.side_effect = Exit()
     tmp_path = default_gear()
     _ = cli.run(
-        f"gear run --prepare --prepare-directory {tmp_path /'test'} "
-        f"-v /home/test:/opt/test1 -v /home/test2:/opt/test2 {tmp_path}"
+        f"gear run -v /home/test:/opt/test1 -v /home/test2:/opt/test2 {tmp_path}"
     )
     volumes = write_run.call_args[0][2]
-    for name in ["input", "output", "work", "config.json", "manifest.json"]:
-        assert f"{(tmp_path / 'test') / name}:/flywheel/v0/{name}" in volumes
+    for name in ["config.json", "manifest.json"]:
+        assert f"{tmp_path / name}:/flywheel/v0/{name}" in volumes
     assert "/home/test:/opt/test1" in volumes
     assert "/home/test2:/opt/test2" in volumes
 
@@ -161,7 +160,7 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
 
 
 @pytest.fixture
-def setup_create_container(mocker, default_gear):
+def setup_create_container(cli, mocker, default_gear):
     location = default_gear()
     tmp_path = location / "test"
     mocker.patch("fw_cli.commands.gear.run.populate_inputs")
@@ -173,75 +172,68 @@ def setup_create_container(mocker, default_gear):
         src = tmp_path / d
         dst = pre + d
         exp_binds[str(src)] = {"bind": dst, "mode": "rw"}
+    cli.run(f"gear run --prepare --prepare-directory {tmp_path} {location}")
     return (location, tmp_path, d_patch, exp_binds)
 
 
 def test_gear_run_create_container_success(cli, setup_create_container):
-    location, tmp_path, d_patch, exp_binds = setup_create_container
-    _ = cli.run(f"gear run --prepare --prepare-directory {tmp_path} {location}")
+    _, location, d_patch, exp_binds = setup_create_container
+    cli.run(f"gear run {location}")
     d_patch.return_value.containers.create.assert_called_once_with(
-        **{
-            "image": "flywheel/dcm2niix:1.2.0_1.0.20201102",
-            "stdin_open": False,
-            "tty": False,
-            "volumes": exp_binds,
-            "environment": {
-                "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
-                "FSLDIR": "/usr/share/fsl/5.0",
-                "PATH": (
-                    "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin"
-                    ":/usr/sbin:/usr/bin:/sbin:/bin"
-                ),
-                "FSLOUTPUTTYPE": "NIFTI_GZ",
-            },
-        }
+        image="flywheel/dcm2niix:1.2.0_1.0.20201102",
+        stdin_open=False,
+        tty=False,
+        volumes=exp_binds,
+        environment={
+            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
+            "FSLDIR": "/usr/share/fsl/5.0",
+            "PATH": (
+                "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin"
+                ":/usr/sbin:/usr/bin:/sbin:/bin"
+            ),
+            "FSLOUTPUTTYPE": "NIFTI_GZ",
+        },
     )
 
 
 def test_gear_run_create_invalid_volume(cli, setup_create_container):
-    location, tmp_path, _, _ = setup_create_container
-    res = cli.run(
-        f"gear run --prepare --prepare-directory {tmp_path} "
-        f" -v test_invalid_volume_format {location}"
-    )
+    _, location, _, _ = setup_create_container
+    res = cli.run(f"gear run -v test_invalid_volume_format {location}")
     assert res.exit_code == 1
     assert "Volume not in proper format:" in res.stderr
 
 
 def test_gear_run_create_cant_find_image(cli, setup_create_container):
-    location, tmp_path, d_patch, _ = setup_create_container
+    _, location, d_patch, _ = setup_create_container
     d_patch.return_value.containers.create.side_effect = ImageNotFound("")
-    res = cli.run(f"gear run --prepare --prepare-directory {tmp_path} " f"{location}")
+    res = cli.run(f"gear run {location}")
     assert res.exit_code == 1
     assert "Could not find image" in res.stderr
 
 
 def test_gear_run_extra_kwargs(cli, setup_create_container, mocker):
-    location, tmp_path, d_patch, exp_binds = setup_create_container
+    _, location, d_patch, exp_binds = setup_create_container
     mocker.patch("fw_cli.commands.gear.run.dockerpty.start")
     res = cli.run(
-        f"gear run --prepare --prepare-directory {tmp_path} "
-        " -v test:test:ro --interactive --no-rm "
+        f"gear run -v test:test:ro --interactive --no-rm "
         f"--entrypoint /bin/bash {location}"
     )
     exp_binds["test"] = {"bind": "test", "mode": "ro"}
     d_patch.return_value.containers.create.assert_called_once_with(
-        **{
-            "image": "flywheel/dcm2niix:1.2.0_1.0.20201102",
-            "stdin_open": True,
-            "tty": True,
-            "volumes": exp_binds,
-            "entrypoint": "/bin/bash",
-            "environment": {
-                "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
-                "FSLDIR": "/usr/share/fsl/5.0",
-                "PATH": (
-                    "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin"
-                    ":/usr/sbin:/usr/bin:/sbin:/bin"
-                ),
-                "FSLOUTPUTTYPE": "NIFTI_GZ",
-            },
-        }
+        image="flywheel/dcm2niix:1.2.0_1.0.20201102",
+        stdin_open=True,
+        tty=True,
+        volumes=exp_binds,
+        entrypoint="/bin/bash",
+        environment={
+            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
+            "FSLDIR": "/usr/share/fsl/5.0",
+            "PATH": (
+                "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin"
+                ":/usr/sbin:/usr/bin:/sbin:/bin"
+            ),
+            "FSLOUTPUTTYPE": "NIFTI_GZ",
+        },
     )
     assert "Starting container in interactive" in res.stdout
     assert "Exited container" in res.stdout
