@@ -66,10 +66,8 @@ def test_ls_site(api, cli):
     assert request.name == "POST /api/resolve"
     assert request.json == {"path": []}
     assert result.exit_code == 0
-    assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        "grwd          -  1999-12-31 23:59  group\n"
-    )
+    exp = "Perms Size Modified         Name  \ngrwd     - 1999-12-31 23:59 group \n"
+    assert result.stdout == exp
 
 
 def test_ls_group(api, cli):
@@ -81,8 +79,8 @@ def test_ls_group(api, cli):
     assert request.json == {"path": ["group"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        "prwd          -  1999-12-31 23:59  Project\n"
+        "Perms Size Modified         Name    \n"
+        "prwd     - 1999-12-31 23:59 Project \n"
     )
 
 
@@ -97,8 +95,8 @@ def test_ls_group_no_project_perms(api, cli):
     assert request.json == {"path": ["group"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        "p---          -  1999-12-31 23:59  Project\n"
+        "Perms Size Modified         Name    \n"
+        "p---     - 1999-12-31 23:59 Project \n"
     )
 
 
@@ -111,9 +109,9 @@ def test_ls_project(api, cli):
     assert request.json == {"path": ["group", "Project"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        "Srwd          -  1999-12-31 23:59  Subject\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n"
+        "Perms Size Modified         Name     \n"
+        "Srwd     - 1999-12-31 23:59 Subject  \n"
+        ".rwd  512B 1999-12-31 23:59 file.txt \n"
     )
 
 
@@ -126,9 +124,9 @@ def test_ls_subject(api, cli):
     assert request.json == {"path": ["group", "Project", "Subject"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        "srwd          -  1999-12-31 23:59  Session\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n"
+        "Perms Size Modified         Name     \n"
+        "srwd     - 1999-12-31 23:59 Session  \n"
+        ".rwd  512B 1999-12-31 23:59 file.txt \n"
     )
 
 
@@ -141,9 +139,9 @@ def test_ls_session(api, cli):
     assert request.json == {"path": ["group", "Project", "Subject", "Session"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        "arwd          -  1999-12-31 23:59  Acquisition\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n"
+        "Perms Size Modified         Name        \n"
+        "arwd     - 1999-12-31 23:59 Acquisition \n"
+        ".rwd  512B 1999-12-31 23:59 file.txt    \n"
     )
 
 
@@ -158,6 +156,6 @@ def test_ls_acquisition(api, cli):
     }
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms      Size  Modified          Name\n"
-        ".rwd       512B  1999-12-31 23:59  file.txt\n"
+        "Perms Size Modified         Name     \n"
+        ".rwd  512B 1999-12-31 23:59 file.txt \n"
     )

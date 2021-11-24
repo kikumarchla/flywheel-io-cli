@@ -1,6 +1,7 @@
 """Login and logout commands."""
 from pydantic import ValidationError
-from typer import Context, Exit, Option, echo
+from rich import print as rprint
+from typer import Context, Exit, Option
 
 from .. import ENV_PREFIX
 from ..exceptions import Error
@@ -14,9 +15,9 @@ def show_status(ctx: Context, status_option: bool) -> None:
         return
     state = get_state()
     if not state.has_profile:
-        echo("Not logged in")
+        rprint("Not logged in")
     else:
-        echo(f"Logged in to {format_profile(state.profile)}")
+        rprint(f"Logged in to {format_profile(state.profile)}")
     raise Exit()
 
 
@@ -26,12 +27,12 @@ def show_list(ctx: Context, list_option: bool) -> None:
         return
     state = get_state()
     if not state.config.profiles:
-        echo("No login profiles found")
+        rprint("No login profiles found")
     else:
         for profile in state.config.profiles:
             active = profile.name == state.profile_name
             prefix = "*" if active else " "
-            echo(f"{prefix} {format_profile(profile)}")
+            rprint(f"{prefix} {format_profile(profile)}")
     raise Exit()
 
 
@@ -90,7 +91,7 @@ def login(
     elif state.profile != profile:
         state.profile.__dict__.update(profile.__dict__)
     state.save_config()
-    echo(f"Logged in to {format_profile(state.profile)}")
+    rprint(f"Logged in to {format_profile(state.profile)}")
 
 
 def logout(
@@ -107,13 +108,13 @@ def logout(
     if all_ and state.config.profiles:
         state.config.profiles.clear()
         state.save_config()
-        echo("Logged out from all saved profiles")
+        rprint("Logged out from all saved profiles")
     elif state.has_profile:
         state.config.profiles.remove(state.profile)
         state.save_config()
-        echo(f"Logged out from {format_profile(state.profile)}")
+        rprint(f"Logged out from {format_profile(state.profile)}")
     else:
-        echo("Not logged in")
+        rprint("Not logged in")
 
 
 def format_profile(profile: Profile) -> str:

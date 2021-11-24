@@ -10,8 +10,8 @@ from docker.models.containers import Container
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
 from fw_core_client import CoreClient
+from rich import print as rprint
 from rich.table import Table
-from typer import echo
 
 from ...exceptions import Error
 from ...styles import yellow
@@ -64,7 +64,7 @@ def get_docker_container(
     environment: t.Dict[str, t.Any] = None,
 ) -> Container:
     """Helper to build a docker container."""
-    echo("Building docker container")
+    rprint("Building docker container")
     client = docker.from_env()
     # Handle bind mounts
     binds = {}
@@ -110,7 +110,7 @@ def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
     ]
     for (local_p, docker_p) in dirs_to_mount:
         if not local_p.exists():
-            echo(yellow(f"{local_p} does not exist, skipping."))
+            rprint(yellow(f"{local_p} does not exist, skipping."))
             continue
         dirs.append(f"{local_p}:{docker_p}")
     if volumes:

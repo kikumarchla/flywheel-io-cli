@@ -2,24 +2,23 @@
 import re
 import time
 import typing as t
-from collections import defaultdict
 from datetime import datetime
-from functools import partial
 from pathlib import Path
 
-from fw_core_client import ClientError
+from fw_core_client import errors as client_errors
+from rich import print as rprint
 from rich.live import Live
+from rich.table import Table
 from rich.text import Text
-from tabulate import tabulate
-from typer import Argument, Option, echo, style
-from typer.colors import CYAN
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import get_state
-from ..utils import ID_RE, autopager
+from ...styles import cyan, status
+from ..utils import OutputFormat, autopager, format_json, format_yaml, output_arg
 
 
-def create(  # pylint: disable=too-many-arguments
+def create(  # pylint: disable=too-many-arguments, too-many-locals
     url: str = Argument(
         ...,
         help="Storage connection URL",
@@ -51,7 +50,7 @@ def create(  # pylint: disable=too-many-arguments
         help="Wait for the status check to finish before exit",
     ),
 ) -> None:
-    """Register a storage for hosted exports.
+    """Register a storage for hosted imports and exports.
 
     Examples:
     fw-beta admin create storage "s3://bucket?access_key_id=...&secret_access_key=..."
@@ -68,7 +67,7 @@ def create(  # pylint: disable=too-many-arguments
     by configuring the connector to have read/write access to the storage.
     """
     if not label:
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         label = f"Created via CLI at {timestamp}"
 
     payload = {
@@ -88,96 +87,122 @@ def create(  # pylint: disable=too-many-arguments
         payload["url"] = url.replace(match.groups()[0], "").rstrip("? ")
         payload["env"] = {"GS_SERVICE_ACCOUNT_KEY": value}
 
-    # TODO error handling
-    storage = get_state().fw.post("/xfer/storages", json=payload)
-    # TODO display storage note
-    # TODO unify styling to only use rich / console markup
-    # https://rich.readthedocs.io/en/latest/markup.html#syntax
-    if not wait:
-        echo(format_table([storage]))
-    # TODO merge wait / no-wait code-paths after style unification
-    else:  # pragma: no cover
-        text = Text(format_table([storage]))
-        with Live(text, auto_refresh=False) as live:
-            while wait and storage.status_check not in {"success", "failed"}:
-                time.sleep(1)
-                storage = get_state().fw.get(f"/xfer/storages/{storage['_id']}")
-                live.update(Text(format_table([storage])), refresh=True)
+    fw = get_state().fw
+    storage = fw.post("/xfer/storages", json=payload)
+    text = format_storage(storage)
+    with Live(text, auto_refresh=False) as live:
+        status_check = storage.status_check
+        while wait and not status_check in {"success", "failed"}:  # pragma: no cover
+            time.sleep(1)
+            storage = fw.get(f"/xfer/storages/{storage['_id']}")
+            live.update(format_storage(storage), refresh=True)
 
 
-def get(
-    storage: t.Optional[str] = Argument(
+def get(  # pylint: disable=too-many-arguments
+    storage_id: t.Optional[str] = Argument(
         None,
+        metavar="[STORAGE]",
         help="Storage ID to show the details for",
     ),
-    # TODO add filter options [status + TBD]
+    filters: t.Optional[list[str]] = Option(
+        None,
+        "--filter",
+        metavar="EXPR",
+        help="Filter storages using expressions",
+    ),
+    sort: t.Optional[str] = Option(
+        None,
+        metavar="FIELD",
+        help="Sort results by the given field[:order]",
+    ),
+    after_id: t.Optional[str] = Option(
+        None,
+        metavar="ID",
+        help="Page token to show results after",
+    ),
+    limit: int = Option(
+        25,
+        metavar="INT",
+        help="Page limit",
+    ),
+    output: OutputFormat = output_arg,
 ) -> None:
-    """Get a storage by ID or list multiple storages.
+    """List storages or get one by ID.
 
     Examples:
+    fw-beta admin get storages --filter status_check=success
     fw-beta admin get storage <STORAGE>
-    fw-beta admin get storages
     """
-    if storage:
-        if not ID_RE.match(storage):
-            raise Error("Invalid storage id")
+    fw = get_state().fw
+    if storage_id:
         try:
-            storage = get_state().fw.get(f"/xfer/storages/{storage}")
-        except ClientError as exc:
-            if exc.status_code == 404:
-                raise Error("Storage not found") from None
-            raise
-        echo(format_table([storage]))
-    else:
-        # TODO support pagination
-        response = get_state().fw.get("/xfer/storages")
-        if not response.total:
-            echo("Nothing to show")
+            storage = fw.get(f"/xfer/storages/{storage_id}")
+        except client_errors.NotFound:
+            raise Error("Storage not found") from None
+        if output == OutputFormat.text:
+            rprint(format_storage(storage))
+        elif output == OutputFormat.yaml:
+            autopager(format_yaml(storage))
         else:
-            autopager(paginate_storages(response))
+            autopager(format_json(storage))
+        return
+    params: dict = {"limit": limit}
+    if filters:
+        params["filter"] = ",".join(filters)
+    if sort:
+        params["sort"] = sort
+    if after_id:
+        params["after_id"] = after_id
+    response = fw.get("/xfer/storages", params=params)
+    if output == OutputFormat.text:
+        rprint(format_page(response))
+    elif output == OutputFormat.yaml:
+        autopager(format_yaml(response))
+    else:
+        autopager(format_json(response))
 
 
-def paginate_storages(response) -> t.Generator[str, None, None]:
-    """Storage paginator."""
-    header_shown = False
-    while response.count:
-        table = format_table(response.results)
-        lines = table.splitlines()
-        # TODO refactor without header flag + rich text
-        for line in lines[1 if header_shown else 0 :]:
-            header_shown = True
-            yield f"{line}\n"
-        response = get_state().fw.get(
-            "/xfer/storages", params={"after_id": response.next_after_id}
+def delete(
+    storage_id: str = Argument(
+        ...,
+        metavar="STORAGE",
+        help="Storage ID to delete",
+    ),
+) -> None:
+    """Delete a storage by ID."""
+    try:
+        get_state().fw.delete(f"/xfer/storages/{storage_id}")
+    except client_errors.NotFound:
+        raise Error("Storage not found") from None
+    rprint("Storage deleted")
+
+
+def format_storage(storage: dict) -> Table:
+    """Format single storage as text."""
+    table = Table(show_header=False, box=None, padding=(0, 1, 0, 0))
+    table.add_column(style="bold", justify="right")
+    table.add_row("ID", cyan(storage["_id"]))
+    table.add_row("URL", storage["url"])
+    table.add_row("Label", storage["label"])
+    table.add_row("Check", status(storage["status_check"]))
+    if reason := storage.get("status_check_reason"):
+        table.add_row("Reason", reason)
+    if notes := storage.get("notes"):
+        table.add_row("Notes", notes)
+    return table
+
+
+def format_page(page: dict) -> t.Union[Text, Table]:
+    """Format storages page as text."""
+    if not page["results"]:
+        return Text("Nothing to show")
+    header = ["ID", "Type", "Check", "Label"]
+    table = Table(*header, box=None, padding=(0, 1, 0, 0))
+    for storage in page["results"]:
+        table.add_row(
+            cyan(storage["_id"]),
+            storage["config"]["type"],
+            status(storage["status_check"]),
+            storage["label"],
         )
-
-
-# TODO unify styling and coloring (especially statuses)
-# TODO row formatting should be simply f-string-based (only last col not fixed)
-STATUS_CLR = dict(success="green", failed="red")
-STYLES: dict[str, t.Callable] = defaultdict(
-    header=partial(style, underline=True),
-    id=partial(style, fg=CYAN),
-)
-
-
-def format_table(storages) -> str:
-    """Return a list of storages formatted as a table."""
-    headers = ["ID", "Type", "Check", "Label"]
-    return tabulate(
-        (format_row(st) for st in storages),
-        headers=[STYLES["header"](header) for header in headers],
-        tablefmt="plain",
-        colalign=["left"],
-    )
-
-
-def format_row(storage) -> list[str]:
-    """Return the formatted columns for a storage."""
-    status = storage.status_check
-    return [
-        STYLES["id"](storage._id),  # pylint: disable=protected-access
-        storage.config.type,
-        style(status, fg=STATUS_CLR.get(status, "blue")),
-        storage.label,
-    ]
+    return table

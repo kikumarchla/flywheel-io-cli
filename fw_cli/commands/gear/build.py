@@ -8,11 +8,11 @@ from pathlib import Path
 import docker
 import typer
 from docker.errors import APIError
+from rich import print as rprint
 from rich.console import Group
 from rich.live import Live
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress
-from typer import echo
 
 from ...exceptions import Error
 from ...state import get_state
@@ -42,11 +42,11 @@ def gear_build(
     # Validate args
     image, mount_dir, build_args = validate_args(directory, build_arg)
     # Build image
-    echo("Building docker image")
+    rprint("Building docker image")
     im_id = handle_docker(
         image, mount_dir, build_args, pull=pull, rm=rm, cache=cache, debug=state.debug
     )
-    echo(green(f"Built image with id: {im_id}"))
+    rprint(green(f"Built image with id: {im_id}"))
 
 
 def validate_args(
@@ -104,7 +104,7 @@ def handle_docker(  # pylint: disable=too-many-arguments
         if debug:
             for line in stream:
                 if "stream" in line:
-                    echo(line["stream"])
+                    rprint(line["stream"])
                 elif "aux" in line:
                     if "ID" in line["aux"]:
                         image_id = line["aux"]["ID"]

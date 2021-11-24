@@ -2,7 +2,8 @@
 import typing as t
 
 from click.exceptions import ClickException, get_text_stderr
-from typer import Abort, Exit, echo
+from rich.console import Console
+from typer import Abort, Exit
 
 from .styles import red
 
@@ -21,4 +22,5 @@ class Error(ClickException):
         """Show the error message."""
         if file is None:
             file = get_text_stderr()
-        echo(f"{red('Error:')} {self.message}", file=file)
+        console = Console(soft_wrap=True, file=file)
+        console.print(f"{red('Error:')} {self.message}")

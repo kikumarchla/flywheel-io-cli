@@ -1,9 +1,10 @@
 """Patch Click and Typer for customized help texts."""
 import re
 
+import rich
 import typer
 import typer.main
-from click import Command, Group, HelpFormatter, formatting
+from click import Command, Context, Group, HelpFormatter, Option, formatting
 from typer.completion import completion_init
 from typer.core import TyperGroup, _typer_format_options
 
@@ -102,10 +103,31 @@ def wrap_text(  # pylint: disable=unused-argument
     return initial_indent + re.sub(r"\n(\S)", fr"\n{subsequent_indent}\1", text)
 
 
+def get_help_option(self, ctx: Context) -> Option:
+    """Returns the help option object."""
+
+    def show_help(ctx, _, value) -> None:
+        if value and not ctx.resilient_parsing:
+            rich.print(ctx.get_help())
+            ctx.exit()
+
+    return Option(
+        self.get_help_option_names(ctx),
+        is_flag=True,
+        is_eager=True,
+        expose_value=False,
+        callback=show_help,
+        help="Show this message and exit",
+    )
+
+
 Command.get_help = get_help  # type: ignore
+Command.get_help_option = get_help_option  # type: ignore
 Group.list_commands = list_commands  # type: ignore
 HelpFormatter.write_heading = write_heading  # type: ignore
 HelpFormatter.write_dl = write_dl  # type: ignore
 formatting.wrap_text = wrap_text  # type: ignore
 typer.main.get_group = get_group  # type: ignore
 TyperGroup.format_options = typer_format_options  # type: ignore
+
+rich.reconfigure(highlighter=None, soft_wrap=True)

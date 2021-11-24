@@ -54,7 +54,7 @@ def test_export_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_stats_line(STATS)}\n\n"
+        f"{expected_stats_line(STATS)}\n"
         "To watch the export progress run the following command:\n"
         "fw-beta export hosted --show 000000000000000000000000 --wait\n"
     )
@@ -83,7 +83,7 @@ def test_export_with_project_path(cli, api):
     result = cli.run(f"export hosted grp/prj {ID_0}")
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_stats_line(STATS)}\n\n"
+        f"{expected_stats_line(STATS)}\n"
         "To watch the export progress run the following command:\n"
         "fw-beta export hosted --show 000000000000000000000000 --wait\n"
     )
@@ -161,27 +161,6 @@ def export_post(**kwargs):
 
 def expected_stats_line(stats):
     return format_stats_line(ID_0, attrify(stats)).plain
-
-
-def test_list_empty(cli, api):
-    api.add_response("/xfer/exports", {"results": []})
-    result = cli.run("export hosted --list")
-    assert result.exit_code == 0
-    assert result.stdout == "Nothing to show\n"
-
-
-def test_list(cli, api):
-    export_1 = EXP
-    export_2 = EXP.copy()
-    export_2["label"] = "Export 2"
-    api.add_response("/xfer/exports", {"results": [export_1, export_2]})
-    result = cli.run("export hosted --list")
-    assert result.exit_code == 0
-    assert result.stdout == (
-        "ID                        Status    Label\n"
-        "000000000000000000000000  running   Export\n"
-        "000000000000000000000000  running   Export 2\n"
-    )
 
 
 def test_logs(cli, api):

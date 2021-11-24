@@ -8,7 +8,8 @@ import traceback
 from click import ClickException
 from fw_core_client import errors
 from fw_logging import setup_logging
-from typer import Option, echo
+from rich import print as rprint
+from typer import Option
 from typer.completion import show_callback as show_completion
 from typer.core import TyperGroup
 
@@ -33,7 +34,7 @@ def show_version(version_option: bool) -> None:
     """Display the CLI version and exit when using --version."""
     if not version_option:
         return
-    echo(banner)
+    rprint(banner)
     raise Exit()
 
 

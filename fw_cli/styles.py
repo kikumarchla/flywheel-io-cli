@@ -1,29 +1,47 @@
 """Styling shorthands."""
+import typing as t
+from collections import defaultdict
 from functools import partial
 
-from typer import echo, style
+from rich import print as rprint
 
-red = partial(style, fg="red")
-green = partial(style, fg="green")
-yellow = partial(style, fg="yellow")
-blue = partial(style, fg="blue")
-magenta = partial(style, fg="magenta")
-cyan = partial(style, fg="cyan")
 
-bold = partial(style, bold=True)
-underline = partial(style, underline=True)
-reset = partial(style, reset=True)
+def ansi(style: str, text: str) -> str:
+    """Apply style on text."""
+    return f"[{style}]{text}[/]"
+
+
+def ansi_fn(style: str) -> t.Callable:
+    """Return ansi partial with the given style."""
+    return partial(ansi, style)
+
+
+def status(status_: str) -> str:
+    """Colorize status."""
+    clrs: dict[str, str] = defaultdict(lambda: "yellow", success="green", failed="red")
+    return ansi(clrs[status_], status_)
+
+
+red = ansi_fn("red")
+green = ansi_fn("green")
+yellow = ansi_fn("yellow")
+blue = ansi_fn("blue")
+magenta = ansi_fn("magenta")
+cyan = ansi_fn("cyan")
+
+bold = ansi_fn("bold")
+underline = ansi_fn("underline")
 
 
 def header(text: str, thickness: int = 0):
     """Helper to write text with a header under it."""
     num = len(text)
     if thickness == 1:
-        echo(text)
-        echo("*" * num)
+        rprint(text)
+        rprint("*" * num)
     elif thickness == 0:
-        echo(text)
-        echo("-" * num)
+        rprint(text)
+        rprint("-" * num)
     else:  # pragma: no cover
-        echo(text)
-        echo("=" * num)
+        rprint(text)
+        rprint("=" * num)
