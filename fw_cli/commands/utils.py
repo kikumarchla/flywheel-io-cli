@@ -1,4 +1,5 @@
 """Utilities shared across multiple commands."""
+import enum
 import re
 import typing as t
 from collections import defaultdict
@@ -6,10 +7,20 @@ from difflib import get_close_matches
 from itertools import chain, islice
 from shutil import get_terminal_size
 
+import orjson
+import yaml
 from fw_core_client import ClientError
-from typer import echo, echo_via_pager
+from fw_utils import AttrDict
+from rich import get_console
+from rich import print as rprint
+from rich.console import RenderableType
+from rich.pager import SystemPager
+from rich.syntax import Syntax
+from rich.text import Text
+from typer import Option, echo_via_pager
 
 from ..state import get_state
+from ..styles import cyan
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
@@ -19,16 +30,43 @@ ID_RE = re.compile(r"[0-9a-f]{24}")
 FWPath = t.TypeVar("FWPath", str, t.List[str])
 
 
-def autopager(text: t.Union[str, t.Iterable[str]]) -> None:
-    """Automatically use pager based on the terminal height."""
-    if isinstance(text, str):
-        text = (f"{line}\n" for line in text.split("\n"))
-    term_height = get_terminal_size()[1]
-    head = list(islice(text, term_height))
-    if len(head) < term_height - 1:
-        echo("".join(head).rstrip())
-    else:
-        echo_via_pager(chain(head, text))  # pragma: no cover
+class OutputFormat(str, enum.Enum):
+    """Output formats."""
+
+    text = "text"
+    json = "json"
+    yaml = "yaml"
+
+
+output_arg: OutputFormat = Option(
+    "text",
+    "-o",
+    "--output",
+    metavar="FMT",
+    show_default=False,
+    help=f"Output format  [{cyan('text')}|json|yaml]",
+)
+
+
+def format_json(data: dict) -> t.Union[Text, Syntax]:
+    """Format dict as json string with colors if terminal."""
+    text = orjson.dumps(data, option=orjson.OPT_INDENT_2).decode()
+    console = get_console()
+    if console.is_terminal:  # pragma: no cover
+        return Syntax(text, "json", theme="ansi_dark", word_wrap=True)
+    return Text(text)
+
+
+def format_yaml(data: dict) -> t.Union[Text, Syntax]:
+    """Format dict as yaml string with colors if terminal."""
+    text = yaml.safe_dump(data)
+    console = get_console()
+    if console.is_terminal:  # pragma: no cover
+        return Syntax(text, "yaml", theme="ansi_dark", word_wrap=True)
+    return Text(text)
+
+
+yaml.SafeDumper.add_representer(AttrDict, yaml.SafeDumper.represent_dict)
 
 
 class Node:
@@ -135,3 +173,40 @@ def get_matches(
             break
         matches.extend(get_close_matches(name, candidate_map, n=20, cutoff=cutoff))
     return [candidate_map[c] for c in matches]
+
+
+def autopager(text: t.Union[str, t.Iterable[str], RenderableType]) -> None:
+    """Automatically use pager based on the terminal height."""
+    console = get_console()
+    # use rich pager if text is a rich renderable object
+    if hasattr(text, "__rich_console__"):
+        with console.pager(pager=AutoPager(), styles=True):
+            console.print(text)
+        return
+    if isinstance(text, str):  # pragma: no cover
+        text = map(lambda l: f"{l}\n", text.splitlines())
+    text = t.cast(t.Iterable[str], text)
+    term_height = get_terminal_size()[1]
+    head = list(islice(text, term_height))
+    if len(head) < term_height - 1:
+        rprint("".join(head).rstrip())
+    else:  # pragma: no cover
+
+        def to_ansi(text: str):
+            """Convert rich styles to ansi."""
+            # pylint: disable=protected-access
+            segments = list(console.render_str(text).render(console))
+            return console._render_buffer(segments)
+
+        echo_via_pager(map(to_ansi, chain(head, text)))
+
+
+class AutoPager(SystemPager):
+    """Use system pager as needed based on terminal height."""
+
+    def show(self, content: str) -> None:
+        """Use the same pager used by pydoc if content does not fit in terminal."""
+        if content.count("\n") > get_terminal_size()[1] - 1:  # pragma: no cover
+            super().show(content)
+        else:
+            rprint(content.strip("\n"))

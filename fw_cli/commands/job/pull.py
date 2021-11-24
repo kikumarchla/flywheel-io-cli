@@ -7,8 +7,9 @@ from typing import Any, Dict, Optional
 
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from fw_core_client import ClientError, CoreClient, ServerError
+from rich import print as rprint
 from rich.progress import Progress, TaskID
-from typer import Argument, echo
+from typer import Argument
 
 from ...exceptions import Error
 from ...state import get_state
@@ -26,7 +27,7 @@ def pull(  # pylint: disable=too-many-locals
     if not state.profile.is_admin:
         raise Error("Job pull requires site-admin privileges!")
 
-    echo(f"Getting job {job_id}")
+    rprint(f"Getting job {job_id}")
     # Get the job
     job = state.fw.get(f"/jobs/{job_id}")
 
@@ -42,9 +43,9 @@ def pull(  # pylint: disable=too-many-locals
     input_dir = root_dir / "input"
     input_map_f = root_dir / ".input_map.json"
     input_map = {}
-    echo(f"Pulling manifest for {gear.name}")
+    rprint(f"Pulling manifest for {gear.name}")
     manifest = pull_config(state.fw, job, root_dir)
-    echo("Pulling job inputs")
+    rprint("Pulling job inputs")
     with Progress() as progress:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = {}
@@ -69,7 +70,7 @@ def pull(  # pylint: disable=too-many-locals
 
     with open(input_map_f, "w", encoding="utf-8") as fp:
         json.dump(input_map, fp)
-    echo("Writing run.sh script for docker command")
+    rprint("Writing run.sh script for docker command")
     write_run_sh(
         root_dir,
         manifest.get_docker_image_name_tag(),

@@ -2,15 +2,15 @@
 import datetime
 import re
 import typing as t
-from functools import partial
 
 from fw_utils import hrsize
 from memoization import cached
 from pydantic import BaseModel
-from tabulate import tabulate
-from typer import Argument, Option, echo, style
-from typer.colors import BLUE, GREEN, RED, YELLOW
+from rich import print as rprint
+from rich.table import Column, Table
+from typer import Argument, Option
 
+from .. import styles
 from ..state import get_state
 from .utils import autopager
 
@@ -89,9 +89,8 @@ def ls(
     path_list = path.replace("fw://", "").split("/") if path else []
     nodes = sorted(resolve(path_list, exhaustive=exhaustive))
     if not nodes:
-        echo("Nothing to show")
+        rprint("Nothing to show")
     else:
-        # TODO non-interactive?
         autopager(format_table(nodes))
 
 
@@ -158,29 +157,31 @@ def get_actions(role_id: str) -> t.Set[str]:
 
 
 SPACER = "-"
-STYLES = dict(
-    header=partial(style, underline=True),
-    perm_t=partial(style, bold=True, fg=BLUE),
-    perm_t_alt=partial(style, bold=True),
-    perm_r=partial(style, bold=True, fg=GREEN),
-    perm_w=partial(style, bold=True, fg=YELLOW),
-    perm_d=partial(style, bold=True, fg=RED),
-    size=partial(style, fg=GREEN, bold=True),
-    unit=partial(style, fg=GREEN),
-    modified=partial(style, fg=BLUE),
-    container=partial(style, bold=True, fg=BLUE),
+STYLES: t.Dict[str, t.Callable] = dict(
+    perm_t=styles.ansi_fn("bold blue"),
+    perm_t_alt=styles.bold,
+    perm_r=styles.ansi_fn("bold green"),
+    perm_w=styles.ansi_fn("bold yellow"),
+    perm_d=styles.ansi_fn("bold red"),
+    size=styles.ansi_fn("bold green"),
+    unit=styles.green,
+    modified=styles.blue,
+    container=styles.ansi_fn("bold blue"),
 )
 
 
-def format_table(nodes: t.List[Node]) -> str:
+def format_table(nodes: t.List[Node]) -> Table:
     """Return a list of nodes formatted as a table."""
-    headers = ["Perms", "Size", "Modified", "Name"]
-    return tabulate(
-        (format_node(node) for node in nodes),
-        headers=[STYLES["header"](header) for header in headers],
-        tablefmt="plain",
-        colalign=("left", "right"),
-    )
+    header: t.List[t.Union[str, Column]] = [
+        "Perms",
+        Column("Size", justify="right"),
+        "Modified",
+        "Name",
+    ]
+    table = Table(*header, box=None, padding=(0, 1, 0, 0))
+    for node in nodes:
+        table.add_row(*format_node(node))
+    return table
 
 
 def format_node(node: Node) -> t.List[str]:

@@ -7,7 +7,8 @@ from pathlib import Path
 import docker
 from docker.types.daemon import CancellableStream
 from flywheel_gear_toolkit.utils.manifest import Manifest
-from typer import Argument, Option, echo
+from rich import print as rprint
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...styles import green, yellow
@@ -46,7 +47,7 @@ def gear_update_env(
     manifest, manifest_file, blocklist = validate_args(path.resolve(), block)
     # Docker client
     client = docker.from_env()
-    echo("Running command `printenv` inside container")
+    rprint("Running command `printenv` inside container")
     env_gen: CancellableStream = client.containers.run(  # type: ignore
         image=manifest.get_docker_image_name_tag(),
         entrypoint="printenv",
@@ -54,7 +55,7 @@ def gear_update_env(
         stderr=False,
         stream=True,
     )
-    echo("Handling environment variables")
+    rprint("Handling environment variables")
     handle_env(env_gen, manifest, manifest_file, blocklist, dry_run)
 
 
@@ -104,7 +105,7 @@ def handle_env(
                 docker_env[key] = val
         except (UnicodeDecodeError, ValueError):
             log.debug(f"Could not parse {env}", exc_info=True)
-            echo(yellow(f"Could not parse {env}, skipping."))
+            rprint(yellow(f"Could not parse {env}, skipping."))
 
     # If manifest already has some environment keys in it, keep those
     existing_env = dict(manifest.environment)
@@ -116,4 +117,4 @@ def handle_env(
     else:
         res_str = "Successfully wrote environment to Manifest: "
         manifest.to_json(str(manifest_file.resolve()))
-    echo(green(res_str))
+    rprint(green(res_str))

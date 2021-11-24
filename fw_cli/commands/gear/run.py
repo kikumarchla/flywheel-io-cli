@@ -10,7 +10,8 @@ import dockerpty
 from docker.errors import APIError
 from flywheel_gear_toolkit.utils.config import Config
 from flywheel_gear_toolkit.utils.manifest import Manifest
-from typer import Argument, Option, echo
+from rich import print as rprint
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...styles import green, red, yellow
@@ -110,30 +111,30 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     env = manifest.environment
     populate_inputs(location, config, manifest, gear_dir)
     if prepare:
-        echo(green(f"Success! Prepared gear structure in {gear_dir}"))
+        rprint(green(f"Success! Prepared gear structure in {gear_dir}"))
         return
-    echo("Dumping run command in run.sh")
+    rprint("Dumping run command in run.sh")
     write_run_sh(gear_dir, image, vols, rm, interactive, entrypoint, env)
-    echo(f"Creating container from {image}")
+    rprint(f"Creating container from {image}")
     client = docker.from_env()
     container = get_docker_container(image, interactive, entrypoint, vols, env)
     try:
         if interactive:
-            echo(green("Starting container in interactive mode."))
+            rprint(green("Starting container in interactive mode."))
             dockerpty.start(client.api, container.id)
-            echo("Exited container")
+            rprint("Exited container")
         else:
-            echo(green("Running container."))
+            rprint(green("Running container."))
             container.start()
-            echo(f"{'-'*10} Docker output {'-'*10}")
+            rprint(f"{'-'*10} Docker output {'-'*10}")
             for line in container.logs(stream=True):
                 # Replace unicode decode errors with U+FFFD
                 #   https://docs.python.org/3/library/codecs.html#error-handlers
-                echo(line.decode(errors="replace").strip("\r\n"))
-            echo(f"{'-'*10} End docker output {'-'*10}")
+                rprint(line.decode(errors="replace").strip("\r\n"))
+            rprint(f"{'-'*10} End docker output {'-'*10}")
             container.stop()
         if rm:
-            echo("Removing container")
+            rprint("Removing container")
             container.remove()
     except APIError as exc:
         log.debug("Unhandled docker exception", exc_info=True)
@@ -156,7 +157,7 @@ def populate_target(
         target = Path(
             f"/tmp/gear/{manifest.name}_{manifest.version}"  # type:ignore
         )
-    echo(f"Building gear structure in {target}.")
+    rprint(f"Building gear structure in {target}.")
     target.mkdir(parents=True, exist_ok=True)
     for path in ["input", "output", "work"]:
         new_dir = target / path
@@ -175,7 +176,7 @@ def populate_inputs(  # pylint: disable=too-many-locals
     location: Path, config: Config, manifest: Manifest, target: Path
 ) -> None:
     """Perform setup actions."""
-    echo("Populating inputs.")
+    rprint("Populating inputs.")
     input_map = {}
     input_map_f = (location / ".input_map.json").resolve()
     try:
@@ -186,7 +187,7 @@ def populate_inputs(  # pylint: disable=too-many-locals
             "Could not find input map, inputs won't be populated. If you want "
             "to use inputs, try adding them with `gear config`"
         )
-        echo(yellow(msg))
+        rprint(yellow(msg))
         return
     for key, val in manifest.inputs.items():  # type: ignore
         # Loop through manifest inputs, if defined in config should
@@ -205,7 +206,7 @@ def populate_inputs(  # pylint: disable=too-many-locals
                     f"Found file input with source path: {source}, "
                     f"copying to destination: {dest}"
                 )
-                echo(green(msg))
+                rprint(green(msg))
                 try:
                     shutil.copy(source, dest)
                 except shutil.SameFileError:  # pragma: no cover
@@ -216,11 +217,11 @@ def populate_inputs(  # pylint: disable=too-many-locals
                         f"Couldn't copy input {key}: {file_name}"
                         " please ensure it exists."
                     )
-                    echo(red(msg))
+                    rprint(red(msg))
                     log.debug(msg, exc_info=True)
             else:
                 msg = (
                     f"Local path for input {key} not found. "
                     f"Try adding with `gear config --{key} <path>"
                 )
-                echo(yellow(msg))
+                rprint(yellow(msg))

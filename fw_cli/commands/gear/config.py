@@ -8,7 +8,8 @@ import typing as t
 from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config
-from typer import Argument, Exit, Option, echo
+from rich import print as rprint
+from typer import Argument, Exit, Option
 
 from ...exceptions import Error
 from ...styles import green, header, yellow
@@ -53,9 +54,9 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             raise Error(f"A manifest is required in directory {path}")
         saved = save_backup(path / "config.json")
         if saved:
-            echo(f"Config already exists, saved backup config to {saved.name}")
+            rprint(f"Config already exists, saved backup config to {saved.name}")
         config = Config.default_config_from_manifest(manifest)
-        echo(green("Config generated"))
+        rprint(green("Config generated"))
 
     if show:
         manifest = validate_manifest(path, err=False)
@@ -68,15 +69,15 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         header("Available options:", thickness=1)
         header("Inputs:")
         for name, val in manifest.inputs.items():
-            echo(format_val(name, val, term_width))
+            rprint(format_val(name, val, term_width))
         header("Config: ")
         for name, val in manifest.config.items():
-            echo(format_val(name, val, term_width))
+            rprint(format_val(name, val, term_width))
         raise Exit()
 
     # Try to load config if not just generated
     if not config:
-        echo("Loading config.json")
+        rprint("Loading config.json")
         config = validate_config(path)
 
     if input_items:
@@ -91,21 +92,21 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
 
             # Allow adding api-key without manifest.
             if name in ["api_key", "api-key"]:
-                echo(f"Setting api-key input in {config._path}")  # type: ignore
+                rprint(f"Setting api-key input in {config._path}")  # type: ignore
                 config.add_input("api-key", val, type_="api-key")  # type: ignore
                 continue
             # Need manifest to update other inputs
             if not manifest:
                 msg = f"Need manifest in current dir to update input {name}. Skipping"
-                echo(yellow(msg))
+                rprint(yellow(msg))
                 continue
             if name not in manifest.inputs:
-                echo(yellow(f"Input '{name}' not in manifest, skipping."))
+                rprint(yellow(f"Input '{name}' not in manifest, skipping."))
                 continue
-            echo(f"Adding input {name} at {str(val)}")
+            rprint(f"Adding input {name} at {str(val)}")
             base = manifest.inputs.get(name, {}).get("base", "file")
             try:
-                echo(f"Setting {name} input in {config._path}")  # type: ignore
+                rprint(f"Setting {name} input in {config._path}")  # type: ignore
                 config.add_input(name, str(val), type_=base)  # type: ignore
             except ValueError as err:
                 raise Error(str(err))
@@ -124,20 +125,20 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
                 )
             if not manifest:
                 msg = f"Need manifest in current dir to update config {name}. Skipping"
-                echo(yellow(msg))
+                rprint(yellow(msg))
                 continue
             if not manifest.config.get(name):
                 msg = f"Config value {name} not present in manifest. Not setting."
-                echo(yellow(msg))
+                rprint(yellow(msg))
                 continue
             msg = f"Setting {name} config value in {config._path}"  # type: ignore
-            echo(green(msg))
+            rprint(green(msg))
             conf_update[name] = val
         config.update_config(conf_update)  # type: ignore
     if config:
         write_path = (path / "config.json").resolve()
         config.to_json(write_path)
-        echo(green(f"Config written to {write_path}"))
+        rprint(green(f"Config written to {write_path}"))
 
 
 def format_val(name: str, val: t.Dict[str, str], term_width: int) -> str:

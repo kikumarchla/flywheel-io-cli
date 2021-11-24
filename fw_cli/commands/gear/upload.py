@@ -6,6 +6,7 @@ from pathlib import Path
 
 import docker
 from fw_core_client import ClientError, ServerError
+from rich import print as rprint
 from rich.progress import (
     BarColumn,
     DownloadColumn,
@@ -18,7 +19,7 @@ from rich.progress import (
     TransferSpeedColumn,
 )
 from rich.table import Column, Table
-from typer import Argument, Option, echo
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import State, get_state
@@ -99,7 +100,7 @@ def add_gear(state: State, src_image: str, gear_doc: t.Dict) -> None:
     gear_name = gear_doc["gear"]["name"]
     version = gear_doc["gear"]["version"]
     dst_gear = f"{domain}/{gear_name}"
-    echo(f"Tagging image locally as {dst_gear}:{version}")
+    rprint(f"Tagging image locally as {dst_gear}:{version}")
     image = d_client.images.get(src_image)
     image.tag(dst_gear, tag=version)
     image.reload()
@@ -113,7 +114,7 @@ def add_gear(state: State, src_image: str, gear_doc: t.Dict) -> None:
         }
     )
     # 3: Get permission to push
-    echo("Getting permission to push image...")
+    rprint("Getting permission to push image...")
     try:
         ticket = state.fw.post("/gears/prepare-add", json=gear_doc)
     except (ServerError, ClientError) as exc:
@@ -121,14 +122,14 @@ def add_gear(state: State, src_image: str, gear_doc: t.Dict) -> None:
             raise Error("Gear already exists") from exc
         raise Error(f"Unhandled error: {exc}") from exc
     # 4: Log into docker
-    echo(f"Logging into docker registry {state.fw.config.baseurl}/v2")
+    rprint(f"Logging into docker registry {state.fw.config.baseurl}/v2")
     d_client.login(
         registry=f"{state.fw.config.baseurl}/v2",
         username=state.profile.id,
         password=state.profile.api_key,
     )
     # 5: Push image
-    echo(f"Uploading {dst_gear}:{version} to Docker registry...")
+    rprint(f"Uploading {dst_gear}:{version} to Docker registry...")
     try:
         stream = d_client.images.push(dst_gear, tag=version, stream=True, decode=True)
         digest = render_docker_push(stream)
@@ -137,7 +138,7 @@ def add_gear(state: State, src_image: str, gear_doc: t.Dict) -> None:
     except docker.errors.APIError as exc:
         raise Error(f"Unhandled error pushing image {exc}") from exc
     # 6: Register gear
-    echo(f"Registering {dst_gear}:{version} on server...")
+    rprint(f"Registering {dst_gear}:{version} on server...")
     try:
         res = state.fw.post(
             "/gears/save",
@@ -152,7 +153,7 @@ def add_gear(state: State, src_image: str, gear_doc: t.Dict) -> None:
             "You should now see your gear in "
             "the Flywheel web interface or find it with `job list-gears`"
         )
-        echo(green(msg))
+        rprint(green(msg))
     except (ClientError, ServerError) as exc:
         raise Error(f"Unhandled error occured saving gear {exc}") from exc
 

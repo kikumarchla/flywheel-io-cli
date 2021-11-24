@@ -2,7 +2,8 @@
 import logging
 
 from fw_core_client import ClientError, ServerError
-from typer import Argument, Exit, Option, confirm, echo
+from rich import print as rprint
+from typer import Argument, Exit, Option, confirm
 
 from ...exceptions import Error
 from ...state import get_state
@@ -23,7 +24,7 @@ def job_retry(
     state = get_state()
     try:
         j_id = state.fw.post(f"/jobs/{job_id}/retry")
-        echo(f"Job {job_id} retried with job id: {j_id.id}")
+        rprint(f"Job {job_id} retried with job id: {j_id.id}")
         raise Exit()
     except (ClientError, ServerError) as exc:
         if exc.status_code == 403:
@@ -32,7 +33,7 @@ def job_retry(
             raise
     msg = "Job already retried, "
     if force:
-        echo(msg + "creating a new job with identical configuration.")
+        rprint(msg + "creating a new job with identical configuration.")
         proceed = True
     else:
         proceed = confirm(msg + "create a new job with identical configuration?")
@@ -55,4 +56,4 @@ def job_retry(
                 "tags": job.tags,
             },
         )
-        echo(f"Job successfully retried with id {resp.id}")
+        rprint(f"Job successfully retried with id {resp.id}")

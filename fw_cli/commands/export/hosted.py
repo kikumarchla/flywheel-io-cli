@@ -7,32 +7,17 @@ from functools import partial
 
 from fw_core_client import errors as client_errors
 from fw_utils import hrsize, hrtime
+from rich import print as rprint
 from rich.console import Group
 from rich.live import Live
 from rich.progress_bar import ProgressBar
 from rich.text import Text
-from tabulate import tabulate
-from typer import Context, Exit, Option, echo, echo_via_pager, style
-from typer.colors import CYAN
+from typer import Context, Exit, Option
 
 from ...exceptions import Error
 from ...state import get_state
-from ..utils import ID_RE, lookup_project
+from ..utils import ID_RE, autopager, lookup_project
 from . import args
-
-
-def list_exports(ctx: Context, list_option: bool):
-    """List running exports."""
-    if not list_option or ctx.resilient_parsing:
-        return
-    params = {"status": "running"}
-    # TODO support pagination
-    exports = get_state().fw.get("/xfer/exports", params=params).results
-    if not exports:
-        echo("Nothing to show")
-    else:
-        echo_via_pager(format_table(exports))
-    raise Exit()
 
 
 def show_export(ctx: Context, export_id: t.Optional[str]) -> None:
@@ -52,9 +37,9 @@ def show_export_logs(ctx: Context, export_id: t.Optional[str]) -> None:
         log_url = fw.get(f"/xfer/exports/{export_id}/logs").url
         headers = {"Authorization": None}
         with fw.get(log_url, headers=headers, stream=True) as resp:
-            echo_via_pager(map(lambda l: f"{l.decode()}\n", resp.iter_lines()))
+            autopager(map(lambda l: f"{l.decode()}\n", resp.iter_lines()))
     except client_errors.NotFound:
-        echo("Nothing to show")
+        rprint("Nothing to show")
     raise Exit()
 
 
@@ -115,13 +100,6 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         is_eager=True,
         help="Wait for the export to finish before exit",
     ),
-    list_: bool = Option(
-        False,
-        "--list",
-        callback=list_exports,
-        show_default=False,
-        help="List currently running exports",
-    ),
     cancel: t.Optional[str] = Option(
         None,
         "--cancel",
@@ -173,7 +151,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
     export_id = response["_id"]
     show_export_progress(export_id, wait=wait)
     if not wait:
-        echo(
+        rprint(
             "\nTo watch the export progress run the following command:\n"
             f"fw-beta export hosted --show {export_id} --wait"
         )
@@ -232,30 +210,3 @@ def format_stats_line(export_id: str, stats: t.Any) -> Text:
         speed = f"{hrsize(stats.bytes_per_sec)}/s"
         parts.append(f"{speed:>8}")
     return Text.assemble(*parts, no_wrap=True)  # type: ignore
-
-
-STYLES: dict[str, t.Callable] = dict(
-    header=partial(style, underline=True),
-    id=partial(style, fg=CYAN),
-    status=lambda st: style(st, fg=STATUS_CLR[st], bold=True),
-)
-
-
-def format_table(exports) -> str:
-    """Return a list of exports formatted as a table."""
-    headers = ["ID", "Status", "Label"]
-    return tabulate(
-        (format_row(export) for export in exports),
-        headers=[STYLES["header"](header) for header in headers],
-        tablefmt="plain",
-        colalign=["left"],
-    )
-
-
-def format_row(export) -> list[str]:
-    """Return the formatted columns for an export."""
-    return [
-        STYLES["id"](export._id),  # pylint: disable=protected-access
-        STYLES["status"](export.status),
-        export.label,
-    ]
