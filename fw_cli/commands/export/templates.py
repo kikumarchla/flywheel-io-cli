@@ -163,7 +163,7 @@ class Template(BaseModel):
     )
 
     unzip: bool = Field(
-        True,
+        False,
         title="Extract zipped files when exporting",
     )
 

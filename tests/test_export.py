@@ -2,9 +2,7 @@
 import re
 
 import pytest
-from fw_utils import assert_like, attrify
-
-from fw_cli.commands.export.hosted import format_stats_line
+from fw_utils import assert_like, attrify, hrsize, hrtime
 
 ID_0 = "000000000000000000000000"
 ID_1 = "000000000000000000000001"
@@ -14,7 +12,7 @@ PRJ = {"_id": ID_0, "label": "Project"}
 EXP = {"_id": ID_0, "label": "Export", "status": "running"}
 STATS = {
     "status": "running",
-    "completed_bytes": 0,
+    "completed_bytes": 5,
     "total_bytes": 10,
     "total_time": 10,
     "bytes_per_sec": 10,
@@ -54,7 +52,7 @@ def test_export_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_stats_line(STATS)}\n"
+        f"{expected_output(STATS)}\n"
         "To watch the export progress run the following command:\n"
         "fw-beta export hosted --show 000000000000000000000000 --wait\n"
     )
@@ -83,7 +81,7 @@ def test_export_with_project_path(cli, api):
     result = cli.run(f"export hosted grp/prj {ID_0}")
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_stats_line(STATS)}\n"
+        f"{expected_output(STATS)}\n"
         "To watch the export progress run the following command:\n"
         "fw-beta export hosted --show 000000000000000000000000 --wait\n"
     )
@@ -92,7 +90,16 @@ def test_export_with_project_path(cli, api):
 def test_export_show(cli):
     result = cli.run(f"export hosted --show {ID_0}")
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_stats_line(STATS)
+    assert result.stdout.strip() == expected_output(STATS)
+
+
+def test_export_show_with_stage(cli, api):
+    stats_resp = STATS.copy()
+    stats_resp["stage"] = "processing_items"
+    api.add_response(f"/xfer/exports/{ID_0}/stats", stats_resp, method="GET")
+    result = cli.run(f"export hosted --show {ID_0}")
+    assert result.exit_code == 0
+    assert result.stdout.strip() == expected_output(stats_resp)
 
 
 def test_export_show_failed(cli, api):
@@ -101,7 +108,7 @@ def test_export_show_failed(cli, api):
     api.add_response(f"/xfer/exports/{ID_0}/stats", stats_resp, method="GET")
     result = cli.run(f"export hosted --show {ID_0}")
     assert result.exit_code == 1
-    assert result.stdout.strip() == expected_stats_line(stats_resp)
+    assert result.stdout.strip() == expected_output(stats_resp)
 
 
 def test_export_cancel(cli, api):
@@ -114,7 +121,7 @@ def test_export_cancel(cli, api):
     api.add_response(f"/xfer/exports/{ID_0}/cancel", EXP, method="POST")
     result = cli.run(f"export hosted --cancel {ID_0}")
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_stats_line(stats_resp)
+    assert result.stdout.strip() == expected_output(stats_resp)
 
 
 def test_export_template_path_escape_curly(cli, api):
@@ -159,10 +166,6 @@ def export_post(**kwargs):
     return kwargs
 
 
-def expected_stats_line(stats):
-    return format_stats_line(ID_0, attrify(stats)).plain
-
-
 def test_logs(cli, api):
     def logs_redirect_cb():
         return "src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n", 200
@@ -180,3 +183,23 @@ def test_logs_not_raises_when_no_logs_available(cli, api):
     result = cli.run(f"export hosted --logs {ID_0}")
     assert result.exit_code == 0
     assert result.stdout.strip() == "Nothing to show"
+
+
+def expected_output(stats):
+    stats = attrify(stats)
+    id_line_parts = [f"Export {ID_0}"]
+    stage = stats.get("stage")
+    if stage:
+        id_line_parts.append(f"- {stage.replace('_', ' ')} ...")
+    cb, tb = stats.completed_bytes, stats.total_bytes
+    c_bar = int((50 / (tb or 1)) * (cb or 0))
+    pbar_parts = [f"{stats.status:<10}", f"{'━'*c_bar:<50}"]
+    if stats.total_time is not None:
+        pbar_parts.append(f"{hrtime(stats.total_time):>8}")
+    if cb is not None and tb is not None:
+        cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
+        pbar_parts.append(f"{cb_tb:>10}")
+    if stats.bytes_per_sec is not None:
+        speed = f"{hrsize(stats.bytes_per_sec)}/s"
+        pbar_parts.append(f"{speed:>8}")
+    return f"{' '.join(id_line_parts)}\n{' '.join(pbar_parts)}"

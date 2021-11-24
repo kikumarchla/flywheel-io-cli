@@ -1,19 +1,21 @@
 """Hosted export using the xfer API."""
 import time
 import typing as t
-from collections import defaultdict
 from datetime import datetime
 from functools import partial
 
 from fw_core_client import errors as client_errors
-from fw_utils import hrsize, hrtime
+from fw_utils import AttrDict, hrsize, hrtime
 from rich import print as rprint
 from rich.console import Group
 from rich.live import Live
 from rich.progress_bar import ProgressBar
+from rich.spinner import Spinner
+from rich.table import Table
 from rich.text import Text
 from typer import Context, Exit, Option
 
+from ... import styles
 from ...exceptions import Error
 from ...state import get_state
 from ..utils import ID_RE, autopager, lookup_project
@@ -157,56 +159,61 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         )
 
 
-STATUS_CLR: dict[str, str] = defaultdict(
-    lambda: "blue",
-    canceled="yellow",
-    success="green",
-    failed="red",
-)
+is_final = lambda st: st in {"success", "failed", "canceled"}
 
 
 def show_export_progress(export_id: str, wait: bool = False) -> None:
     """Display and or wait progress of an export."""
     get_stats = lambda: get_state().fw.get(f"/xfer/exports/{export_id}/stats")
-    is_final = lambda st: st in {"success", "failed", "canceled"}
-    pbar = partial(ProgressBar, complete_style="bar.finished")
 
-    def details(stats):
-        # TODO add task info
-        st_ln = format_stats_line(export_id, stats)
-        yield st_ln
-        # show progressbar if feasible
-        cb, tb = stats.completed_bytes, stats.total_bytes
-        if not wait or is_final(stats.status) or cb is None or tb is None:
-            return
-        yield pbar(width=len(st_ln), completed=cb, total=(tb or 1))  # pragma: no cover
+    def format_lines(stats):
+        yield format_id_line(export_id, stats)
+        yield format_progress_bar_line(stats, wait=wait)
 
     stats = get_stats()
-    with Live(Group(*details(stats)), auto_refresh=False) as live:
+    with Live(Group(*format_lines(stats)), refresh_per_second=20) as live:
         while wait and not is_final(stats.status):  # pragma: no cover
-            time.sleep(5)
+            time.sleep(1)
             stats = get_stats()
-            live.update(Group(*details(stats)), refresh=True)
+            live.update(Group(*format_lines(stats)), refresh=True)
     if stats.status == "failed":
-        raise Exit(code=1)
+        raise Error(stats.status_reason)
 
 
-def format_stats_line(export_id: str, stats: t.Any) -> Text:
-    """Format export stats line."""
-    hstatus = stats.status.replace("_", " ")
-    parts = [
+def format_id_line(export_id: str, stats: AttrDict) -> Text:
+    """Format line with export id and stage."""
+    parts: t.Any = [
         ("Export", "bold"),
         (f" {export_id}", "cyan"),
-        " -",
-        (f" {hstatus:<20}", f"bold {STATUS_CLR[stats.status]}"),
     ]
+    if stats.get("stage"):
+        parts.append(f" - {stats.stage.replace('_', ' ')} ...")
+    return Text.assemble(*parts, no_wrap=True)
+
+
+def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
+    """Format line with progress bar."""
+    pbar = partial(ProgressBar, complete_style="bar.finished")
+    cols: t.Any = []
+    # show spinner if status is not final
+    if wait and not is_final(stats.status):  # pragma: no cover
+        cols.append(Spinner("dots"))
+    # show status
+    cols.append(Text(f"{stats.status:<10}", f"bold {styles.status(stats.status)}"))
+    # show progress bar
+    cb, tb = stats.completed_bytes, stats.total_bytes
+    cols.append(pbar(width=50, completed=(cb or 0), total=(tb or 1)))
+    # show total time if available
     if total_time := stats.total_time:
-        parts.append(f"{hrtime(total_time):>8}")
-    completed, total = stats.completed_bytes, stats.total_bytes
-    if completed is not None and total is not None:
-        cb_tb = f"{hrsize(completed)}/{hrsize(total)}"
-        parts.append(f"{cb_tb:>10}")
+        cols.append(Text(f"{hrtime(total_time):>8}"))
+    # show completed/total if available
+    if cb is not None and tb is not None:
+        cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
+        cols.append(Text(f"{cb_tb:>10}"))
+    # show speed if available
     if stats.bytes_per_sec is not None:
         speed = f"{hrsize(stats.bytes_per_sec)}/s"
-        parts.append(f"{speed:>8}")
-    return Text.assemble(*parts, no_wrap=True)  # type: ignore
+        cols.append(Text(f"{speed:>8}"))
+    grid = Table.grid(padding=(0, 1))
+    grid.add_row(*cols)
+    return grid

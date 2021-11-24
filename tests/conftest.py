@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import rich
 import yaml
 from typer.testing import CliRunner
 
@@ -46,6 +47,7 @@ def env(app_dir, mocker):
         LC_ALL="C.UTF-8",
         FW_CLI_INSTALL_DIR=str(app_dir),
         FW_CLI_DEBUG="true",
+        COLUMNS="100",
     )
     return mocker.patch.dict(os.environ, env, clear=True)
 
@@ -99,5 +101,5 @@ class FWRunner(CliRunner):
 
     def run(self, cmd, **kwargs):
         kwargs.setdefault("catch_exceptions", False)
-        kwargs.setdefault("terminal_width", 80)
+        rich.reconfigure(highlighter=None, soft_wrap=True)
         return self.invoke(fw, args=shlex.split(cmd), prog_name="fw", **kwargs)
