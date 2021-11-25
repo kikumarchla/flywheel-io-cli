@@ -64,14 +64,14 @@ def test_export_with_include_exclude(cli, api):
     assert result.exit_code == 0
     include = ["subject.label=~a", "session.label=b"]
     exclude = ["acquisition.label!=c"]
-    expected = export_post(templates=[{"include": include, "exclude": exclude}])
+    expected = export_post(rules=[{"include": include, "exclude": exclude}])
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_with_extra_template(cli, api):
-    result = cli.run(f"{EXPORT_CMD} --template 'level: subject'")
+def test_export_with_extra_rule(cli, api):
+    result = cli.run(f"{EXPORT_CMD} --rule 'level: subject'")
     assert result.exit_code == 0
-    expected = export_post(templates=[{}, {"level": "subject"}])
+    expected = export_post(rules=[{}, {"level": "subject"}])
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
@@ -124,17 +124,17 @@ def test_export_cancel(cli, api):
     assert result.stdout.strip() == expected_output(stats_resp)
 
 
-def test_export_template_path_escape_curly(cli, api):
-    result = cli.run(f"{EXPORT_CMD} --template-path " + r"'{acq}\{\}'")
+def test_export_path_escape_curly(cli, api):
+    result = cli.run(f"{EXPORT_CMD} --path " + r"'{acq}\{\}'")
     assert result.exit_code == 0
-    expected = export_post(templates=[{"path": r"{acquisition.label}\{\}"}])
+    expected = export_post(rules=[{"path": r"{acquisition.label}\{\}"}])
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_raises_with_invalid_template_field(cli):
-    result = cli.run(f"{EXPORT_CMD} --level subject --template-path '{{acq}}'")
+def test_export_raises_with_invalid_field(cli):
+    result = cli.run(f"{EXPORT_CMD} --level subject --path '{{acq}}'")
     assert result.exit_code == 1
-    result = cli.run(f"{EXPORT_CMD} --template-path '{{invalid}}'")
+    result = cli.run(f"{EXPORT_CMD} --path '{{invalid}}'")
     assert result.exit_code == 1
     # TODO improve and validate error message
 
@@ -150,7 +150,7 @@ def export_post(**kwargs):
     refs = kwargs.setdefault("refs", {})
     refs.setdefault("project", ID_0)
     refs.setdefault("storage", ID_0)
-    root_tmpl = kwargs.setdefault("templates", [{}])[0]
+    root_tmpl = kwargs.setdefault("rules", [{}])[0]
     root_tmpl.setdefault("level", "acquisition")
     root_tmpl.setdefault("include", [])
     root_tmpl.setdefault("exclude", [])
@@ -160,7 +160,7 @@ def export_post(**kwargs):
     )
     root_tmpl.setdefault("path", path)
     root_tmpl.setdefault("unzip", False)
-    root_tmpl.setdefault("unzip_paths", "original")
+    root_tmpl.setdefault("unzip_path", "original")
     kwargs.setdefault("overwrite_existing", "auto")
     kwargs.setdefault("delete_extra", False)
     return kwargs

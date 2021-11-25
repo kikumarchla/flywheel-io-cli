@@ -1,9 +1,10 @@
-"""Package version."""
-# pylint: disable=unused-import
-import importlib.metadata as importlib_metadata
+"""Flywheel CLI."""
+try:
+    from importlib.metadata import version
+except ImportError:  # pragma: no cover
+    from importlib_metadata import version  # type: ignore
 
-from . import patch
+from . import patch  # pylint: disable=unused-import
 
-__version__ = importlib_metadata.version(__name__)
-
+__version__ = version(__name__)
 ENV_PREFIX = "FW_CLI"

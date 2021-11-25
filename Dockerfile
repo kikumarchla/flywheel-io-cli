@@ -1,4 +1,4 @@
-FROM flywheel/python:master.95728ed6
+FROM flywheel/python:main.d6a224b7
 WORKDIR /src
 RUN apt-get update; \
     apt-get install -y --no-install-recommends bash-completion=1:2.8-6; \
@@ -11,7 +11,6 @@ RUN test -n "${CI_COMMIT_TAG:-}" \
         || poetry version "$(poetry version -s)+${KEY_COMMIT:-dev}"; \
     poetry install --no-dev; \
     fw-beta --completion >/etc/bash_completion.d/fw-beta
-# TODO fix completion
 # TODO docs for bind-mounting data
 # TODO auto-gosu for data perms
 COPY entrypoint.sh /entrypoint.sh

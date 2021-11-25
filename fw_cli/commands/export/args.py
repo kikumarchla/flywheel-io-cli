@@ -2,12 +2,12 @@
 import enum
 import typing as t
 
+from fw_meta.exports import LEVEL_PATH, ExportLevel, ExportRule
 from pydantic import BaseModel, validator
 from typer import Argument, Option
 from yaml import safe_load
 
 from ...styles import cyan
-from .templates import DEFAULT_PATHS, Level, Template
 
 
 class UnzipPath(str, enum.Enum):
@@ -39,17 +39,17 @@ class ExportCreate(BaseModel):
 
     label: str
     refs: Refs
-    templates: t.List[Template]
+    rules: t.List[ExportRule]
     overwrite_existing: Overwrite
     delete_extra: bool
     dry_run: bool
     limit: t.Optional[int]
     ignore_conflicts: bool
 
-    @validator("templates", pre=True)
+    @validator("rules", pre=True)
     @classmethod
-    def validate_templates(cls, val) -> t.List[Template]:
-        """Load templates from yaml if necessary."""
+    def validate_rules(cls, val) -> t.List[ExportRule]:
+        """Load additional rules from inline YAML syntax."""
         return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
 
 
@@ -69,8 +69,8 @@ snapshot_opt: str = Option(
     help="Use a specific snapshot instead of creating one",
 )
 
-level_opt: Level = Option(
-    Level.acquisition,
+level_opt: ExportLevel = Option(
+    ExportLevel.acquisition,
     "--level",
     metavar="LVL",
     show_default=False,
@@ -95,12 +95,12 @@ exclude_opt: t.List[str] = Option(
     help=f"Exclude any files matching filter {cyan('FILT')}  [multi allowed]",
 )
 
-template_path_opt: str = Option(
+path_opt: str = Option(
     None,
-    "--template-path",
-    metavar="PTRN",
+    "--path",
+    metavar="TPL",
     show_default=False,
-    help=f"Destination path pattern  [{cyan(DEFAULT_PATHS[Level.acquisition])}]",
+    help=f"Destination path template  [{cyan(LEVEL_PATH[ExportLevel.acquisition])}]",
 )
 
 unzip_opt: bool = Option(
@@ -118,13 +118,13 @@ unzip_path_opt: UnzipPath = Option(
     help=f"Unzip member naming  [{cyan('original')}|underscore|basename]",
 )
 
-templates_opt: t.List[str] = Option(
+rules_opt: t.List[str] = Option(
     [],
-    "-t",
-    "--template",
-    metavar="TPL",
+    "-r",
+    "--rule",
+    metavar="RULE",
     show_default=False,
-    help="Additional export template  [inline YAML, multi allowed]",
+    help="Additional export rule  [inline YAML, multi allowed]",
 )
 
 overwrite_existing_opt: Overwrite = Option(

@@ -16,7 +16,7 @@ VERSION := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
 BRANCH := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
 COMMIT := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
-CLI_VERSION := $(subst master,latest,$(BRANCH))
+CLI_VERSION := $(subst main,latest,$(BRANCH))
 endif
 CLI_BUILD_DIR    := build/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages

@@ -6,7 +6,7 @@ variables:
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 82b58a80999094668d99dd2c17104c8c62a9a6fd
+    ref: 6a3f9cdef3b31637328dde0716fb6bb3ded85e3f
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
