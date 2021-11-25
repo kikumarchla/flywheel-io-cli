@@ -213,5 +213,5 @@ def format_size(node: Node) -> str:
     if node.type != "file":
         return SPACER
     match = re.match(r"([\d\.]+)(\w+)", hrsize(node.size or 0))
-    size, unit = match.groups() if match else (None, None)
-    return f"{STYLES['size'](size)}{STYLES['unit'](unit)}"
+    size, unit = match.groups() if match else (None, None)  # type: ignore
+    return f"{STYLES['size'](size)}{STYLES['unit'](unit)}"  # type: ignore

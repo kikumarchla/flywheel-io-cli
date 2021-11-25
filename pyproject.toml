@@ -8,20 +8,21 @@ repository = "https://gitlab.com/flywheel-io/tools/app/cli"
 documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 
 [tool.poetry.dependencies]
-python = "^3.9"
+# TODO drop to 37 after gear-toolkit
+python = "^3.8"
 
 colorama = "*"  # indirect dep - dist workaround
 fw-core-client = "^1.0.0"
 fw-logging = "^1.0.0"
-fw-utils = "^1.2.1"
+fw-meta = "^2.0.1"
+fw-utils = "^2.0.4"
+importlib-metadata = {version = "^4.8.2", python = "<3.8"}
 memoization = "^0"
 pywin32 = { version="227", platform="win32"}
 pydantic = "^1.6.1"
 pyyaml = "^6.0"
 rich = "^10.14.0"
 typer = {version = "^0.4.0", extras = ["all"]}
-# TODO uncomment when next typer-cli release hits for typer 0.4.0
-# typer-cli = "^0.0.12"
 
 flywheel-gear-toolkit = "^0.5"
 docker = "^5.0.2"
@@ -29,7 +30,7 @@ dockerpty = "^0.4.1"
 
 [tool.poetry.dev-dependencies]
 flywheel-sdk = "*"  # indirect dep - gear toolkit testing
-fw-http-testserver = "^1.0.0"
+fw-http-testserver = "^1.1.0"
 gsutil = "^5.3"
 ipython = "^7.24.0"
 isort = "^5.7.0"
@@ -41,8 +42,6 @@ pytest-cov = "^3.0.0"
 pytest-mock = "^3.3.1"
 pytest-testmon = "^1.1.1"
 pytest-watch = "^4.2.0"
-types-pyyaml = "^6.0.0"
-types-tabulate = "^0"
 
 [tool.poetry.scripts]
 fw-beta = "fw_cli.main:fw"

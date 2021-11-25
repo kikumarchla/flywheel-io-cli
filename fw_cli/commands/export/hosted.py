@@ -5,6 +5,7 @@ from datetime import datetime
 from functools import partial
 
 from fw_core_client import errors as client_errors
+from fw_meta.exports import ExportLevel
 from fw_utils import AttrDict, hrsize, hrtime
 from rich import print as rprint
 from rich.console import Group
@@ -64,13 +65,13 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         metavar="TXT",
         help="Label to assign to the export  [default: generated]",
     ),
-    level: args.Level = args.level_opt,
+    level: ExportLevel = args.level_opt,
     include: t.List[str] = args.include_opt,
     exclude: t.List[str] = args.exclude_opt,
-    template_path: t.Optional[str] = args.template_path_opt,
+    path: t.Optional[str] = args.path_opt,
     unzip: bool = args.unzip_opt,
     unzip_path: args.UnzipPath = args.unzip_path_opt,
-    templates: t.List[str] = args.templates_opt,
+    rules: t.List[str] = args.rules_opt,
     overwrite_existing: args.Overwrite = args.overwrite_existing_opt,
     delete_extra: bool = args.delete_extra_opt,
     dry_run: bool = args.dry_run_opt,
@@ -129,19 +130,19 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         label = f"Created via CLI at {timestamp}"
 
-    template = dict(
+    rule = dict(
         level=level,
         include=include,
         exclude=exclude,
-        path=template_path,
+        path=path,
         unzip=unzip,
-        unzip_paths=unzip_path,
+        unzip_path=unzip_path,
     )
 
     create = args.ExportCreate(
         label=label,
         refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
-        templates=[template, *templates],
+        rules=[rule, *rules],
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
         dry_run=dry_run,
