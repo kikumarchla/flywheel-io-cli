@@ -19,7 +19,7 @@ def ansi_fn(style: str) -> t.Callable:
 def status(status_: str) -> str:
     """Colorize status."""
     clrs: dict[str, str] = defaultdict(lambda: "yellow", success="green", failed="red")
-    return ansi(clrs[status_], status_)
+    return ansi(clrs[status_.strip()], status_)
 
 
 red = ansi_fn("red")
