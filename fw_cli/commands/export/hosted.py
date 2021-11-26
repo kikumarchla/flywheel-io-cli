@@ -200,7 +200,7 @@ def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
     if wait and not is_final(stats.status):  # pragma: no cover
         cols.append(Spinner("dots"))
     # show status
-    cols.append(Text(f"{stats.status:<10}", f"bold {styles.status(stats.status)}"))
+    cols.append(styles.status(f"{stats.status:<10}"))
     # show progress bar
     cb, tb = stats.completed_bytes, stats.total_bytes
     cols.append(pbar(width=50, completed=(cb or 0), total=(tb or 1)))
