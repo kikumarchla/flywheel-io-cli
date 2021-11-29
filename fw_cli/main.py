@@ -24,7 +24,7 @@ from .commands.todo import cp, import_
 from .exceptions import Abort, Error, Exit
 from .patch import FWTyper
 from .state import get_state
-from .styles import cyan
+from .styles import cyan, to_ansi
 
 log = logging.getLogger(__name__)
 banner = f"Flywheel CLI (beta) {cyan(__version__)}"
@@ -116,7 +116,7 @@ class FWGroup(TyperGroup):
 
     def get_help(self, ctx):
         """Add version banner when displaying the main help."""
-        return f"{banner}\n\n{super().get_help(ctx)}"
+        return f"{to_ansi(banner)}\n\n{super().get_help(ctx)}"
 
     def format_help_text(self, ctx, formatter):
         """Do not display the description on the main command."""

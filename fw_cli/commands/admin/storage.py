@@ -50,7 +50,7 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
         help="Wait for the status check to finish before exit",
     ),
 ) -> None:
-    """Register a storage for hosted imports and exports.
+    r"""Register a storage for hosted imports and exports.
 
     Examples:
     fw-beta admin create storage "s3://bucket?access_key_id=...&secret_access_key=..."
@@ -58,9 +58,9 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
 
     URLs:
     _Type_  _Format_                         _Params_
-    Amazon  s3://bucket[/prefix]             access_key_id, secret_access_key
-    Google  gs://bucket[/prefix]             service_account_key
-    Azure   az://account/container[/prefix]  access_key
+    Amazon  s3://bucket\[/prefix]             access_key_id, secret_access_key
+    Google  gs://bucket\[/prefix]             service_account_key
+    Azure   az://account/container\[/prefix]  access_key
     Local   fs:///path                       uid, gid
 
     Credentials can be provided explicitly as part of the URL or implicitly

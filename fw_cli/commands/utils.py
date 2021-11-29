@@ -20,7 +20,7 @@ from rich.text import Text
 from typer import Option, echo_via_pager
 
 from ..state import get_state
-from ..styles import cyan
+from ..styles import cyan, to_ansi
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
@@ -191,13 +191,6 @@ def autopager(text: t.Union[str, t.Iterable[str], RenderableType]) -> None:
     if len(head) < term_height - 1:
         rprint("".join(head).rstrip())
     else:  # pragma: no cover
-
-        def to_ansi(text: str):
-            """Convert rich styles to ansi."""
-            # pylint: disable=protected-access
-            segments = list(console.render_str(text).render(console))
-            return console._render_buffer(segments)
-
         echo_via_pager(map(to_ansi, chain(head, text)))
 
 
