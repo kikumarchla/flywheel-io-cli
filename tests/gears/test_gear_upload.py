@@ -150,14 +150,17 @@ def test_render_docker_push():
     render_docker_push(mock_push_response())
 
 
-@pytest.mark.parametrize("category", [None, "analysis"])
-def test_gear_upload(cli, api, setup_gear_upload, category):
+@pytest.mark.parametrize("category,input_", [(None, "utility"), ("analysis", None)])
+def test_gear_upload(cli, api, setup_gear_upload, category, input_):
     tmp_path, d_mock, image = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
     api.add_response("/api/gears/save", {"_id": "test-gear"}, method="POST")
     runscript = "gear upload " + (f"-c {category} " if category else "") + str(tmp_path)
-    res = cli.run(runscript)
+    if input_:
+        res = cli.run(runscript, input=input_)
+    else:
+        res = cli.run(runscript)
     assert res.exit_code == 0
     assert "Uploaded gear with id test-gear" in res.stdout
     image.tag.assert_called_once_with(f"{api.addr}/dcm2niix", tag="1.2.0_1.0.20201102")
@@ -175,7 +178,7 @@ def test_gear_upload(cli, api, setup_gear_upload, category):
 def test_gear_upload_invalid_category(cli, tmp_path, mocker):
     m_patch = mocker.patch("fw_cli.commands.gear.upload.validate_manifest")
     m_patch.return_value.get_value.return_value = "test"
-    res = cli.run(f"gear upload {tmp_path}")
+    res = cli.run(f"gear upload {tmp_path}", input="test")
     assert res.exit_code == 1
     assert "Gear category test not allowed." in res.stderr
 

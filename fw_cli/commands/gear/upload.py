@@ -19,7 +19,7 @@ from rich.progress import (
     TransferSpeedColumn,
 )
 from rich.table import Column, Table
-from typer import Argument, Option
+from typer import Argument, Option, prompt
 
 from ...exceptions import Error
 from ...state import State, get_state
@@ -42,7 +42,7 @@ class Category(str, Enum):
 def gear_upload(
     path: Path = Argument(Path.cwd(), help="Directory of docker build context."),
     # key: t.List[str] = Option([], help="Additional api key"),
-    category: t.Optional[Category] = Option(
+    category: Category = Option(
         None,
         "-c",
         "--category",
@@ -50,6 +50,7 @@ def gear_upload(
             "Gear category. Overwrites value found in manifest "
             ".custom.gear-builder.category"
         ),
+        metavar=fr"\[{'|'.join(Category.__members__)}]",
     ),
 ) -> None:
     """Upload gear.
@@ -67,7 +68,12 @@ def gear_upload(
     if category:
         gear_category = category
     if gear_category not in Category.__members__:
-        raise Error(f"Gear category {gear_category} not allowed.")
+        gear_category = prompt(
+            "Could not determine category from manifest, "
+            f'please enter category (one of [{"|".join(Category.__members__)}])'
+        )
+        if gear_category not in Category.__members__:
+            raise Error(f"Gear category {gear_category} not allowed.")
     gear_doc = {
         "category": gear_category,
         "gear": manifest.manifest.to_dict(),  # type: ignore
