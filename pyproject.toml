@@ -8,8 +8,7 @@ repository = "https://gitlab.com/flywheel-io/tools/app/cli"
 documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 
 [tool.poetry.dependencies]
-# TODO drop to 37 after gear-toolkit
-python = "^3.8"
+python = "^3.7"
 
 colorama = "*"  # indirect dep - dist workaround
 fw-core-client = "^1.0.0"
@@ -27,6 +26,7 @@ typer = {version = "^0.4.0", extras = ["all"]}
 flywheel-gear-toolkit = "^0.5"
 docker = "^5.0.2"
 dockerpty = "^0.4.1"
+typing-extensions = "^4.0.0"
 
 [tool.poetry.dev-dependencies]
 flywheel-sdk = "*"  # indirect dep - gear toolkit testing
