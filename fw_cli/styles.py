@@ -3,6 +3,7 @@ import typing as t
 from collections import defaultdict
 from functools import partial
 
+from rich import get_console
 from rich import print as rprint
 
 
@@ -45,3 +46,11 @@ def header(text: str, thickness: int = 0):
     else:  # pragma: no cover
         rprint(text)
         rprint("=" * num)
+
+
+def to_ansi(text: str) -> str:
+    """Convert rich styles to ansi."""
+    # pylint: disable=protected-access
+    console = get_console()
+    segments = list(console.render_str(text).render(console))
+    return console._render_buffer(segments)

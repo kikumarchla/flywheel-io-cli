@@ -4,11 +4,11 @@ import re
 import rich
 import typer
 import typer.main
-from click import Command, Context, Group, HelpFormatter, Option, formatting
+from click import Command, Group, HelpFormatter, formatting
 from typer.completion import completion_init
 from typer.core import TyperGroup, _typer_format_options
 
-from .styles import bold, cyan, underline
+from .styles import bold, cyan, to_ansi, underline
 
 completion_init()
 
@@ -66,7 +66,7 @@ def get_help(self, ctx):
     help_text = help_text.replace("required", cyan("required"))  # required arg/opt
     for regex, repl in ctx.obj.get("help_repl", {}).items():
         help_text = re.sub(regex, repl, help_text)  # pragma: no cover
-    return f"{help_text}\n"  # end with an empty line
+    return to_ansi(f"{help_text}\n")  # end with an empty line
 
 
 def list_commands(self, ctx):  # pylint: disable=unused-argument
@@ -103,26 +103,7 @@ def wrap_text(  # pylint: disable=unused-argument
     return initial_indent + re.sub(r"\n(\S)", fr"\n{subsequent_indent}\1", text)
 
 
-def get_help_option(self, ctx: Context) -> Option:
-    """Returns the help option object."""
-
-    def show_help(ctx, _, value) -> None:
-        if value and not ctx.resilient_parsing:
-            rich.print(ctx.get_help())
-            ctx.exit()
-
-    return Option(
-        self.get_help_option_names(ctx),
-        is_flag=True,
-        is_eager=True,
-        expose_value=False,
-        callback=show_help,
-        help="Show this message and exit",
-    )
-
-
 Command.get_help = get_help  # type: ignore
-Command.get_help_option = get_help_option  # type: ignore
 Group.list_commands = list_commands  # type: ignore
 HelpFormatter.write_heading = write_heading  # type: ignore
 HelpFormatter.write_dl = write_dl  # type: ignore
