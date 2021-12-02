@@ -7,6 +7,7 @@ variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES_SCRIPT: poetry run mkdocs build
+  PUBLISH_PAGES: "true"
   # TODO enable publishing on pypi when ready
 
 # TODO figure out release asset links (currently release comes before publish)
