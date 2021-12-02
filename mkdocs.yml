@@ -1,0 +1,40 @@
+site_name: CLI (beta)
+repo_url: https://gitlab.com/flywheel-io/tools/app/cli/
+edit_uri: ""
+site_dir: public
+plugins:
+  - fw-cli-docs
+  - search
+  - minify:
+      minify_html: true
+theme:
+  favicon: assets/images/trademark.svg
+  features:
+    - navigation.indexes
+    - content.code.annotate
+  logo: assets/images/logo.svg
+  name: material
+  palette:
+    - accent: amber
+      scheme: slate
+      toggle:
+        icon: material/lightbulb-outline
+        name: Switch to light mode
+    - accent: amber
+      scheme: default
+      toggle:
+        icon: material/lightbulb
+        name: Switch to dark mode
+extra_css:
+  - assets/stylesheets/custom.css
+  - assets/stylesheets/asciinema-player.css
+  - assets/stylesheets/asciinema-theme.css
+extra_javascript:
+  - https://cdn.jsdelivr.net/npm/ansi_up@5.1.0/ansi_up.min.js
+  - assets/javascripts/ansi-renderer.js
+  - assets/javascripts/asciinema-player.js
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.snippets

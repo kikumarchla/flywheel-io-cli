@@ -1,0 +1,3 @@
+# `gear validate-manifest`
+
+{{usage}}

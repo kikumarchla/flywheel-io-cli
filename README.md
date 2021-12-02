@@ -33,6 +33,15 @@ pre-commit install
 
 The `fw-beta` command is available if you enter a `poetry shell`.
 
+## Docs
+
+Docs are generated from markdown files under `docs/` using `mkdocs`.
+Start the live-reload server to see the generated HTML while editing:
+
+```bash
+mkdocs serve
+```
+
 ## License
 
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)

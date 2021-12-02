@@ -63,7 +63,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         None,
         "--label",
         metavar="TXT",
-        help="Label to assign to the export  [default: generated]",
+        help=r"Label to assign to the export  \[default: generated]",
     ),
     level: ExportLevel = args.level_opt,
     include: t.List[str] = args.include_opt,
@@ -112,7 +112,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         help="Cancel a running export",
     ),
 ) -> None:
-    """Export via the connector service.
+    """Export data from a project via the connector service.
 
     Examples:
     fw-beta export hosted fw://group/Project <STORAGE> --include type=dicom --unzip
@@ -203,7 +203,7 @@ def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
     cols.append(styles.status(f"{stats.status:<10}"))
     # show progress bar
     cb, tb = stats.completed_bytes, stats.total_bytes
-    cols.append(pbar(width=50, completed=(cb or 0), total=(tb or 1)))
+    cols.append(pbar(width=40, completed=(cb or 0), total=(tb or 1)))
     # show total time if available
     if total_time := stats.total_time:
         cols.append(Text(f"{hrtime(total_time):>8}"))

@@ -1,12 +1,13 @@
-variables:
-  FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
-  FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
-  # TODO enable publishing on pypi when ready
-
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 6a3f9cdef3b31637328dde0716fb6bb3ded85e3f
+    ref: e0a637db2abdecb1e8939637b50d424f8c4b8916
+
+variables:
+  FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
+  FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
+  PUBLISH_PAGES_SCRIPT: poetry run mkdocs build
+  # TODO enable publishing on pypi when ready
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:

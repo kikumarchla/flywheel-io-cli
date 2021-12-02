@@ -144,7 +144,13 @@ class FWGroup(TyperGroup):
             raise Error(msg) from None
 
 
-fw = FWTyper(cls=FWGroup, callback=global_options, add_completion=False)
+fw = FWTyper(
+    name="fw-beta",
+    help="Flywheel Command Line Interface",
+    cls=FWGroup,
+    callback=global_options,
+    add_completion=False,
+)
 fw.add_command(login)
 fw.add_command(cp, hidden=True)
 fw.add_command(ls)
@@ -157,4 +163,4 @@ fw.add_command(logout)
 
 
 if __name__ == "__main__":
-    fw(prog_name="fw-beta")  # pragma: no cover
+    fw()  # pragma: no cover

@@ -1,0 +1,8 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1638441723, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.017555, "o", "\u001b[32m❯\u001b[0m fw-beta ls fw://flywheel\r\n"]
+[0.734184, "o", "\u001b[1mPerms\u001b[0m\u001b[1m \u001b[0m\u001b[1mSize\u001b[0m\u001b[1m \u001b[0m\u001b[1mModified        \u001b[0m\u001b[1m \u001b[0m\u001b[1mName        \u001b[0m\u001b[1m \u001b[0m\r\n\u001b[1;34mp\u001b[0m\u001b[1;32mr\u001b[0m\u001b[1;33mw\u001b[0m\u001b[1;31md\u001b[0m     - \u001b[34m2021-12-02 10:08\u001b[0m \u001b[1;34mNeuroscience\u001b[0m\r\n\u001b[1;34mp\u001b[0m\u001b[1;32mr\u001b[0m\u001b[1;33mw\u001b[0m\u001b[1;31md\u001b[0m     - \u001b[34m2021-12-02 10:10\u001b[0m \u001b[1;34mPsychology\u001b[0m\r\n"]
+[0.734735, "o", "\u001b[0m"]
+[0.946667, "o", "\u001b[32m❯\u001b[0m fw-beta ls fw://flywheel/Neuroscience\r\n"]
+[1.590305, "o", "\u001b[1mPerms\u001b[0m\u001b[1m \u001b[0m\u001b[1mSize\u001b[0m\u001b[1m \u001b[0m\u001b[1mModified        \u001b[0m\u001b[1m \u001b[0m\u001b[1mName          \u001b[0m\u001b[1m \u001b[0m\r\n\u001b[1m.\u001b[0m\u001b[1;32mr\u001b[0m\u001b[1;33mw\u001b[0m\u001b[1;31md\u001b[0m    \u001b[1;32m4\u001b[0m\u001b[32mB\u001b[0m \u001b[34m2021-12-02 10:37\u001b[0m attachment.txt\r\n"]
+[1.590822, "o", "\u001b[0m"]
+[1.600000, "o", "\u001b[1;32m❯ \u001b[0m"]
