@@ -8,12 +8,13 @@ plugins:
   - minify:
       minify_html: true
 theme:
+  name: material
   favicon: assets/images/trademark.svg
+  logo: assets/images/logo.svg
+  custom_dir: docs/overrides
   features:
     - navigation.indexes
     - content.code.annotate
-  logo: assets/images/logo.svg
-  name: material
   palette:
     - accent: amber
       scheme: slate
