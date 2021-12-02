@@ -192,8 +192,8 @@ def expected_output(stats):
     if stage:
         id_line_parts.append(f"- {stage.replace('_', ' ')} ...")
     cb, tb = stats.completed_bytes, stats.total_bytes
-    c_bar = int((50 / (tb or 1)) * (cb or 0))
-    pbar_parts = [f"{stats.status:<10}", f"{'━'*c_bar:<50}"]
+    c_bar = int((40 / (tb or 1)) * (cb or 0))
+    pbar_parts = [f"{stats.status:<10}", f"{'━'*c_bar:<40}"]
     if stats.total_time is not None:
         pbar_parts.append(f"{hrtime(stats.total_time):>8}")
     if cb is not None and tb is not None:

@@ -1,0 +1,3 @@
+# `gear list`
+
+{{usage}}

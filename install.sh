@@ -11,6 +11,7 @@ Download and install Flywheel CLI beta to \$FW_CLI_INSTALL_DIR [default: ~/.fw]
 The '$CMD' command is added to the \$PATH via the current user's shell profile.
 "
 
+DEPS="bash curl grep shasum tar"
 DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
 DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw"}
 DIST_DIR=$DIR/dist
@@ -22,6 +23,9 @@ main() {
     PLATFORM=$(uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
     echo "$PLATFORM" | grep -Eqx "linux-x86_64|darwin-x86_64" \
         || die "Unsupported platform: $PLATFORM"
+    for DEP in $DEPS; do
+        which "$DEP" >/dev/null || die "Missing required bin: $DEP"
+    done
     log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
     trap cleanup INT EXIT
     rm -rf "$INST_DIR"

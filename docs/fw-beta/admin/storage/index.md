@@ -1,0 +1,3 @@
+# `admin storage`
+
+{{usage}}

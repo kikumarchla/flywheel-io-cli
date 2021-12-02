@@ -26,7 +26,7 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     label: t.Optional[str] = Option(
         None,
         metavar="TXT",
-        help="Label to assign to the storage  [default: generated]",
+        help=r"Label to assign to the storage  \[default: generated]",
     ),
     group: t.Optional[str] = Option(
         None,
@@ -123,7 +123,7 @@ def get(  # pylint: disable=too-many-arguments
     limit: int = Option(
         25,
         metavar="INT",
-        help="Page limit",
+        help=r"Page limit  \[default: 25]",
     ),
     output: OutputFormat = output_arg,
 ) -> None:

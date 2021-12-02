@@ -1,0 +1,4 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1638369625, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.0, "o", "\u001b[32m❯\u001b[0m fw-beta logout"]
+[0.2, "o", "\r\nLogged out from \u001b[36mlocal.flywheel.io\u001b[0m as \u001b[36mdev@flywheel.io\u001b[0m (profile: default)\r\n"]
+[0.23, "o", "\u001b[1;32m❯ \u001b[0m"]

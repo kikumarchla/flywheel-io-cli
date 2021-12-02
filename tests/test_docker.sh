@@ -10,7 +10,7 @@ Run basic smoke tests in a docker container to verify image functionality.
 
 main() {
     echo "$*" | grep -Eqvw -- "-h|--help|help" || { echo "$USAGE"; exit; }
-    docker run --rm flywheel/cli fw --help | grep "Flywheel CLI"
+    docker run --rm flywheel/cli fw-beta --help | grep "Flywheel CLI"
 }
 
 # logging and formatting utilities

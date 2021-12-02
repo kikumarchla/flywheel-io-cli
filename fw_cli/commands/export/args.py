@@ -2,7 +2,7 @@
 import enum
 import typing as t
 
-from fw_meta.exports import LEVEL_PATH, ExportLevel, ExportRule
+from fw_meta.exports import ExportLevel, ExportRule
 from pydantic import BaseModel, validator
 from typer import Argument, Option
 from yaml import safe_load
@@ -83,7 +83,7 @@ include_opt: t.List[str] = Option(
     "--include",
     metavar="FILT",
     show_default=False,
-    help=f"Include only files matching filter {cyan('FILT')}  [multi allowed]",
+    help=fr"Include only files matching filter {cyan('FILT')}  \[multi allowed]",
 )
 
 exclude_opt: t.List[str] = Option(
@@ -92,7 +92,7 @@ exclude_opt: t.List[str] = Option(
     "--exclude",
     metavar="FILT",
     show_default=False,
-    help=f"Exclude any files matching filter {cyan('FILT')}  [multi allowed]",
+    help=fr"Exclude any files matching filter {cyan('FILT')}  \[multi allowed]",
 )
 
 path_opt: str = Option(
@@ -100,7 +100,7 @@ path_opt: str = Option(
     "--path",
     metavar="TPL",
     show_default=False,
-    help=f"Destination path template  [{cyan(LEVEL_PATH[ExportLevel.acquisition])}]",
+    help=f"Destination path template  [{cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
 )
 
 unzip_opt: bool = Option(
@@ -124,7 +124,7 @@ rules_opt: t.List[str] = Option(
     "--rule",
     metavar="RULE",
     show_default=False,
-    help="Additional export rule  [inline YAML, multi allowed]",
+    help=r"Additional export rule  \[inline YAML, multi allowed]",
 )
 
 overwrite_existing_opt: Overwrite = Option(
@@ -132,7 +132,7 @@ overwrite_existing_opt: Overwrite = Option(
     "--overwrite",
     metavar="WHEN",
     show_default=False,
-    help=f"Overwrite existing files  [never|{cyan('auto')}|always]",
+    help=f"Overwrite existing files  [{cyan('auto')}|never|always]",
 )
 
 delete_extra_opt: bool = Option(
