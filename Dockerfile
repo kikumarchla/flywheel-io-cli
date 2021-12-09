@@ -1,4 +1,4 @@
-FROM flywheel/python:main.d6a224b7
+FROM flywheel/python:main.9e0ada5a
 WORKDIR /src
 RUN apt-get update; \
     apt-get install -y --no-install-recommends bash-completion=1:2.8-6; \
