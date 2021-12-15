@@ -11,6 +11,7 @@ from docker.errors import APIError
 from flywheel_gear_toolkit.utils.config import Config
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
+from rich.markup import escape
 from typer import Argument, Option
 
 from ...exceptions import Error
@@ -130,7 +131,7 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
             for line in container.logs(stream=True):
                 # Replace unicode decode errors with U+FFFD
                 #   https://docs.python.org/3/library/codecs.html#error-handlers
-                rprint(line.decode(errors="replace").strip("\r\n"))
+                rprint(escape(line.decode(errors="replace").strip("\r\n")))
             rprint(f"{'-'*10} End docker output {'-'*10}")
             container.stop()
         if rm:
