@@ -100,7 +100,9 @@ def handle_env(
     for env in env_gen:
         try:
             env = env.decode("utf-8").strip("\r\n")
-            key, val, *_ = env.split("=")
+            key, _, val = env.partition("=")
+            if not val:
+                raise ValueError(f"Not a valid env variable {key}")
             if key not in blocklist:
                 docker_env[key] = val
         except (UnicodeDecodeError, ValueError):
