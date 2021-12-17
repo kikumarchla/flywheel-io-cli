@@ -265,11 +265,10 @@ def test_gear_run_docker_logs(cli, _manifest, _config, tmp_path, mocker):
 
 
 # GEAR-1897
-@pytest.mark.parametrize("escape", [True, False])
 def test_gear_run_docker_logs_with_brackets_escaped(
-    cli, _manifest, _config, tmp_path, mocker, escape
+    cli, _manifest, _config, tmp_path, mocker
 ):
-    escaped = (
+    expected = (
         "2021-12-02 12:04:27 (INFO): /opt/ants/bin/antsRegistration -d 3 "
         "-m MSQ[test1.nii.gz,test2.nii.gz,1,4] "
         "-t Rigid[0.1] -o "
@@ -278,27 +277,18 @@ def test_gear_run_docker_logs_with_brackets_escaped(
     )
 
     def logs(**_):
-        lines = [b"test-log-1\n", b"test-log-2\n", escaped.encode()]
+        lines = [b"test-log-1\n", b"test-log-2\n", expected.encode()]
         for line in lines:
             yield line
 
-    # Conditionally patch out rich.markup.escape
-    if not escape:
-        rich_patch = mocker.patch("fw_cli.commands.gear.run.escape")
-        rich_patch.side_effect = lambda x: x
     d_patch = mocker.patch("fw_cli.commands.gear.run.docker.from_env")
     d_patch.return_value.containers.create.return_value.logs.side_effect = logs
     res = cli.run(f"gear run {tmp_path}")
     assert res.exit_code == 0
     assert "test-log-1" in res.stdout
     assert "test-log-2" in res.stdout
-    # If we are escaping with rich.markup.escape, the full output is printed,
-    # otherwise, some text within the square brackets is removed since it's
-    # interpreted as rich markup
-    if escape:
-        assert escaped in res.stdout
-    else:
-        assert escaped not in res.stdout
+    # ensure that brackets not interpreted as rich markup
+    assert expected in res.stdout
 
 
 def test_gear_run_no_prepare(cli, _manifest, _config, tmp_path, mocker):
