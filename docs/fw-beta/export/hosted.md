@@ -3,7 +3,7 @@
 Export data from a Flywheel project to an external storage through a connector
 that's hosted and scaled within a cluster. Storages need to be registered by
 site-admins on the UI / Interfaces menu / External Storage tab or using
-[`fw-beta admin storage create`](../../admin/storage/create) in order to make them
+[`fw-beta admin storage create`](../admin/storage/create.md) in order to make them
 available for hosted exports.
 
 {{asciinema("export_hosted.rec", rows="8")}}

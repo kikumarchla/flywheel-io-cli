@@ -51,4 +51,4 @@ fw-beta login
 
 ## Logging out
 
-Check out the [`fw-beta logout`](../logout) command for removing stored creds.
+Check out the [`fw-beta logout`](./logout.md) command for removing stored creds.
