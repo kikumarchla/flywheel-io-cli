@@ -1,12 +1,11 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 70d8f17afaa7ac3a91e530dba22e1424fd2645bd
+    ref: 4f03fca4f2ebfb45071d9f86382752efffb1248a
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
-  PUBLISH_PAGES_SCRIPT: poetry run mkdocs build
   PUBLISH_PAGES: "true"
   # TODO enable publishing on pypi when ready
 
