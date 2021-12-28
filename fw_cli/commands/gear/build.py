@@ -104,7 +104,7 @@ def handle_docker(  # pylint: disable=too-many-arguments
         if debug:
             for line in stream:
                 if "stream" in line:
-                    rprint(line["stream"])
+                    log.debug(line["stream"])
                 elif "aux" in line:
                     if "ID" in line["aux"]:
                         image_id = line["aux"]["ID"]
@@ -140,6 +140,7 @@ def render_docker_build(
     image_id = None
     with Live(Panel(generate_group())) as live:
         for line in stream:
+            log.debug(line)
             if msg := line.get("stream", "").strip("\r\n"):
                 if match := DOCKER_STEP_RE.match(msg):
                     cur, tot = [int(grp) for grp in match.groups()]

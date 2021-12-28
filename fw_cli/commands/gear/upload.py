@@ -72,20 +72,15 @@ def gear_upload(
     src_image = manifest.get_docker_image_name_tag()  # type: ignore
     if not src_image:
         raise Error("Could not find docker image in manifest")
-    add_gear(state.fw, state.profile, src_image, gear_doc)
+    add_gear(state, src_image, gear_doc, debug=state.debug)
     # TODO: Add mechanism to upload to multiple sites.
     # for api_key in key:
     #    fw = get_core_client(api_key)
     #    add_gear(state, src_image, gear_doc)
 
 
-def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
-    fw: CoreClient,
-    profile: Profile,
-    src_image: str,
-    gear_doc: t.Dict,
-    report: bool = True,
-    progress: t.Optional[Progress] = None,
+def add_gear(  # pylint: disable=too-many-locals
+    state: State, src_image: str, gear_doc: t.Dict, debug: bool = False
 ) -> None:
     """Handle adding gear to server.
 
@@ -138,7 +133,14 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
         rprint(f"Uploading {dst_gear}:{version} to Docker registry...")
     try:
         stream = d_client.images.push(dst_gear, tag=version, stream=True, decode=True)
-        digest = render_docker_stream(stream, progress)
+        digest = None
+        if debug:
+            for msg in stream:
+                log.debug(msg)
+                if d := msg.get("aux", {}).get("Digest"):
+                    digest = d
+        else:
+            digest = render_docker_push(stream)
         if not digest:
             raise Error("Could not get Digest from docker push.")
     except docker.errors.APIError as exc:
