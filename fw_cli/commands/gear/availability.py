@@ -4,15 +4,26 @@ import typing as t
 
 from fw_core_client import ClientError, ServerError
 from rich import get_console
+from rich import print as rprint
 from rich.live import Live
 from rich.prompt import Prompt
-from typer import Argument
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import get_state
 from .utils import gear_table, gears_dict, parse_gear_name_or_id
 
 log = logging.getLogger(__name__)
+
+force_option: bool = Option(
+    False,
+    "-f",
+    "--force",
+    help=(
+        "Force action (disable prompt). Assume that `names_or_ids` is a list "
+        "of gear ids that are to be changed."
+    ),
+)
 
 
 def gear_disable(
@@ -23,7 +34,8 @@ def gear_disable(
             "May also specify a specific gear version by including a `:` and\n"
             "version number, i.e. `my-gear:0.2.0`"
         ),
-    )
+    ),
+    force=force_option,
 ) -> None:
     """Disable gear(s) by name or id, NOTE: Requires site_admin privilege.
 
@@ -31,7 +43,7 @@ def gear_disable(
     enter in the gear number(s) you want to disable, i.e. "1,2", "1-4",
     "1,3,4-6"
     """
-    _change_availability(names_or_ids, enable=False)
+    _change_availability(names_or_ids, False, force)
 
 
 def gear_enable(
@@ -42,7 +54,8 @@ def gear_enable(
             "May also specify a specific gear version by including a `:` and\n"
             "version number, i.e. `my-gear:0.2.0`"
         ),
-    )
+    ),
+    force=force_option,
 ) -> None:
     """Enable gear(s) by name or id, NOTE: Requires site_admin privilege.
 
@@ -50,12 +63,17 @@ def gear_enable(
     enter in the gear number(s) you want to disable, i.e. "1,2", "1-4",
     "1,3,4-6"
     """
-    _change_availability(names_or_ids, enable=True)
+    _change_availability(names_or_ids, True, force)
 
 
-def _change_availability(names_or_ids: t.List[str], enable: bool = False) -> None:
+def _change_availability(names_or_ids: t.List[str], enable, force) -> None:
     """Handle enable/disable."""
     state = get_state()
+    if state.yes:
+        raise Error(
+            "--yes option not supported in this command. "
+            "Use --force to avoid prompt."
+        )
     if not state.profile.is_admin:
         raise Error("Must be site admin to use this command")
     names, ids = parse_gear_name_or_id(names_or_ids)
@@ -66,26 +84,33 @@ def _change_availability(names_or_ids: t.List[str], enable: bool = False) -> Non
     console = get_console()
     console.print(gear_table(gear_dict))
     method = "enable" if enable else "disable"
-    to_handle = Prompt.ask(f"Enter the gear number(s) to {method}", console=console)
-    if to_handle:
-        idx_list = parse_to_handle(to_handle)
-        console.print("Result: ")
-        with Live(gear_table(gear_dict), console=console) as live:
-            for idx in idx_list:
-                try:
-                    g = gear_dict[idx]
-                except KeyError as exc:
-                    raise Error(f"Could not parse {to_handle}") from exc
-                if g["enabled"] == (not enable):
-                    try:
-                        state.fw.post(f"/api/gears/{g['id']}/{method}")
-                        g["enabled"] = enable
-                    except (ClientError, ServerError) as e:
-                        raise Error(f"Could not {method} {g['name']}") from e
-                live.update(gear_table(gear_dict))
-        console.print("Success!")
+    to_handle = None
+    if force:
+        if not ids:
+            console.print("Nothing to do. Exiting")
+            return
+        idx_list = range(len(ids))
     else:
-        console.print("Exiting")
+        to_handle = Prompt.ask(f"Enter the gear number(s) to {method}", console=console)
+        if not to_handle:
+            console.print("Nothing to do. Exiting")
+            return
+        idx_list = parse_to_handle(to_handle)
+    console.print("Result: ")
+    with Live(gear_table(gear_dict), console=console) as live:
+        for idx in idx_list:
+            try:
+                g = gear_dict[idx]
+            except KeyError as exc:
+                raise Error(f"Could not parse {to_handle}") from exc
+            if g["enabled"] == (not enable):
+                try:
+                    state.fw.post(f"/api/gears/{g['id']}/{method}")
+                    g["enabled"] = enable
+                except (ClientError, ServerError) as e:
+                    raise Error(f"Could not {method} {g['name']}") from e
+            live.update(gear_table(gear_dict))
+    console.print("Success!")
 
 
 def parse_to_handle(to_handle: str) -> t.List[int]:
