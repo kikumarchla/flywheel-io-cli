@@ -1,6 +1,6 @@
 repos:
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
-    rev: 4f03fca4f2ebfb45071d9f86382752efffb1248a
+    rev: 10ae0fc6650bc5522a8f4349cd27669b38e52e10
     hooks:
       - id: test:flywheel-lint
       - id: test:pre-commit:isort
