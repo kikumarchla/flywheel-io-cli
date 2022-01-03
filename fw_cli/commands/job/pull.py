@@ -13,7 +13,7 @@ from typer import Argument
 
 from ...exceptions import Error
 from ...state import get_state
-from ..gear.utils import mount_dirs, write_run_sh
+from ..gear.utils import attempt_to_correct_manifest, mount_dirs, write_run_sh
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ def pull(  # pylint: disable=too-many-locals
                     f"Downloading {i_name}", i_value["location"]["name"]
                 )
                 (input_dir / i_name).mkdir(exist_ok=True)
-                futures["task"] = pool.submit(
+                futures[task_id] = pool.submit(
                     pull_input, state.fw, i_value, input_dir / i_name, progress, task_id
                 )
                 docker_path = i_value["location"]["path"]
@@ -81,7 +81,8 @@ def pull(  # pylint: disable=too-many-locals
 
 def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:
     """Creates config.json, manifest.json and saves it at `root_dir`."""
-    gear = client.get(f"/gears/{job.gear_id}").gear  # type: ignore
+    gear = dict(client.get(f"/gears/{job.gear_id}").gear)  # type: ignore
+    attempt_to_correct_manifest(gear)
 
     # Dump to config file
     config_file = Path(root_dir) / "config.json"
@@ -89,7 +90,7 @@ def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:
     with open(config_file, "w", encoding="utf-8") as fp:
         json.dump(job["config"], fp, indent=4)
     with open(manifest_file, "w", encoding="utf-8") as fp:
-        json.dump(dict(gear), fp, indent=4)
+        json.dump(gear, fp, indent=4)
     return Manifest(manifest_file)
 
 

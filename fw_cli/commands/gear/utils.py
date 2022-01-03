@@ -2,6 +2,7 @@
 import logging
 import re
 import typing as t
+from contextlib import ExitStack
 from pathlib import Path
 
 import docker
@@ -9,9 +10,22 @@ from docker.errors import ImageLoadError, ImageNotFound
 from docker.models.containers import Container
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
-from fw_core_client import CoreClient
+from fw_core_client import ClientError, CoreClient, ServerError
+from gears.generator import get_master_schema
 from rich import print as rprint
-from rich.table import Table
+from rich.panel import Panel
+from rich.progress import (
+    BarColumn,
+    DownloadColumn,
+    Progress,
+    Task,
+    TaskID,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+    TransferSpeedColumn,
+)
+from rich.table import Column, Table
 
 from ...exceptions import Error
 from ...styles import yellow
@@ -54,6 +68,28 @@ def validate_config(
     except ConfigValidationError as exc:
         raise Error(str(exc)) from exc
     return conf
+
+
+def attempt_to_correct_manifest(gear: t.Dict):
+    """Take in a manifest and attempt to correct.
+
+    Uses default manifest types from jsonschema to correct null values.
+    """
+    # TODO: Remove when
+    # [FLYW-9293](https://flywheelio.atlassian.net/browse/FLYW-9293) is fixed.
+    schema = get_master_schema()
+    keys = gear.keys()
+    for k in list(keys):
+        # Replace `None` with the default value for the specified type of the
+        # property in the schema
+        if gear[k] is None:
+            type_ = schema["properties"].get(k, {}).get("type")
+            if type_ == "object":
+                gear[k] = {}
+            elif type_ == "array":
+                gear[k] = []
+            elif type_ == "string":
+                gear[k] = ""
 
 
 def get_docker_container(
@@ -196,6 +232,16 @@ def parse_gear_name_or_id(
     return names, ids
 
 
+def gear_dict_from_names_or_ids(names_or_ids: t.List[str], fw: CoreClient) -> t.Dict:
+    """Helper to get gear dictionary from names or ids."""
+    names, ids = parse_gear_name_or_id(names_or_ids)
+    try:
+        gear_dict = gears_dict(names, ids, fw)
+    except (ClientError, ServerError) as exc:
+        raise Error("Could not get list of gears") from exc
+    return gear_dict
+
+
 def get_gears_by_filter(filter_: str, fw: CoreClient, **kwargs):
     """Get all gears matching a name and optional version."""
     params: t.Dict[str, t.Any] = dict(
@@ -234,7 +280,9 @@ def get_gear_by_id(id_: str, fw: CoreClient):
     }
 
 
-def gears_dict(names: t.List[str], ids: t.List[str], fw: CoreClient) -> t.Dict:
+def gears_dict(
+    names: t.List[str], ids: t.List[str], fw: CoreClient, **kwargs
+) -> t.Dict:
     """Create a list of gear dictionaries from names or ids."""
     idx = 0
     gear_dict: t.Dict = {}
@@ -244,7 +292,7 @@ def gears_dict(names: t.List[str], ids: t.List[str], fw: CoreClient) -> t.Dict:
             filter_ = f"gear.name={n},gear.version={v}"
         else:
             filter_ = f"gear.name={name}"
-        for g in get_gears_by_filter(filter_, fw):
+        for g in get_gears_by_filter(filter_, fw, **kwargs):
             gear_dict[idx] = g
             idx += 1
     for id_ in ids:
@@ -266,3 +314,159 @@ def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
             ":white_check_mark:" if g["enabled"] else ":x:",
         )
     return table
+
+
+class ProgressWithHeader(Progress):  # pragma: no cover
+    """Override progress class to show headers."""
+
+    def reset_tasks(self) -> None:
+        """Remove all tasks from self."""
+        self._tasks = {}
+
+    def make_tasks_table(self, tasks: t.Iterable[Task]) -> Table:
+        """Get a table to render the Progress display."""
+        table_columns = (
+            (
+                Column(no_wrap=True)
+                if isinstance(_column, str)
+                else _column.get_table_column().copy()
+            )
+            for _column in self.columns
+        )
+        table = Table(
+            *table_columns,
+            padding=(0, 1),
+            expand=self.expand,
+            box=None,
+            show_header=True,
+            show_footer=False,
+            show_edge=False,
+        )
+
+        for task in tasks:
+            if not task.visible:
+                continue
+            cols = (
+                (
+                    column.format(task=task)  # pylint: disable=no-member
+                    if isinstance(column, str)
+                    else column(task)
+                )
+                for column in self.columns
+            )
+            table.add_row(*cols)
+        return table
+
+
+default_progress_bar = ProgressWithHeader(
+    TextColumn(
+        "[progress.description]{task.description}",
+        table_column=Column(no_wrap=True, header="Status"),
+    ),
+    BarColumn(table_column=Column(header="Progress")),
+    TextColumn(
+        "[progress.percentage]{task.percentage:>3.0f}%",
+        table_column=Column(no_wrap=True, header="Percentage"),
+    ),
+    DownloadColumn(table_column=Column(header="Downloaded")),
+    TransferSpeedColumn(table_column=Column(header="Speed")),
+    TimeElapsedColumn(table_column=Column(header="Elapsed")),
+    TimeRemainingColumn(table_column=Column(header="Remaining")),
+)
+
+
+def gear_download_renderable() -> t.Tuple[Table, Progress, ProgressWithHeader]:
+    """Basic gear download renderable table."""
+    total_progress = Progress(expand=True)
+    gear_progress = default_progress_bar
+    gear_progress.expand = True
+    progress_table = Table.grid()
+    # without type ignore:
+    # Argument 1 to "fit" of "Panel" has incompatible type "Progress";
+    # expected "Union[ConsoleRenderable, RichCast, str]"
+    # Following member(s) of "Progress" have conflicts:
+    # Expected:
+    #     def __rich__(self) -> Union[ConsoleRenderable, str]
+    # Got:
+    #     def __rich__(self) -> Union[ConsoleRenderable, RichCast, str]
+    progress_table.add_row(
+        Panel.fit(total_progress, title="Overall Progress")  # type: ignore
+    )
+    progress_table.add_row(
+        Panel.fit(gear_progress, title="Gear Progress")  # type: ignore
+    )
+    return progress_table, total_progress, gear_progress
+
+
+def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
+    stream: t.Iterable,
+    progress_bar: t.Optional[Progress] = None,
+    image_version: str = "",
+    report: bool = True,
+) -> t.Optional[str]:
+    """Render docker push stream with Progress, return Digest."""
+    finished_statuses = [
+        "Layer already exists",
+        "Pushed",
+        "Mounted from",
+        "Pull complete",
+    ]
+    pending_statuses = ["Waiting", "Preparing", "Pulling fs layer"]
+    layers: t.Dict[str, TaskID] = {}
+    with ExitStack() as stack:
+        # Neat little way to conditionally enter a context.
+        # If a progress bar is passed in, we're already in
+        # a rich.Live context, otherwise, we'll create one
+        # by entering a context.
+        if not progress_bar:
+            progress_bar = default_progress_bar
+            stack.enter_context(default_progress_bar)
+        for msg in stream:
+            # Return digest if in message
+            if digest := msg.get("aux", {}).get("Digest"):
+                if report:
+                    progress_bar.console.log(f"Digest: {digest}")
+                return digest
+            # If message is associated with a layer
+            if layer := msg.get("id"):
+                if "progressDetail" not in msg:  # pragma: no cover
+                    continue
+                progress = msg["progressDetail"]
+                if image_version and layer == image_version:
+                    # Pull starts with ID being the image version
+                    #   We don't want to add this to the layers.
+                    continue  # pragma: no cover
+                if layer not in layers:
+                    layers[layer] = progress_bar.add_task(
+                        f"{msg['status']}: {layer}", start=False, total=1
+                    )
+                # Don't start task if status is preparing or waiting
+                elif msg["status"] in pending_statuses:
+                    continue
+                else:
+                    task_id = layers[layer]
+                    task = progress_bar._tasks[  # pylint: disable=protected-access
+                        task_id
+                    ]
+                    if not task.started:
+                        progress_bar.start_task(layers[layer])
+                    # Manually set status to finished for these states.
+                    if msg["status"] in finished_statuses:
+                        kw: dict = {"description": f"{msg['status']}: {layer}"}
+                        if not task.completed:
+                            # Set total if not already set, mostly for
+                            # Layer already exists, etc.
+                            kw["completed"] = 1
+                        progress_bar.update(layers[layer], **kw)
+                        continue
+                    to_update_kwargs = {
+                        "description": f"{msg['status']}: {layer}",
+                        "completed": int(progress.get("current", 0)),
+                    }
+                    if task.total == 1:
+                        to_update_kwargs["total"] = int(progress.get("total", 0))
+                    progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
+            elif status := msg.get("status"):
+                if report:
+                    progress_bar.console.log(status)
+    return None  # pragma: no cover
