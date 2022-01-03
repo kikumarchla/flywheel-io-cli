@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 import docker
 import pytest
 
-from fw_cli.commands.gear.upload import render_docker_push
+from fw_cli.commands.gear.utils import render_docker_stream
 
 from .conftest import assets
 
@@ -147,7 +147,7 @@ def setup_gear_upload(tmp_path, mocker):
 
 @pytest.mark.skip(reason="Not a test, meant to be run to check what render looks like")
 def test_render_docker_push():
-    render_docker_push(mock_push_response())
+    render_docker_stream(mock_push_response())
 
 
 @pytest.mark.parametrize("category,input_", [(None, "utility"), ("analysis", None)])
@@ -208,7 +208,7 @@ def test_gear_upload_docker_push_digest_not_present(
     cli, api, setup_gear_upload, mocker
 ):
     tmp_path, *_ = setup_gear_upload
-    render = mocker.patch("fw_cli.commands.gear.upload.render_docker_push")
+    render = mocker.patch("fw_cli.commands.gear.upload.render_docker_stream")
     render.return_value = None
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
