@@ -55,7 +55,7 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
                 if cmd["command"] != "fw-beta":
                     short_cmd_name = cmd["command"].replace("fw-beta", "").strip()
                 if not md_path.exists():
-                    md_path.write_text(f"# `{short_cmd_name}`\n\n{{usage}}\n")
+                    md_path.write_text(f"# `{short_cmd_name}`\n\n{{{{usage}}}}\n")
                 # create templated markdowns
                 usages[short_cmd_name] = get_usage(cmd["help"])
                 nav_key = cmd["command"].replace(" ", ".")
