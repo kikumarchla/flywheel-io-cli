@@ -1,3 +1,3 @@
 # `gear export`
 
-{usage}
+{{usage}}
