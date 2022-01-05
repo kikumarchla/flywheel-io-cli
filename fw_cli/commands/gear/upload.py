@@ -8,7 +8,7 @@ import docker
 from fw_core_client import ClientError, CoreClient, ServerError
 from rich import print as rprint
 from rich.progress import Progress
-from typer import Argument, Option, prompt
+from typer import Argument, Exit, Option, prompt
 
 from ...exceptions import Error
 from ...state import Profile, get_state
@@ -72,16 +72,23 @@ def gear_upload(
     src_image = manifest.get_docker_image_name_tag()  # type: ignore
     if not src_image:
         raise Error("Could not find docker image in manifest")
-    add_gear(state, src_image, gear_doc, debug=state.debug)
+    add_gear(state.fw, state.profile, src_image, gear_doc, debug=state.debug)
     # TODO: Add mechanism to upload to multiple sites.
     # for api_key in key:
     #    fw = get_core_client(api_key)
-    #    add_gear(state, src_image, gear_doc)
+    #    add_gear(fw, profile, src_image, gear_doc)
 
 
-def add_gear(  # pylint: disable=too-many-locals
-    state: State, src_image: str, gear_doc: t.Dict, debug: bool = False
+def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
+    fw: CoreClient,
+    profile: Profile,
+    src_image: str,
+    gear_doc: t.Dict,
+    report: bool = True,
+    debug: bool = False,
+    progress: t.Optional[Progress] = None,
 ) -> None:
+
     """Handle adding gear to server.
 
     1. Prepare gear image
@@ -97,8 +104,16 @@ def add_gear(  # pylint: disable=too-many-locals
     gear_name = gear_doc["gear"]["name"]
     version = gear_doc["gear"]["version"]
     dst_gear = f"{domain}/{gear_name}"
-    if report:
-        rprint(f"Tagging image locally as {dst_gear}:{version}")
+    gear_tag = f"{dst_gear}:{version}"
+
+    def _print(msg, force=False):
+        # Don't log to debug if we're already printing to stdout
+        if report or force:
+            rprint(f"[bold]({gear_tag})[/bold] {msg}")
+        else:
+            log.debug(f"({gear_tag}) {msg}")
+
+    _print(f"Tagging image locally as {gear_tag}")
     image = d_client.images.get(src_image)
     image.tag(dst_gear, tag=version)
     image.reload()
@@ -112,57 +127,55 @@ def add_gear(  # pylint: disable=too-many-locals
         }
     )
     # 3: Get permission to push
-    if report:
-        rprint("Getting permission to push image...")
+    _print("Getting permission to push image...")
     try:
         ticket = fw.post("/gears/prepare-add", json=gear_doc)
     except (ServerError, ClientError) as exc:
         if exc.response.status_code == 409:
-            raise Error("Gear already exists") from exc
+            _print("Gear already exists", force=True)
+            raise Exit(0)
         raise Error(f"Unhandled error: {exc}") from exc
     # 4: Log into docker
-    if report:
-        rprint(f"Logging into docker registry {fw.config.baseurl}/v2")
+    _print(f"Logging into docker registry {fw.config.baseurl}/v2")
     d_client.login(
         registry=f"{fw.config.baseurl}/v2",
         username=profile.id,
         password=profile.api_key,
     )
     # 5: Push image
-    if report:
-        rprint(f"Uploading {dst_gear}:{version} to Docker registry...")
-    try:
-        stream = d_client.images.push(dst_gear, tag=version, stream=True, decode=True)
-        digest = None
-        if debug:
-            for msg in stream:
-                log.debug(msg)
-                if d := msg.get("aux", {}).get("Digest"):
-                    digest = d
-        else:
-            digest = render_docker_push(stream)
-        if not digest:
-            raise Error("Could not get Digest from docker push.")
-    except docker.errors.APIError as exc:
-        raise Error(f"Unhandled error pushing image {exc}") from exc
+    _print(f"Uploading to Docker registry...")
+    stream = d_client.images.push(dst_gear, tag=version, stream=True, decode=True)
+    digest = None
+    # If we're in debug, simply print the stream instead of rendering it.
+    if debug:
+        for msg in stream:
+            log.debug(msg)
+            if d := msg.get("aux", {}).get("Digest"):
+                digest = d
+    else:
+        digest = render_docker_stream(stream, progress_bar=progress, report=report)
+    if not digest:
+        raise Error("Could not get Digest from docker push.")
     # 6: Register gear
-    if report:
-        rprint(f"Registering {dst_gear}:{version} on server...")
-    try:
-        res = fw.post(
-            "/gears/save",
-            json={
-                "ticket": ticket["ticket"],  # type: ignore
-                "repo": gear_name,
-                "pointer": digest,
-            },
-        )
-        msg = (
-            f"Uploaded gear with id {res._id} "  # pylint: disable=protected-access
-            "You should now see your gear in "
-            "the Flywheel web interface or find it with `job list-gears`"
-        )
-        if report:
-            rprint(green(msg))
-    except (ClientError, ServerError) as exc:
-        raise Error(f"Unhandled error occured saving gear {exc}") from exc
+    _print(f"Registering gear on server...")
+    res = fw.post(
+        "/gears/save",
+        json={
+            "ticket": ticket["ticket"],  # type: ignore
+            "repo": gear_name,
+            "pointer": digest,
+        },
+    )
+    gear_id = None
+    gear_id = getattr(res, "_id", None)
+    if not gear_id:
+        gear_id = getattr(res, "gear", None)
+    if not gear_id:
+        log.debug(f"Could not find gear ID in response {res}")
+        gear_id = "Not Found"
+    msg = (
+        f"Uploaded gear with id {gear_id} "
+        "You should now see your gear in "
+        "the Flywheel web interface or find it with `gear list`"
+    )
+    _print(msg)
