@@ -98,7 +98,7 @@ def parse_to_handle(to_handle: str) -> t.List[int]:
         for section in sections:
             if "-" in section:
                 from_, to = section.split("-")
-                take_range = list(range(int(from_), int(to)))
+                take_range = list(range(int(from_), int(to) + 1))
             else:
                 take_range = [int(section)]
             for val in take_range:
