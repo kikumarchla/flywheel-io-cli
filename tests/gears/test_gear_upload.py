@@ -9,131 +9,6 @@ from fw_cli.commands.gear.utils import render_docker_stream
 from .conftest import assets
 
 
-def mock_push_response():
-    example_out = [
-        {"status": "The push refers to repository [test/test]"},
-        {"status": "Preparing", "progressDetail": {}, "id": "df11e617ad52"},
-        {"status": "Preparing", "progressDetail": {}, "id": "696dc38bf982"},
-        {"status": "Preparing", "progressDetail": {}, "id": "00bcea93703b"},
-        {"status": "Preparing", "progressDetail": {}, "id": "688e187d6c79"},
-        {"status": "Waiting", "progressDetail": {}, "id": "00bcea93703b"},
-        {"status": "Waiting", "progressDetail": {}, "id": "688e187d6c79"},
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 1024, "total": 82601},
-            "id": "696dc38bf982",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 100864, "total": 82601},
-            "id": "696dc38bf982",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 496128, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 2462208, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 5411328, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 9842688, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 14248960, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 17680896, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 20641280, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 23577600, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 26502144, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 29438976, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 32390656, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {"status": "Pushed", "progressDetail": {}, "id": "696dc38bf982"},
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 34848256, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 37799936, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 40751616, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 43670528, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 45652992, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 47407616, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {"status": "Layer already exists", "progressDetail": {}, "id": "00bcea93703b"},
-        {"status": "Layer already exists", "progressDetail": {}, "id": "688e187d6c79"},
-        {"status": "Pushed", "progressDetail": {}, "id": "df11e617ad52"},
-        {
-            "progressDetail": {},
-            "aux": {
-                "Tag": "1.1.1-release-1",
-                "Digest": "sha256:1e7b3b2918d55b0a7b",
-                "Size": 3689,
-            },
-        },
-    ]
-    for line in example_out:
-        yield line
-
-
-def empty_push():
-    yield {}
-
-
 @pytest.fixture
 def setup_gear_upload(tmp_path, mocker):
     shutil.copy(assets / "dcm2niix.json", tmp_path / "manifest.json")
@@ -146,12 +21,14 @@ def setup_gear_upload(tmp_path, mocker):
 
 
 @pytest.mark.skip(reason="Not a test, meant to be run to check what render looks like")
-def test_render_docker_push():
+def test_render_docker_push(mock_push_response):
     render_docker_stream(mock_push_response())
 
 
 @pytest.mark.parametrize("category,input_", [(None, "utility"), ("analysis", None)])
-def test_gear_upload(cli, api, setup_gear_upload, category, input_, monkeypatch):
+def test_gear_upload(
+    cli, api, setup_gear_upload, category, input_, monkeypatch, mock_push_response
+):
     # For some reason debug is true if I don't monkeypatch the env
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
     tmp_path, d_mock, image = setup_gear_upload
@@ -178,7 +55,7 @@ def test_gear_upload(cli, api, setup_gear_upload, category, input_, monkeypatch)
     assert "sha256:1e7b3b2918d55b0a7b" not in res.stderr
 
 
-def test_gear_upload_debug(cli, api, setup_gear_upload, caplog):
+def test_gear_upload_debug(cli, api, setup_gear_upload, caplog, mock_push_response):
     caplog.set_level(0)
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
@@ -240,7 +117,7 @@ def test_gear_upload_docker_push_err(cli, api, setup_gear_upload):
     assert "Unhandled error pushing image" in res.stderr
 
 
-def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload):
+def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload, mock_push_response):
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")

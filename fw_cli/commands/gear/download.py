@@ -91,17 +91,26 @@ def download_gears(
         state, names_or_ids, all_versions
     )
     num_gears = len(idx_list)
+    if not num_gears:
+        rprint("Nothing to do, exiting.")
+        return
+    if not all(download_idx in gear_dict for download_idx in idx_list):
+        msg = f"Invalid gear number {idx_list}"
+        if to_handle:
+            msg = f" Could not parse user input: {to_handle}"
+        raise Error(msg)
     with ExitStack() as stack:
         rprint(f"Downloading {num_gears} gears")
         # Returns Live and enters context if not in debug mode.
         total_p, gear_p, total = gear_download_renderable(state, stack, num_gears)
-        for idx in idx_list:
+        for download_idx in idx_list:
             # NOTE: I'm pretty sick of pylint complaining about duplicate code
             # here, and in export  I've abstracted nearly as much as I can into
             # functions and it still complains, so I'm addint this note.
             if not state.debug:
                 gear_p.reset_tasks()  # type: ignore
-            g = get_gear_from_dict(gear_dict, idx, to_handle)
+            g = gear_dict.get(download_idx)
+            assert g
             gear_name = f"{g['name']}:{g['version']}"
             rprint(f"[bold]{gear_name}[/]: Downloading")
             gear_doc = get_gear(
@@ -193,14 +202,3 @@ def get_and_render_gears(
         )
         idx_list.extend(parse_to_handle(to_handle))
     return gear_dict, idx_list, to_handle
-
-
-def get_gear_from_dict(gear_dict: dict, idx: int, to_handle: t.Optional[str]) -> dict:
-    """Helper to get a gear by index and raise error if invalid."""
-    g = gear_dict.get(idx)
-    if not g:
-        msg = f"Invalid gear number {idx}."
-        if to_handle:
-            msg = f" Could not parse user input: {to_handle}"
-        raise Error(msg)
-    return g

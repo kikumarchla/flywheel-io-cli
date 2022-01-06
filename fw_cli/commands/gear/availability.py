@@ -91,6 +91,8 @@ def _change_availability(names_or_ids: t.List[str], enable: bool = False) -> Non
 def parse_to_handle(to_handle: str) -> t.List[int]:
     """Parse input of gears to handle."""
     to_return = []
+    if not to_handle:
+        return to_return
     sections = [to_handle]
     try:
         if "," in to_handle:

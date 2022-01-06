@@ -7,7 +7,7 @@ from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import get_core_client, get_state
-from .download import get_and_render_gears, get_gear, get_gear_from_dict
+from .download import get_and_render_gears, get_gear
 from .upload import add_gear
 from .utils import attempt_to_correct_manifest, gear_download_renderable
 
@@ -82,13 +82,19 @@ def export_gear(  # pylint: disable=too-many-locals
             f"Could not find profile {dest}. " f"Please login using `--profile {dest}`"
         )
     fw = get_core_client(api_key=profile.api_key)
+    if not all(export_idx in gear_dict for export_idx in idx_list):
+        msg = f"Invalid gear number {idx_list}"
+        if to_handle:
+            msg = f" Could not parse user input: {to_handle}"
+        raise Error(msg)
     with ExitStack() as stack:
         rprint(f"Exporting {num_gears} gears")
         total_p, gear_p, total = gear_download_renderable(state, stack, num_gears)
-        for idx in idx_list:
+        for export_idx in idx_list:
             if not state.debug:
                 gear_p.reset_tasks()  # type: ignore
-            g = get_gear_from_dict(gear_dict, idx, to_handle)
+            g = gear_dict.get(export_idx)
+            assert g
             gear_name = f"{g['name']}:{g['version']}"
             rprint(f"[bold]{gear_name}[/]: Exporting")
             gear_doc = get_gear(
