@@ -10,15 +10,14 @@ import docker
 from fw_core_client import CoreClient
 from rich import print as rprint
 from rich.console import Console
-from rich.live import Live
-from rich.progress import Progress
 from rich.prompt import Prompt
-from typer import Argument, Option
+from typer import Argument, Exit, Option
 
 from ...exceptions import Error
-from ...state import Profile, get_state
+from ...state import Profile, State, get_state
 from .availability import parse_to_handle
 from .utils import (
+    ProgressWithHeader,
     attempt_to_correct_manifest,
     gear_dict_from_names_or_ids,
     gear_download_renderable,
@@ -62,16 +61,16 @@ def download_gears(
 
     Details:
 
-        Gear selection:
+        Gear selection
             You may specify gears by a single value, or a space separated list
             of any combination of <id> (gear id), <name> (gear name), or
             <name>:<version> (gear name and a specific version).
 
-            For example, the command:
+            For example, the command
 
             `gear download 619542005c0c1baeeb68981a test-1 test-gear:0.1.0`
 
-            Will download:
+            Will download
                 * The gear with ID 619542005c0c1baeeb68981a
                 * The gear with name `test-gear` @ version 0.1.0
                 * Will present a list of `test-gear-1` versions from
@@ -88,71 +87,53 @@ def download_gears(
     """
     # pylint: disable=too-many-locals
     state = get_state()
-    gear_dict = gear_dict_from_names_or_ids(
-        names_or_ids, state.fw, all_versions=all_versions, include_invalid=all_versions
+    gear_dict, idx_list, to_handle = get_and_render_gears(
+        state, names_or_ids, all_versions
     )
-    if not gear_dict:
-        rprint("No gears found. Exiting")
-        return
-    idx_list, needs_rendering = split_gear_dict(gear_dict)
-    to_handle = None
-    if needs_rendering:
-        console = Console()
-        to_render = {k: v for k, v in gear_dict.items() if k in needs_rendering}
-        console.print(gear_table(to_render))
-        to_handle = Prompt.ask(
-            "Multiple versions found, please select which one(s) to export.",
-            console=console,
-        )
-        idx_list.extend(parse_to_handle(to_handle))
     num_gears = len(idx_list)
     with ExitStack() as stack:
-        progress_table, total_progress, gear_progress = None, None, None
-        total = None
-        if not state.debug:
-            progress_table, total_progress, gear_progress = gear_download_renderable()
-            stack.enter_context(Live(progress_table))
-            total = total_progress.add_task("Total: ", total=num_gears)
+        rprint(f"Downloading {num_gears} gears")
+        # Returns Live and enters context if not in debug mode.
+        total_p, gear_p, total = gear_download_renderable(state, stack, num_gears)
         for idx in idx_list:
-            g = gear_dict.get(idx)
-            if not g:
-                msg = f"Invalid gear number {idx}."
-                if to_handle:
-                    msg = f" Could not parse user input: {to_handle}"
-                raise Error(msg)
+            # NOTE: I'm pretty sick of pylint complaining about duplicate code
+            # here, and in export  I've abstracted nearly as much as I can into
+            # functions and it still complains, so I'm addint this note.
+            if not state.debug:
+                gear_p.reset_tasks()  # type: ignore
+            g = get_gear_from_dict(gear_dict, idx, to_handle)
+            gear_name = f"{g['name']}:{g['version']}"
+            rprint(f"[bold]{gear_name}[/]: Downloading")
             gear_doc = get_gear(
-                state.fw, state.profile, g, progress=gear_progress, debug=state.debug
+                state.fw, state.profile, g, progress=gear_p, debug=state.debug
             )
             gear_dir = handle_gear_local(gear_doc, destination)
             with open(gear_dir / "manifest.json", "w", encoding="utf-8") as fp:
                 json.dump(gear_doc["gear"], fp, indent=2)  # type: ignore
+            gear_tag = f"{g['name']}:{g['version']}"
             rprint(
-                f"[bold]{gear_dir.name}[/]: Gear downloaded to {gear_dir / 'manifest.json'}"
+                f"[bold]{gear_tag}[/]: Gear downloaded to {gear_dir / 'manifest.json'}"
             )
             if not state.debug:
-                gear_progress.reset_tasks()  # type: ignore
-                total_progress.update(total, advance=1)  # type: ignore
+                total_p.update(total, advance=1)  # type: ignore
 
 
 def get_gear(
     fw: CoreClient,
     profile: Profile,
     gear: t.Dict,
-    progress: t.Optional[Progress] = None,
+    progress: t.Optional[ProgressWithHeader] = None,
     debug: bool = False,
-    report: bool = True,
 ) -> dict:
     """Download a gear doc and image from Flywheel site."""
+    if progress:
+        progress.reset_tasks()
     gear_tag = f"{gear['name']}:{gear['version']}"
 
     def _print(msg):
-        # Don't log to debug if we're already printing to stdout
-        if report:
-            rprint(f"[bold]({gear_tag})[/bold] {msg}")
-        else:
-            log.debug(f"({gear_tag}) {msg}")
+        rprint(f"[bold]({gear_tag})[/bold] {msg}")
 
-    _print(f"Downloading manifest")
+    _print("Downloading manifest")
     domain = fw.config.baseurl.split("://")[1]  # type: ignore
     # Just let raise
     gear_doc = fw.get(f"/gears/{gear['id']}")
@@ -181,9 +162,45 @@ def get_gear(
 
 
 def handle_gear_local(gear_doc: dict, destination: Path):
+    """Helper to handle local operation for download."""
     attempt_to_correct_manifest(gear_doc["gear"])  # type: ignore
     gear = gear_doc["gear"]
     gear_unique = f"{gear['name']}_{gear['version']}"
     gear_dir = destination / gear_unique
     gear_dir.mkdir(parents=True, exist_ok=True)
     return gear_dir
+
+
+def get_and_render_gears(
+    state: State, names_or_ids: t.List[str], all_versions: bool
+) -> t.Tuple[dict, list, t.Optional[str]]:
+    """Helper to get and render gear table if necessary."""
+    gear_dict = gear_dict_from_names_or_ids(
+        names_or_ids, state.fw, all_versions=all_versions, include_invalid=all_versions
+    )
+    if not gear_dict:
+        rprint("No gears found. Exiting")
+        raise Exit()
+    idx_list, needs_rendering = split_gear_dict(gear_dict)
+    to_handle = None
+    if needs_rendering:
+        console = Console()
+        to_render = {k: v for k, v in gear_dict.items() if k in needs_rendering}
+        console.print(gear_table(to_render))
+        to_handle = Prompt.ask(
+            "Multiple versions found, please select which one(s) to export.",
+            console=console,
+        )
+        idx_list.extend(parse_to_handle(to_handle))
+    return gear_dict, idx_list, to_handle
+
+
+def get_gear_from_dict(gear_dict: dict, idx: int, to_handle: t.Optional[str]) -> dict:
+    """Helper to get a gear by index and raise error if invalid."""
+    g = gear_dict.get(idx)
+    if not g:
+        msg = f"Invalid gear number {idx}."
+        if to_handle:
+            msg = f" Could not parse user input: {to_handle}"
+        raise Error(msg)
+    return g

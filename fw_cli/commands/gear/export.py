@@ -1,26 +1,15 @@
 """Command to export gear from Flywheel instance to another."""
 import typing as t
 from contextlib import ExitStack
-from pprint import pformat
 
 from rich import print as rprint
-from rich.console import Console
-from rich.live import Live
-from rich.prompt import Prompt
-from typer import Argument, Option, prompt
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import get_core_client, get_state
-from .availability import parse_to_handle
-from .download import get_gear
+from .download import get_and_render_gears, get_gear, get_gear_from_dict
 from .upload import add_gear
-from .utils import (
-    attempt_to_correct_manifest,
-    gear_dict_from_names_or_ids,
-    gear_download_renderable,
-    gear_table,
-    split_gear_dict,
-)
+from .utils import attempt_to_correct_manifest, gear_download_renderable
 
 
 def export_gear(  # pylint: disable=too-many-locals
@@ -55,16 +44,16 @@ def export_gear(  # pylint: disable=too-many-locals
 
     Details:
 
-        Gear selection:
+        Gear selection
             You may specify gears by a single value, or a space separated list
             of any combination of <id> (gear id), <name> (gear name), or
             <name>:<version> (gear name and a specific version).
 
-            For example, the command:
+            For example, the command
 
             `gear export 619542005c0c1baeeb68981a test-1 test-gear:0.1.0`
 
-            Will export:
+            Will export
                 * The gear with ID 619542005c0c1baeeb68981a
                 * The gear with name `test-gear` @ version 0.1.0
                 * Will present a list of `test-gear-1` versions from
@@ -80,23 +69,9 @@ def export_gear(  # pylint: disable=too-many-locals
             download.
     """
     state = get_state()
-    gear_dict = gear_dict_from_names_or_ids(
-        names_or_ids, state.fw, all_versions=all_versions, include_invalid=all_versions
+    gear_dict, idx_list, to_handle = get_and_render_gears(
+        state, names_or_ids, all_versions
     )
-    if not gear_dict:
-        rprint("No gears found. Exiting")
-        return
-    idx_list, needs_rendering = split_gear_dict(gear_dict)
-    to_handle = None
-    if needs_rendering:
-        console = Console()
-        to_render = {k: v for k, v in gear_dict.items() if k in needs_rendering}
-        console.print(gear_table(to_render))
-        to_handle = Prompt.ask(
-            "Multiple versions found, please select which one(s) to export.",
-            console=console,
-        )
-        idx_list.extend(parse_to_handle(to_handle))
     num_gears = len(idx_list)
     profile = None
     for p in state.config.profiles:
@@ -108,24 +83,18 @@ def export_gear(  # pylint: disable=too-many-locals
         )
     fw = get_core_client(api_key=profile.api_key)
     with ExitStack() as stack:
-        progress_table, total_progress, gear_progress = None, None, None
-        total = None
-        if not state.debug:
-            progress_table, total_progress, gear_progress = gear_download_renderable()
-            stack.enter_context(Live(progress_table))
-            total = total_progress.add_task("Total: ", total=num_gears)
+        rprint(f"Exporting {num_gears} gears")
+        total_p, gear_p, total = gear_download_renderable(state, stack, num_gears)
         for idx in idx_list:
-            g = gear_dict.get(idx)
-            if not g:
-                msg = f"Invalid gear number {idx}."
-                if to_handle:
-                    msg = f" Could not parse user input: {to_handle}"
-                raise Error(msg)
+            if not state.debug:
+                gear_p.reset_tasks()  # type: ignore
+            g = get_gear_from_dict(gear_dict, idx, to_handle)
+            gear_name = f"{g['name']}:{g['version']}"
+            rprint(f"[bold]{gear_name}[/]: Exporting")
             gear_doc = get_gear(
-                state.fw, state.profile, g, progress=gear_progress, debug=state.debug
+                state.fw, state.profile, g, progress=gear_p, debug=state.debug
             )
             attempt_to_correct_manifest(gear_doc["gear"])
-            gear_name = gear_doc["gear"]["name"] + ":" + gear_doc["gear"]["version"]
             rprint(
                 f"[bold]({gear_name})[/] Uploading to {profile.name} "
                 f"({fw.config.baseurl})"
@@ -135,11 +104,9 @@ def export_gear(  # pylint: disable=too-many-locals
                 profile,
                 gear_doc["gear"]["custom"]["gear-builder"]["image"],
                 gear_doc,
-                report=False,
                 debug=state.debug,
-                progress=gear_progress,
+                progress=gear_p,
             )
             if not state.debug:
-                gear_progress.reset_tasks()  # type: ignore
-                total_progress.update(total, advance=1)  # type: ignore
+                total_p.update(total, advance=1)  # type: ignore
         return

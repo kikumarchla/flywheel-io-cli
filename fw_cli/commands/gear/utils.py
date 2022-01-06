@@ -13,6 +13,7 @@ from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationErr
 from fw_core_client import ClientError, CoreClient, ServerError
 from gears.generator import get_master_schema
 from rich import print as rprint
+from rich.live import Live
 from rich.panel import Panel
 from rich.progress import (
     BarColumn,
@@ -28,6 +29,7 @@ from rich.progress import (
 from rich.table import Column, Table
 
 from ...exceptions import Error
+from ...state import State
 from ...styles import yellow
 
 log = logging.getLogger(__name__)
@@ -323,7 +325,7 @@ def split_gear_dict(gear_dict: dict) -> t.Tuple[list, list]:
             - Keys of duplicate gears (which need rendering) in the input
               dictionary
     """
-    super_dict = {}
+    super_dict: dict = {}
     # Make a dictionary of {<gear_name>: [<ids>]}
     # If a gear-name is unique (i.e. only one version) then it will only have a
     # single index in it's value list.
@@ -417,27 +419,30 @@ default_progress_bar = ProgressWithHeader(
 )
 
 
-def gear_download_renderable() -> t.Tuple[Table, Progress, ProgressWithHeader]:
+def gear_download_renderable(
+    state: State, stack: ExitStack, num_gears: int
+) -> t.Tuple[t.Optional[Progress], t.Optional[ProgressWithHeader], t.Optional[TaskID]]:
     """Basic gear download renderable table."""
-    total_progress = Progress(expand=True)
-    gear_progress = default_progress_bar
-    gear_progress.expand = True
-    progress_table = Table.grid()
-    # without type ignore:
-    # Argument 1 to "fit" of "Panel" has incompatible type "Progress";
-    # expected "Union[ConsoleRenderable, RichCast, str]"
-    # Following member(s) of "Progress" have conflicts:
-    # Expected:
-    #     def __rich__(self) -> Union[ConsoleRenderable, str]
-    # Got:
-    #     def __rich__(self) -> Union[ConsoleRenderable, RichCast, str]
-    progress_table.add_row(
-        Panel.fit(total_progress, title="Overall Progress")  # type: ignore
-    )
-    progress_table.add_row(
-        Panel.fit(gear_progress, title="Gear Progress")  # type: ignore
-    )
-    return progress_table, total_progress, gear_progress
+    table, total_p, gear_p, total = None, None, None, None
+    if not state.debug:
+        total_p = Progress(expand=True)
+        gear_p = default_progress_bar
+        gear_p.expand = True
+        table = Table.grid()
+        # without type ignore:
+        # Argument 1 to "fit" of "Panel" has incompatible type "Progress";
+        # expected "Union[ConsoleRenderable, RichCast, str]"
+        # Following member(s) of "Progress" have conflicts:
+        # Expected:
+        #     def __rich__(self) -> Union[ConsoleRenderable, str]
+        # Got:
+        #     def __rich__(self) -> Union[ConsoleRenderable, RichCast, str]
+        table.add_row(Panel.fit(total_p, title="Overall Progress"))  # type: ignore
+        table.add_row(Panel.fit(gear_p, title="Gear Progress"))  # type: ignore
+        stack.enter_context(Live(table))
+        total = total_p.add_task("Total: ", total=num_gears)
+
+    return total_p, gear_p, total
 
 
 def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
@@ -449,6 +454,7 @@ def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
     """Render docker push stream with Progress, return Digest."""
     finished_statuses = [
         "Layer already exists",
+        "Already exists",
         "Pushed",
         "Mounted from",
         "Pull complete",
