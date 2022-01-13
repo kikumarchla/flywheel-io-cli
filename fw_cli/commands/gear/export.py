@@ -43,21 +43,10 @@ def export_gear(  # pylint: disable=too-many-locals
     destination site (must be logged in).
 
     Details:
-
         Gear selection
             You may specify gears by a single value, or a space separated list
             of any combination of <id> (gear id), <name> (gear name), or
             <name>:<version> (gear name and a specific version).
-
-            For example, the command
-
-            `gear export 619542005c0c1baeeb68981a test-1 test-gear:0.1.0`
-
-            Will export
-                * The gear with ID 619542005c0c1baeeb68981a
-                * The gear with name `test-gear` @ version 0.1.0
-                * Will present a list of `test-gear-1` versions from
-                which the user can choose which version(s) to export as well.
 
             For each value in the list, if it's an <id> or a <name>:<version>
             only that gear will be downloaded.
@@ -67,9 +56,22 @@ def export_gear(  # pylint: disable=too-many-locals
             different version pass in the flag `--all-versions` and a list of
             gears will be presented from which you can choose which to
             download.
+
+    Examples:
+        1.) `gear export 619542005c0c1baeeb68981a test-gear:0.1.0 test-1`
+
+            Will export
+                * The gear with ID 619542005c0c1baeeb68981a
+                * The gear with name `test-gear` @ version 0.1.0
+                * The latest version of `test-1`
+
+        2.) `gear export -a test-1`
+
+            Will present a list of `test-1` versions from which you can
+            choose which version(s) to export.
     """
     state = get_state()
-    gear_dict, idx_list, to_handle = get_and_render_gears(
+    gear_dict, idx_list, to_handle_export = get_and_render_gears(
         state, names_or_ids, all_versions
     )
     num_gears = len(idx_list)
@@ -84,8 +86,8 @@ def export_gear(  # pylint: disable=too-many-locals
     fw = get_core_client(api_key=profile.api_key)
     if not all(export_idx in gear_dict for export_idx in idx_list):
         msg = f"Invalid gear number {idx_list}"
-        if to_handle:
-            msg = f" Could not parse user input: {to_handle}"
+        if to_handle_export:
+            msg = f" Could not parse user input: {to_handle_export}"
         raise Error(msg)
     with ExitStack() as stack:
         rprint(f"Exporting {num_gears} gears")

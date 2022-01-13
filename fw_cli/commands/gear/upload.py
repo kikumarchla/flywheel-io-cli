@@ -95,7 +95,7 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
     6. Confirm gear uploaded via `/api/gears/save`
     """
     if progress:
-        progress.reset_tasks()
+        progress.reset_tasks()  # pragma: no cover
     # 1: Prepare image
     domain = fw.config.baseurl.split("://")[1]
     d_client = docker.from_env()

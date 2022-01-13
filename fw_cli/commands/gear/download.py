@@ -33,7 +33,7 @@ def download_gears(
     names_or_ids: t.List[str] = Argument(
         ...,
         help=(
-            "Space-separated list of gear(s) to export by name or id\n"
+            "Space-separated list of gear(s) to download by name or id\n"
             "May also specify a specific gear version by including a `:` and\n"
             "version number, i.e. `my-gear:0.2.0`\n, see Details->Gear "
             "selection on the main command help for details."
@@ -66,16 +66,6 @@ def download_gears(
             of any combination of <id> (gear id), <name> (gear name), or
             <name>:<version> (gear name and a specific version).
 
-            For example, the command
-
-            `gear download 619542005c0c1baeeb68981a test-1 test-gear:0.1.0`
-
-            Will download
-                * The gear with ID 619542005c0c1baeeb68981a
-                * The gear with name `test-gear` @ version 0.1.0
-                * Will present a list of `test-gear-1` versions from
-                which the user can choose which version(s) to download as well.
-
             For each value in the list, if it's an <id> or a <name>:<version>
             only that gear will be downloaded.
 
@@ -84,29 +74,43 @@ def download_gears(
             different version pass in the flag `--all-versions` and a list of
             gears will be presented from which you can choose which to
             download.
+
+    Examples:
+        1.) `gear download 619542005c0c1baeeb68981a test-gear:0.1.0 test-1`
+
+            Will download
+                * The gear with ID 619542005c0c1baeeb68981a
+                * The gear with name `test-gear` @ version 0.1.0
+                * The latest version of `test-1`
+
+        2.) `gear download -a test-1`
+
+            Will present a list of `test-gear-1` versions from which you can
+            choose which version(s) to download.
+
     """
     # pylint: disable=too-many-locals
     state = get_state()
-    gear_dict, idx_list, to_handle = get_and_render_gears(
+    gear_dict, idx_list, to_handle_download = get_and_render_gears(
         state, names_or_ids, all_versions
     )
     num_gears = len(idx_list)
     if not num_gears:
         rprint("Nothing to do, exiting.")
         return
+    # NOTE: I'm pretty sick of pylint complaining about duplicate code
+    # here, and in export  I've abstracted nearly as much as I can into
+    # functions and it still complains, so I'm addint this note.
     if not all(download_idx in gear_dict for download_idx in idx_list):
         msg = f"Invalid gear number {idx_list}"
-        if to_handle:
-            msg = f" Could not parse user input: {to_handle}"
+        if to_handle_download:
+            msg = f" Could not parse user input: {to_handle_download}"
         raise Error(msg)
     with ExitStack() as stack:
         rprint(f"Downloading {num_gears} gears")
-        # Returns Live and enters context if not in debug mode.
+        # Returns rich.Live and enters context if not in debug mode.
         total_p, gear_p, total = gear_download_renderable(state, stack, num_gears)
         for download_idx in idx_list:
-            # NOTE: I'm pretty sick of pylint complaining about duplicate code
-            # here, and in export  I've abstracted nearly as much as I can into
-            # functions and it still complains, so I'm addint this note.
             if not state.debug:
                 gear_p.reset_tasks()  # type: ignore
             g = gear_dict.get(download_idx)
@@ -134,7 +138,11 @@ def get_gear(
     progress: t.Optional[ProgressWithHeader] = None,
     debug: bool = False,
 ) -> dict:
-    """Download a gear doc and image from Flywheel site."""
+    """Download a gear doc and image from Flywheel site.
+
+    This function doesn't handle any FW api exceptions, or any docker
+    exceptions.
+    """
     if progress:
         progress.reset_tasks()
     gear_tag = f"{gear['name']}:{gear['version']}"
@@ -144,7 +152,6 @@ def get_gear(
 
     _print("Downloading manifest")
     domain = fw.config.baseurl.split("://")[1]  # type: ignore
-    # Just let raise
     gear_doc = fw.get(f"/gears/{gear['id']}")
     d_client = docker.from_env()
     d_client.login(

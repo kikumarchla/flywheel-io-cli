@@ -79,7 +79,7 @@ def test_gear_download_full(
     manifest = tmp_path / "test-gear_0.1.0/manifest.json"
     assert manifest.is_file()
     gear_image = f"{api.url.split('http://')[1]}/test-gear:0.1.0"
-    with open(manifest, "r") as fp:
+    with open(manifest, "r", encoding="utf-8") as fp:
         manifest_raw = json.load(fp)
         assert manifest_raw["custom"]["gear-builder"]["image"] == gear_image
         # Verify it is fixed locally

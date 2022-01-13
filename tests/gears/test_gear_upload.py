@@ -86,14 +86,14 @@ def test_gear_upload_cant_find_image(cli, tmp_path, mocker):
 
 
 @pytest.mark.parametrize(
-    "code,msg", [(500, "Unhandled error"), (409, "Gear already exists")]
+    "code,msg,ret", [(500, "Unhandled error", 1), (409, "Gear already exists", 0)]
 )
-def test_gear_upload_prepare_add_fails(cli, api, setup_gear_upload, code, msg):
+def test_gear_upload_prepare_add_fails(cli, api, setup_gear_upload, code, msg, ret):
     tmp_path, *_ = setup_gear_upload
     api.add_response("/api/gears/prepare-add", status=code, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
-    assert res.exit_code == 1
-    assert msg in res.stderr
+    assert res.exit_code == ret
+    assert msg in res.stderr or msg in res.stdout
 
 
 def test_gear_upload_docker_push_digest_not_present(
@@ -114,14 +114,29 @@ def test_gear_upload_docker_push_err(cli, api, setup_gear_upload):
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
     assert res.exit_code == 1
-    assert "Unhandled error pushing image" in res.stderr
+    assert "Unhandled" in res.stderr
 
 
 def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload, mock_push_response):
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
-    api.add_response("/api/gears/save", status=500, method="POST")
+    api.add_response("/api/gears/save", status=405, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
     assert res.exit_code == 1
-    assert "Unhandled error" in res.stderr
+    assert "Unhandled" in res.stderr
+
+
+@pytest.mark.parametrize(
+    "resp,id_",
+    [({"_id": "test"}, "test"), ({"gear": "test"}, "test"), ({}, "Not Found")],
+)
+def test_gear_upload_save_multiple_resp(
+    cli, api, setup_gear_upload, resp, id_, mock_push_response
+):
+    tmp_path, d_mock, _ = setup_gear_upload
+    d_mock.return_value.images.push.return_value = mock_push_response()
+    api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
+    api.add_response("/api/gears/save", resp, method="POST")
+    res = cli.run(f"gear upload {tmp_path}")
+    assert f"Uploaded gear with id {id_}" in res.stdout
