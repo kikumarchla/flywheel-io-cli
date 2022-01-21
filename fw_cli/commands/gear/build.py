@@ -36,6 +36,7 @@ def gear_build(
         help='<key>=<value> argument to pass to the container, \
                 ex. "--build-arg image=test:0.1 --build-arg cmd=/bin/bash"',
     ),
+    name: str = typer.Option("test", "-n", help="name"),
 ) -> None:
     """Build a gear contianer in the specified directory."""
     state = get_state()

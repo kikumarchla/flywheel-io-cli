@@ -9,9 +9,10 @@ from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config
 from rich import print as rprint
-from typer import Argument, Exit, Option, Context, CallbackParam
-from typer.models import ParamMeta
+from rich.markup import escape
+from typer import Argument, CallbackParam, Context, Exit, Option
 from typer.main import get_click_param
+from typer.models import ParamMeta
 
 from ...exceptions import Error
 from ...styles import green, header, yellow
@@ -19,50 +20,67 @@ from .utils import validate_config, validate_manifest
 
 log = logging.getLogger(__name__)
 
+JSON_MAPPING = {
+    "string": str,
+    "boolean": bool,
+    "number": float,
+    "integer": int,
+}
 
-def callback(ctx: Context, param: CallbackParam, value: Path):
-    manifest_path = value /  'manifest.json'
-    if manifest_path.exists() and manifest_path.is_file():
-        manifest = validate_manifest(manifest_path, err=False)
-        if not manifest:
-            rprint(yellow(f"Manifest at {manifest_path} is invalid"))
-            return value
-        for name, val in manifest.config.items():
-            base = val.get('base','')
-            opt = Option(
-                help=val.get('description',''),
-            )
-            param_raw = ParamMeta(
-                name=name,
-                default=opt,
-                annotation=(Path if base == 'file' else str)
-            )
-            param, _ = get_click_param(param_raw)
-            ctx.command.params.append(param)
-        for name, val in manifest.config.items():
-            base = val.get('base','')
-            opt = Option(
-                val.get('default', None),
-                help=val.get('description',''),
-            )
-            param_raw = ParamMeta(
-                name=name,
-                help=val.get('description',''),
-                annotation=str
-            )
-            param, _ = get_click_param(param_raw)
-            ctx.command.params.append(param)
-    return value
+
+def format_help(text: str) -> str:
+    """Helper to format help text."""
+    return escape("\n".join(textwrap.wrap(text, width=80)))
+
+
+def load_options(ctx: Context, param: CallbackParam, path: Path):
+    err = f"Manifest in {path} is invalid. Won't render config/input options"
+    try:
+        manifest = validate_manifest(path, err=False)
+    except ValueError as exc:
+        rprint(yellow(err))
+        return path
+    if not manifest:
+        rprint(yellow(err))
+        return path
+    for name, val in manifest.inputs.items():
+        base = val.get("base", "")
+        opt = Option(
+            None,
+            help=format_help(val.get("description", "")),
+        )
+        param_raw = ParamMeta(
+            name=name, default=opt, annotation=(Path if base == "file" else str)
+        )
+        param, _ = get_click_param(param_raw)
+        ctx.command.params.append(param)
+    for name, val in manifest.config.items():
+        base = val.get("base", "")
+        default = val.get("default", None)
+        if isinstance(default, str):
+            default = escape(default)
+            default = default.replace("[", r"\[")
+        opt = Option(
+            default,
+            # help=format_help(val.get('description','')),
+        )
+        param_raw = ParamMeta(
+            name=name, default=opt, annotation=JSON_MAPPING.get(val.get("type"), str)
+        )
+        param, _ = get_click_param(param_raw)
+        ctx.command.params.append(param)
+    return path
 
 
 def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protected-access
     ctx: Context,
     path: Path = Argument(
         Path.cwd(),
-        callback=callback,
+        callback=load_options,
         is_eager=True,
-        help="Path to folder with manifest"
+        help="Path to folder with manifest",
     ),
+    name: str = Option("test", "-n", metavar="test", help="name", show_default=True),
     create: bool = Option(False, help="Create config from manifest in `directory`."),
     show: bool = Option(False, help="Show all config and input options."),
 ) -> None:  # pylint: disable=protected-access
@@ -103,6 +121,8 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
 
     if ctx.args:
         print(ctx.args)
+
+
 #        for input_val in input_items:
 #            try:
 #                name, val = input_val.split("=")
