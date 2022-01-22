@@ -49,7 +49,7 @@ def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
         manifest = Manifest(manifest=manifest_path)
         manifest.validate()
     except ManifestValidationError as exc:
-        raise Error(str(exc)) from exc
+        raise ValueError(str(exc)) from exc
     return manifest
 
 

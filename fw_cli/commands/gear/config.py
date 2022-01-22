@@ -9,7 +9,10 @@ from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config
 from rich import print as rprint
-from typer import Argument, Exit, Option
+from rich.markup import escape
+from typer import Argument, CallbackParam, Context, Exit, Option
+from typer.main import get_click_param
+from typer.models import ParamMeta
 
 from ...exceptions import Error
 from ...styles import green, header, yellow
@@ -17,33 +20,69 @@ from .utils import validate_config, validate_manifest
 
 log = logging.getLogger(__name__)
 
+JSON_MAPPING = {
+    "string": str,
+    "boolean": bool,
+    "number": float,
+    "integer": int,
+}
+
+
+def format_help(text: str) -> str:
+    """Helper to format help text."""
+    return escape("\n".join(textwrap.wrap(text, width=80)))
+
+
+def load_options(ctx: Context, param: CallbackParam, path: Path):
+    err = f"Manifest in {path} is invalid. Won't render config/input options"
+    try:
+        manifest = validate_manifest(path, err=False)
+    except ValueError as exc:
+        rprint(yellow(err))
+        return path
+    if not manifest:
+        rprint(yellow(err))
+        return path
+    for name, val in manifest.inputs.items():
+        base = val.get("base", "")
+        opt = Option(
+            None,
+            help=format_help(val.get("description", "")),
+        )
+        param_raw = ParamMeta(
+            name=name, default=opt, annotation=(Path if base == "file" else str)
+        )
+        param, _ = get_click_param(param_raw)
+        ctx.command.params.append(param)
+    for name, val in manifest.config.items():
+        base = val.get("base", "")
+        default = val.get("default", None)
+        if isinstance(default, str):
+            default = escape(default)
+            default = default.replace("[", r"\[")
+        opt = Option(
+            default,
+            # help=format_help(val.get('description','')),
+        )
+        param_raw = ParamMeta(
+            name=name, default=opt, annotation=JSON_MAPPING.get(val.get("type"), str)
+        )
+        param, _ = get_click_param(param_raw)
+        ctx.command.params.append(param)
+    return path
+
 
 def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protected-access
-    path: Path = Argument(Path.cwd(), help="Path to folder with manifest"),
+    ctx: Context,
+    path: Path = Argument(
+        Path.cwd(),
+        callback=load_options,
+        is_eager=True,
+        help="Path to folder with manifest",
+    ),
+    name: str = Option("test", "-n", metavar="test", help="name", show_default=True),
     create: bool = Option(False, help="Create config from manifest in `directory`."),
-    show: bool = Option(
-        False, help="Show available input and config keys from manifest in `directory`."
-    ),
-    input_items: t.Optional[t.List[str]] = Option(
-        None,
-        "-i",
-        "--input",
-        help=(
-            "Key value pair of <input_name>=<value>.\n"
-            "Try --show option to see available values.\n"
-            "Can be chained together: ex. -i test=val -i test1=/tmp/dicom.zip"
-        ),
-    ),
-    config_items: t.Optional[t.List[str]] = Option(
-        None,
-        "-c",
-        "--config",
-        help=(
-            "Key value pair of <config_name>=<value>. \n"
-            "Try --show option to see available values."
-            "Can be chained together: ex. -c debug=true -c test1=my_val"
-        ),
-    ),
+    show: bool = Option(False, help="Show all config and input options."),
 ) -> None:  # pylint: disable=protected-access
     """Add main config entry."""
     # Gear config create or update
@@ -80,65 +119,68 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         rprint("Loading config.json")
         config = validate_config(path)
 
-    if input_items:
-        for input_val in input_items:
-            try:
-                name, val = input_val.split("=")
-            except ValueError:
-                raise Error(
-                    f"Could not parse input {input_val}. "
-                    "Please use <key>=<value> syntax."
-                )
+    if ctx.args:
+        print(ctx.args)
 
-            # Allow adding api-key without manifest.
-            if name in ["api_key", "api-key"]:
-                rprint(f"Setting api-key input in {config._path}")  # type: ignore
-                config.add_input("api-key", val, type_="api-key")  # type: ignore
-                continue
-            # Need manifest to update other inputs
-            if not manifest:
-                msg = f"Need manifest in current dir to update input {name}. Skipping"
-                rprint(yellow(msg))
-                continue
-            if name not in manifest.inputs:
-                rprint(yellow(f"Input '{name}' not in manifest, skipping."))
-                continue
-            rprint(f"Adding input {name} at {str(val)}")
-            base = manifest.inputs.get(name, {}).get("base", "file")
-            try:
-                rprint(f"Setting {name} input in {config._path}")  # type: ignore
-                config.add_input(name, str(val), type_=base)  # type: ignore
-            except ValueError as err:
-                raise Error(str(err))
-            populate_input_map(
-                path, val, config.inputs[name]["location"]["path"]  # type: ignore
-            )
-    if config_items:
-        conf_update = {}
-        for config_val in config_items:
-            try:
-                name, val = config_val.split("=")
-            except ValueError:
-                raise Error(
-                    f"Could not parse config {config_val}. "
-                    "Please use <key>=<value> syntax."
-                )
-            if not manifest:
-                msg = f"Need manifest in current dir to update config {name}. Skipping"
-                rprint(yellow(msg))
-                continue
-            if not manifest.config.get(name):
-                msg = f"Config value {name} not present in manifest. Not setting."
-                rprint(yellow(msg))
-                continue
-            msg = f"Setting {name} config value in {config._path}"  # type: ignore
-            rprint(green(msg))
-            conf_update[name] = val
-        config.update_config(conf_update)  # type: ignore
-    if config:
-        write_path = (path / "config.json").resolve()
-        config.to_json(write_path)
-        rprint(green(f"Config written to {write_path}"))
+
+#        for input_val in input_items:
+#            try:
+#                name, val = input_val.split("=")
+#            except ValueError:
+#                raise Error(
+#                    f"Could not parse input {input_val}. "
+#                    "Please use <key>=<value> syntax."
+#                )
+#
+#            # Allow adding api-key without manifest.
+#            if name in ["api_key", "api-key"]:
+#                rprint(f"Setting api-key input in {config._path}")  # type: ignore
+#                config.add_input("api-key", val, type_="api-key")  # type: ignore
+#                continue
+#            # Need manifest to update other inputs
+#            if not manifest:
+#                msg = f"Need manifest in current dir to update input {name}. Skipping"
+#                rprint(yellow(msg))
+#                continue
+#            if name not in manifest.inputs:
+#                rprint(yellow(f"Input '{name}' not in manifest, skipping."))
+#                continue
+#            rprint(f"Adding input {name} at {str(val)}")
+#            base = manifest.inputs.get(name, {}).get("base", "file")
+#            try:
+#                rprint(f"Setting {name} input in {config._path}")  # type: ignore
+#                config.add_input(name, str(val), type_=base)  # type: ignore
+#            except ValueError as err:
+#                raise Error(str(err))
+#            populate_input_map(
+#                path, val, config.inputs[name]["location"]["path"]  # type: ignore
+#            )
+#    if config_items:
+#        conf_update = {}
+#        for config_val in config_items:
+#            try:
+#                name, val = config_val.split("=")
+#            except ValueError:
+#                raise Error(
+#                    f"Could not parse config {config_val}. "
+#                    "Please use <key>=<value> syntax."
+#                )
+#            if not manifest:
+#                msg = f"Need manifest in current dir to update config {name}. Skipping"
+#                rprint(yellow(msg))
+#                continue
+#            if not manifest.config.get(name):
+#                msg = f"Config value {name} not present in manifest. Not setting."
+#                rprint(yellow(msg))
+#                continue
+#            msg = f"Setting {name} config value in {config._path}"  # type: ignore
+#            rprint(green(msg))
+#            conf_update[name] = val
+#        config.update_config(conf_update)  # type: ignore
+#    if config:
+#        write_path = (path / "config.json").resolve()
+#        config.to_json(write_path)
+#        rprint(green(f"Config written to {write_path}"))
 
 
 def format_val(name: str, val: t.Dict[str, str], term_width: int) -> str:
