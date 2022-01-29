@@ -4,7 +4,6 @@ import typing as t
 
 from fw_core_client import ClientError, ServerError
 from rich import get_console
-from rich import print as rprint
 from rich.live import Live
 from rich.prompt import Prompt
 from typer import Argument, Option
@@ -15,7 +14,7 @@ from .utils import gear_table, gears_dict, parse_gear_name_or_id
 
 log = logging.getLogger(__name__)
 
-force_option: bool = Option(
+force_option = Option(
     False,
     "-f",
     "--force",
@@ -23,7 +22,33 @@ force_option: bool = Option(
         "Force action (disable prompt). Assume that `names_or_ids` is a list "
         "of gear ids that are to be changed."
     ),
+    metavar=None,
 )
+
+
+def availability_help(action):
+    """Helper to return help text for availability fns."""
+    return f"""{action.capitalize()} gear(s) by name or id.
+
+        Summary:
+            A table of matching gears will be displayed with gear numbers.  To
+            confirm, enter in the gear number(s) you want to {action}, i.e. "1,2",
+            "1-4", "1,3,4-6"
+
+            To avoid interaction (i.e. prompting for numbers to {action}), pass in a
+            list of IDs for `names_or_ids` and specify the `force` option, e.g.
+                `gear {action} -f 61ea6ceb97c109b8cb215965 61ea6ceb97c109b8cb215965`
+
+            You can find IDs to disable via `gear list`
+
+        Notes:
+            Searching
+                This command will not search for gears, it will only match a
+                specific name, name+version, or id.  If you want to search for
+                gears, consider using `gear list`
+            Permission
+                This command requires site_admin privilege.
+        """
 
 
 def gear_disable(
@@ -35,15 +60,13 @@ def gear_disable(
             "version number, i.e. `my-gear:0.2.0`"
         ),
     ),
-    force=force_option,
+    force: bool = force_option,
 ) -> None:
-    """Disable gear(s) by name or id, NOTE: Requires site_admin privilege.
-
-    A table of matching gears will be displayed with gear numbers.  To confirm,
-    enter in the gear number(s) you want to disable, i.e. "1,2", "1-4",
-    "1,3,4-6"
-    """
+    """Placeholder."""
     _change_availability(names_or_ids, False, force)
+
+
+gear_disable.__doc__ = availability_help("disable")
 
 
 def gear_enable(
@@ -55,25 +78,19 @@ def gear_enable(
             "version number, i.e. `my-gear:0.2.0`"
         ),
     ),
-    force=force_option,
+    force: bool = force_option,
 ) -> None:
-    """Enable gear(s) by name or id, NOTE: Requires site_admin privilege.
-
-    A table of matching gears will be displayed with gear numbers.  To confirm,
-    enter in the gear number(s) you want to disable, i.e. "1,2", "1-4",
-    "1,3,4-6"
-    """
+    """Placeholder."""
     _change_availability(names_or_ids, True, force)
+
+
+gear_enable.__doc__ = availability_help("enable")
 
 
 def _change_availability(names_or_ids: t.List[str], enable, force) -> None:
     """Handle enable/disable."""
+    # pylint: disable=too-many-locals
     state = get_state()
-    if state.yes:
-        raise Error(
-            "--yes option not supported in this command. "
-            "Use --force to avoid prompt."
-        )
     if not state.profile.is_admin:
         raise Error("Must be site admin to use this command")
     names, ids = parse_gear_name_or_id(names_or_ids)
@@ -89,7 +106,7 @@ def _change_availability(names_or_ids: t.List[str], enable, force) -> None:
         if not ids:
             console.print("Nothing to do. Exiting")
             return
-        idx_list = range(len(ids))
+        idx_list = list(range(len(ids)))
     else:
         to_handle = Prompt.ask(f"Enter the gear number(s) to {method}", console=console)
         if not to_handle:
