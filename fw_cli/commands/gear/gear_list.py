@@ -1,24 +1,24 @@
 """Gear list module."""
+from rich import print as rprint
 from rich.console import Console
-from typer import Option
+from typer import Argument, Option
 
 from ...state import get_state
+from ...styles import yellow
 from .utils import gear_table, get_gears_by_filter
 
 
 def list_gears(
-    filter_: str = Option(
+    simple_filter: str = Argument(
+        "",
+        help="Simple gear name filter, equivalent to `-f gear.name=~<value>`",
+        show_default=False,
+    ),
+    f_filter: str = Option(
         "",
         "-f",
         "--filter",
-        help="""Optional filter for gears, ex.
-
-        * Search for gears named test: --filter gear.name=test
-        * Search for gears uploaded in the last month:
-            --filter created>2021-10-01
-        * Combine the above two (with time control):
-            --filter created>2021-10-01T00:00:00,gear.name=test
-        """,
+        help="Optional filter for gears, overrides `simple_filter`",
     ),
     limit: int = Option(100, "-l", "--limit", help="Number of gears to return"),
     all_versions: bool = Option(
@@ -28,8 +28,35 @@ def list_gears(
         False, "-d", "--disabled", help="Include disabled gears as well."
     ),
 ):
-    """List installed gears with optional filters."""
+    """List installed gears with a simple or full filter.
+
+    Examples:
+        Search for gears containing 'test' in the name
+            `gear list test` OR
+            `gear list --filter gear.name=~test`
+
+        Search for all versions (but not disabled versions) of gear with name `test`
+            `gear list --filter gear.name=test -a`
+
+        Search for all versions (including disabled versions) of a gear with name `test`
+            `gear list --filter gear.name=test -a -d`
+
+        Search for gears uploaded in the last month
+            `gear list --filter created>2021-10-01`
+
+        Combine filters, search for gear name and created with time control
+            `gear list --filter created>2021-10-01T00:00:00,gear.name=test`
+    """
     state = get_state()
+    filter_ = ""
+    if simple_filter:
+        filter_ = f"gear.name=~{simple_filter}"
+        if f_filter:
+            msg = f"Full filter {f_filter} overrides simple filter {simple_filter}"
+            rprint(yellow(msg))
+            filter_ = f_filter
+    else:
+        filter_ = f_filter
     gear_dict = dict(
         enumerate(
             get_gears_by_filter(
