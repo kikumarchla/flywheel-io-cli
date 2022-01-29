@@ -18,6 +18,13 @@ from .utils import validate_config, validate_manifest
 log = logging.getLogger(__name__)
 
 
+JS_TYPES: dict[str, t.Tuple] = {
+    "string": (str,),
+    "number": (int, float),
+    "boolean": (bool,),
+}
+
+
 def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protected-access
     path: Path = Argument(
         Path.cwd(),
@@ -38,6 +45,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             "Try --show option to see available values.\n"
             "Can be chained together: ex. -i test=val -i test1=/tmp/dicom.zip"
         ),
+        metavar="<KEY>=<VALUE>",
     ),
     config_items: t.Optional[t.List[str]] = Option(
         None,
@@ -48,6 +56,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             "Try --show option to see available values."
             "Can be chained together: ex. -c debug=true -c test1=my_val"
         ),
+        metavar="<KEY>=<VALUE>",
     ),
 ) -> None:  # pylint: disable=protected-access
     """Add main config entry."""
@@ -121,7 +130,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         conf_update = {}
         for config_val in config_items:
             try:
-                name, val = config_val.split("=")
+                name, _, val = config_val.partition("=")
             except ValueError:
                 raise Error(
                     f"Could not parse config {config_val}. "
@@ -131,11 +140,16 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
                 msg = f"Need manifest in current dir to update config {name}. Skipping"
                 rprint(yellow(msg))
                 continue
-            if not manifest.config.get(name):
+            definition = manifest.config.get(name)  # type: ignore
+            if not definition:
                 msg = f"Config value {name} not present in manifest. Not setting."
                 rprint(yellow(msg))
                 continue
-            msg = f"Setting {name} config value in {config._path}"  # type: ignore
+            val = get_typed(val, definition)
+            msg = (
+                f"Setting {name} config value in {config._path} "  # type: ignore
+                f"to {val} ({type(val)})"
+            )
             rprint(green(msg))
             conf_update[name] = val
         config.update_config(conf_update)  # type: ignore
@@ -190,3 +204,26 @@ def save_backup(conf):
         shutil.move(str(conf), str(check_path))
         return check_path
     return None
+
+
+def get_typed(val_str: str, definition: dict) -> t.Any:
+    """Helper to get properly typed config value from manifest spec."""
+    type_def = definition.get("type")
+    val = val_str
+    # Default to str if no type is defined
+    if not type_def:
+        return val
+    if type_def not in JS_TYPES:
+        msg = f"JSON-schema type {type_def}, not handled. " "defaulting to string"
+        rprint(yellow(msg))
+        return val
+    for type_ in JS_TYPES.get(type_def):  # type: ignore
+        try:
+            val = type_(val)
+        except ValueError:
+            log.debug(
+                f"Error converting {val} into type {type_}",
+                exc_info=True,
+            )
+            continue
+    return val
