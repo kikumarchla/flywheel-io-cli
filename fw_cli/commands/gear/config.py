@@ -12,17 +12,10 @@ from rich import print as rprint
 from typer import Argument, Exit, Option
 
 from ...exceptions import Error
-from ...styles import green, header, yellow
+from ...styles import green, header, red, yellow
 from .utils import validate_config, validate_manifest
 
 log = logging.getLogger(__name__)
-
-
-JS_TYPES: dict[str, t.Tuple] = {
-    "string": (str,),
-    "number": (int, float),
-    "boolean": (bool,),
-}
 
 
 def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protected-access
@@ -131,6 +124,8 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         for config_val in config_items:
             try:
                 name, _, val = config_val.partition("=")
+                if not val:
+                    raise ValueError
             except ValueError:
                 raise Error(
                     f"Could not parse config {config_val}. "
@@ -145,7 +140,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
                 msg = f"Config value {name} not present in manifest. Not setting."
                 rprint(yellow(msg))
                 continue
-            val = get_typed(val, definition)
+            val = handle_config_def(name, val, definition)
             msg = (
                 f"Setting {name} config value in {config._path} "  # type: ignore
                 f"to {val} ({type(val)})"
@@ -206,24 +201,66 @@ def save_backup(conf):
     return None
 
 
-def get_typed(val_str: str, definition: dict) -> t.Any:
-    """Helper to get properly typed config value from manifest spec."""
+def handle_config_def(name: str, val_str: str, definition: dict) -> t.Any:
+    """Helper to handle definition of config option in the manifest.
+
+    Tries to check whether value is allowed, and return properly typed value
+
+    Raises:
+        ValueError: Only if an option _can_ be typed, and is explicitely not
+        allowed by an enum value.
+    """
+    # NOTE: Alot of this could probably done by just validating the input
+    # against the jsonschema def in the manifest, but type conversion from
+    # string needs to happen first, and I don't see a straightforward way to
+    # decouple checking validity and type checking... - Nate
     type_def = definition.get("type")
-    val = val_str
+    enum_def = definition.get("enum")
+    val: t.Any = val_str
+    # Check if given value is allowed in enum options.
+    def _check_enum(x):
+        if not enum_def:
+            return
+        if x not in enum_def:
+            raise ValueError(
+                f"Config option {name}: given value {val_str} not in "
+                f"allowed values {enum_def}"
+            )
+
     # Default to str if no type is defined
     if not type_def:
+        _check_enum(val_str)
         return val
-    if type_def not in JS_TYPES:
-        msg = f"JSON-schema type {type_def}, not handled. " "defaulting to string"
-        rprint(yellow(msg))
-        return val
-    for type_ in JS_TYPES.get(type_def):  # type: ignore
+    # Simple types
+    if type_def == "string":
+        val = str(val_str)
+    elif type_def == "boolean":
+        val = bool(val_str)
+    # Number can be float or int in python, try converting as int first, then
+    # fallback to float, finally to string.
+    elif type_def == "number":
         try:
-            val = type_(val)
+            val = int(val)
         except ValueError:
-            log.debug(
-                f"Error converting {val} into type {type_}",
-                exc_info=True,
-            )
-            continue
+            try:
+                val = float(val)
+            except ValueError:
+                msg = (
+                    f"Cannot convert '{name}' with value '{val_str}' to "
+                    "number, leaving as string."
+                )
+                rprint(red(msg))
+    # Convert/validate every value in array recursively
+    elif type_def == "array":
+        item_def = definition.get("items", {})
+        val = [
+            handle_config_def(f"{name}[{i}]", it, item_def)
+            for i, it in enumerate(val_str.split(","))
+        ]
+        return val
+    else:
+        msg = f"JSON-schema type {type_def}, not handled. " "defaulting to string"
+        rprint(red(msg))
+    # After type inference check enum options again
+    _check_enum(val)
     return val
