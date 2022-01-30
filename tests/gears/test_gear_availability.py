@@ -37,6 +37,30 @@ def test_gear_enable_disable_general(cli_admin, api, func, confirm, out, gear_re
     assert out in res.stdout
 
 
+def test_gear_availability_force(cli_admin, api, gear_response):
+    api.add_response(
+        "/api/gears/60b1390b3f46316f94f2f34a",
+        gear_response([("60b1390b3f46316f94f2f34a", True)])[0],
+    )
+    api.add_response(
+        "/api/gears/60b1390b3f46316f94f2f34a/enable", method="POST", status=200
+    )
+    res = cli_admin.run(
+        "gear enable -f 60b1390b3f46316f94f2f34a",
+    )
+    assert res.exit_code == 0
+    assert "Success!" in res.stdout
+
+
+def test_gear_availability_force_nothing(cli_admin, api):
+    api.add_response("/api/gears", [])
+    res = cli_admin.run(
+        "gear enable -f test",
+    )
+    assert res.exit_code == 0
+    assert "Nothing to do. Exiting" in res.stdout
+
+
 def test_gear_enable_disable_cant_get_gears(cli_admin, api):
     api.add_response("/api/gears", status=403)
     res = cli_admin.run("gear enable test-gear", input="y")
