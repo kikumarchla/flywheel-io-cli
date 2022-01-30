@@ -52,7 +52,45 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         metavar="<KEY>=<VALUE>",
     ),
 ) -> None:  # pylint: disable=protected-access
-    """Add main config entry."""
+    """Build config.json for local gear running/testing.
+
+    Summary:
+        The `gear config` command can be used to
+            * Create an initial config from default values,
+            * Show possible config and input options
+            * Customize configuration options and add file/api-key input(s)
+
+    Details:
+        File Inputs
+            When you add a file input with `gear config -i
+            <file_input>=<path/to/file>`, the `gear config` command populates a
+            file in your current directory called `.input_map.json` that stores
+            a dictionary mapping the location of the file on your computer to
+            where it should be mounted to the gear.  When you use `gear run
+            --prepare`, this `.input_map.json` file is used to populate the
+            gear run directory.
+
+        Config option types
+            The manifest in the current directory is used to apply types to
+            passed in config options, meaning you can set config options that
+            have various types, such as
+                * boolean   `gear config -c my_bool=true`
+                * string    `gear config -c my_str='my long string'`
+                * numbers   `gear config -c my_int=2` OR `gear config -c
+                my_float=2.45`
+                * arrays    `gear config -c my_array=1,2,3`
+                    NOTE arrays are parsed by splitting on commas
+
+    Examples:
+        `gear config --create`
+            Create config from default options in manifest.
+
+        `gear config -c debug=true -i input_file=/home/flywheel/nifti1.nii.gz`
+            Set the debug option to true and add a file input
+
+        `gear config -i api_key=$my_api_key`
+            Set input api key from environment
+    """
     # Gear config create or update
     config = None
     manifest = validate_manifest(path, err=False)
