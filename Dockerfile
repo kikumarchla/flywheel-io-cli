@@ -1,7 +1,7 @@
-FROM flywheel/python:main.d1938064
+FROM flywheel/python:main.5999d13c
 WORKDIR /src
 RUN apt-get update; \
-    apt-get install -y --no-install-recommends bash-completion=1:2.8-6; \
+    apt-get install -y --no-install-recommends bash-completion=1:2.11-2; \
     echo ". /etc/bash_completion" >>~/.bashrc; \
     rm -rf /var/lib/apt/lists/*
 COPY poetry.lock pyproject.toml ./
