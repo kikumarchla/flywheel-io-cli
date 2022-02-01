@@ -4,6 +4,7 @@ from . import (
     availability,
     build,
     config,
+    create,
     download,
     export,
     gear_list,
@@ -18,6 +19,7 @@ gear = FWTyper(name="gear", help=__doc__)
 
 gear.add_command(build.gear_build, name="build")
 gear.add_command(config.gear_config, name="config")
+gear.add_command(create.gear_create, name="create")
 gear.add_command(availability.gear_disable, name="disable")
 gear.add_command(download.download_gears, name="download")
 gear.add_command(availability.gear_enable, name="enable")
