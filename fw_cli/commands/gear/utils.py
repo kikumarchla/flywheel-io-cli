@@ -1,4 +1,5 @@
 """Utilities for gear commands."""
+import enum
 import logging
 import re
 import typing as t
@@ -33,6 +34,25 @@ from ...styles import yellow
 log = logging.getLogger(__name__)
 
 ID_REGEX = re.compile(r"^[0-9a-fA-F]{24}$")
+
+
+class StrEnum(str, enum.Enum):
+    """Class of helpers for enumerated strings."""
+
+    @classmethod
+    def keys(cls: t.Type["StrEnum"]) -> t.KeysView[str]:
+        """Return class keys."""
+        return cls.__members__.keys()
+
+
+class GearCategory(StrEnum):
+    """Enum of gear categories."""
+
+    analysis = "analysis"
+    converter = "converter"
+    utility = "utility"
+    classifier = "classifier"
+    qa = "qa"
 
 
 # Ignore coverage for now
