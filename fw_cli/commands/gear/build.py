@@ -36,6 +36,12 @@ def gear_build(
         help='<key>=<value> argument to pass to the container, \
                 ex. "--build-arg image=test:0.1 --build-arg cmd=/bin/bash"',
     ),
+    update_env: bool = typer.Option(
+        False,
+        "-u",
+        "--update-env",
+        help="Update docker env in manifest.",
+    ),
 ) -> None:
     """Build a gear contianer in the specified directory."""
     state = get_state()
@@ -47,6 +53,8 @@ def gear_build(
         image, mount_dir, build_args, pull=pull, rm=rm, cache=cache, debug=state.debug
     )
     rprint(green(f"Built image with id: {im_id}"))
+    if update_env:
+        pass
 
 
 def validate_args(

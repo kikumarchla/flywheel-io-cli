@@ -11,7 +11,12 @@ from typer import Argument, Exit, Option, prompt
 from ...exceptions import Error
 from ...state import Profile, get_state
 from ...styles import green
-from .utils import GearCategory, render_docker_stream, validate_manifest
+from .utils import (
+    GearCategory,
+    ProgressWithHeader,
+    render_docker_stream,
+    validate_manifest,
+)
 
 log = logging.getLogger(__name__)
 

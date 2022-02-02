@@ -26,70 +26,57 @@ force_option = Option(
 )
 
 
-def availability_help(action):
-    """Helper to return help text for availability fns."""
-    return f"""{action.capitalize()} gear(s) by name or id.
-
-        Summary:
-            A table of matching gears will be displayed with gear numbers.  To
-            confirm, enter in the gear number(s) you want to {action}, i.e. "1,2",
-            "1-4", "1,3,4-6"
-
-            To avoid interaction (i.e. prompting for numbers to {action}), pass in a
-            list of IDs for `names_or_ids` and specify the `force` option, e.g.
-                `gear {action} -f 61ea6ceb97c109b8cb215965 61ea6ceb97c109b8cb215965`
-
-            You can find IDs to disable via `gear list`
-
-        Notes:
-            Searching
-                This command will not search for gears, it will only match a
-                specific name, name+version, or id.  If you want to search for
-                gears, consider using `gear list`
-            Permission
-                This command requires site_admin privilege.
-        """
-
-
-def gear_disable(
+def change_availability(
     names_or_ids: t.List[str] = Argument(
         ...,
-        help=(
-            "Space-separated list of gear(s) to disable by name or id\n"
-            "May also specify a specific gear version by including a `:` and\n"
-            "version number, i.e. `my-gear:0.2.0`"
-        ),
+        help="Gear name(s) or id(s) to enable/disable.  See details",
     ),
-    force: bool = force_option,
+    e_flag: bool = Option(False, "-e", help="Enable the specified gears"),
+    d_flag: bool = Option(False, "-d", help="Disable the specified gears"),
+    force: bool = Option(False, "-f", help="Force action, opting out of interaction"),
 ) -> None:
-    """Placeholder."""
-    _change_availability(names_or_ids, False, force)
+    """Enable/Disable gear(s) by name or id.
 
+    Summary:
+        A table of matching gears will be displayed with gear numbers based
+        on the input  names or ids, see details below.  To
+        confirm, enter in the gear number(s) you want to change, i.e. "1,2",
+        "1-4", "1,3,4-6"
 
-gear_disable.__doc__ = availability_help("disable")
+        To avoid interaction (i.e. prompting for numbers to change), pass in a
+        list of IDs for `names_or_ids` and specify the `force` option, e.g.
 
+        You can find IDs to disable via `gear list`
 
-def gear_enable(
-    names_or_ids: t.List[str] = Argument(
-        ...,
-        help=(
-            "Space-separated list of gear(s) to enable by name or id\n"
-            "May also specify a specific gear version by including a `:` and\n"
-            "version number, i.e. `my-gear:0.2.0`"
-        ),
-    ),
-    force: bool = force_option,
-) -> None:
-    """Placeholder."""
-    _change_availability(names_or_ids, True, force)
+    Details:
+        Specifying names or IDs
+            This command will not search for gears, it will only match a
+            specific name, name+version, or id.  If you want to search for
+            gears, consider using `gear list`
 
+            You can specify a single, or space separate list, where each
+            item is one of:
+                - A gear name, e.g. "my-gear"
+                - A gear name and version, e.g. "my-gear:0.1.2"
+                - A gear id, e.g. 61ea6ceb97c109b8cb215965
 
-gear_enable.__doc__ = availability_help("enable")
+        Permission
+            This command requires site_admin privilege.
 
+    Examples:
+        Avoiding interaction:
+            gear availability -d -f 61ea6ceb97c109b8cb215965
 
-def _change_availability(names_or_ids: t.List[str], enable, force) -> None:
-    """Handle enable/disable."""
+        Enable multiple gears with different filters
+            gear availability -e my-gear:1.2.3 test-gear
+    """
     # pylint: disable=too-many-locals
+    if e_flag and d_flag:
+        raise Error("Only one of `-d` or `-e` may be passed.")
+    if not (e_flag or d_flag):
+        raise Error("One of `-d` or `-e` must be passed.")
+    # XOR above, so e_flag = !d_flag
+    enable = e_flag
     state = get_state()
     if not state.profile.is_admin:
         raise Error("Must be site admin to use this command")
