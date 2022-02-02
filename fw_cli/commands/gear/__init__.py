@@ -4,17 +4,24 @@ from . import (
     availability,
     build,
     config,
+    common,
     create,
     download,
     export,
     gear_list,
+    gears,
     run,
     update_env,
     upload,
     validate_manifest,
 )
 
-gear = FWTyper(name="gear", help=__doc__)
+gear = FWTyper(
+    name="gear",
+    callback=common.gear_options,
+    help=__doc__,
+    invoke_without_command=True
+)
 
 
 gear.add_command(build.gear_build, name="build")
