@@ -100,7 +100,7 @@ def wrap_text(  # pylint: disable=unused-argument
 ):
     """Disable text wrapping but keep indentation to preserve docsting format."""
     # TODO add test to ensure every help text line's length fits 80 chars
-    return initial_indent + re.sub(r"\n(\S)", fr"\n{subsequent_indent}\1", text)
+    return initial_indent + re.sub(r"\n(\S)", rf"\n{subsequent_indent}\1", text)
 
 
 Command.get_help = get_help  # type: ignore
