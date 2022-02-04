@@ -83,7 +83,7 @@ include_opt: t.List[str] = Option(
     "--include",
     metavar="FILT",
     show_default=False,
-    help=fr"Include only files matching filter {cyan('FILT')}  \[multi allowed]",
+    help=rf"Include only files matching filter {cyan('FILT')}  \[multi allowed]",
 )
 
 exclude_opt: t.List[str] = Option(
@@ -92,7 +92,7 @@ exclude_opt: t.List[str] = Option(
     "--exclude",
     metavar="FILT",
     show_default=False,
-    help=fr"Exclude any files matching filter {cyan('FILT')}  \[multi allowed]",
+    help=rf"Exclude any files matching filter {cyan('FILT')}  \[multi allowed]",
 )
 
 path_opt: str = Option(
