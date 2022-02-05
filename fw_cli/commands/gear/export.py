@@ -14,7 +14,7 @@ from typer import Argument, Exit, Option
 
 from ...exceptions import Error
 from ...state import Profile, State, get_core_client, get_state
-from .availability import parse_to_handle
+from .common import parse_to_handle
 from .upload import add_gear
 from .utils import (
     ProgressWithHeader,
