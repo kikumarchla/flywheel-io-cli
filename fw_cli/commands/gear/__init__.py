@@ -1,13 +1,4 @@
-"""Build and interact with FW gears.
-
-Option details:
-
-    Enable/Disable:
-        Enable or disable gear version(s). Provide a gear name, gear name and
-        version, or an id.  If one gear version is matched, that gear will be
-        changed, if multiple are matched, you will be prompted to choose which
-        one(s) to change.
-"""
+"""Build and interact with FW gears."""
 from ...patch import FWTyper
 from . import build, common, config, create, export, gear_list, run, update_env, upload
 

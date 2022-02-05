@@ -1,49 +1,81 @@
 import logging
+import re
 import typing as t
 from pathlib import Path
 
+import typer
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
 from fw_core_client import ClientError, ServerError
 from rich import print as rprint
 from rich.prompt import Prompt
-from typer import Option
 
 from ...exceptions import Error
 from ...state import get_state
-from ...styles import green, red
+from ...styles import green, red, yellow
 from .utils import gear_table, gears_dict, parse_gear_name_or_id
 
 log = logging.getLogger(__name__)
 
 
+def mutually_exclusive_group(n_opts: int = 2):
+    group = set()
+
+    def callback(ctx: typer.Context, param: typer.CallbackParam, value: str):
+        # Add cli option to group if it was called with a value
+        if value is not None and param.name not in group:
+            if len(group) == n_opts - 1:
+                raise typer.BadParameter(
+                    f"`{param.name}` can't be used with `{group.pop()}`"
+                )
+            else:
+                group.add(param.name)
+        return value
+
+    return callback
+
+
+exclusive = mutually_exclusive_group()
+
+
 def gear_options(
-    enable: str = Option(
-        "",
+    enable: t.Optional[str] = typer.Option(
+        None,
         "--enable",
-        help="Enable matching gear(s) and exit. See `gear` option details",
+        help=(
+            "Enable matching gear(s) and exit. "
+            "Provide gear name, <name>:<version> or ID"
+        ),
         metavar="GEAR",
+        callback=exclusive,
     ),
-    disable: str = Option(
-        "",
+    disable: t.Optional[str] = typer.Option(
+        None,
         "--disable",
-        help="Disable matching gear(s) and exit. See `gear` option details",
+        help=(
+            "Disable matching gear(s) and exit. "
+            "Provide gear name, <name>:<version> or ID"
+        ),
         metavar="GEAR",
+        callback=exclusive,
     ),
-    version: str = Option(
-        "",
+    version: t.Optional[str] = typer.Option(
+        None,
         "--version",
         is_flag=False,
         flag_value="show",
         help="Show or update gear version in current directory and exit",
         metavar=r"\[version]",
+        callback=exclusive,
     ),
-    validate: bool = Option(
-        False, "--validate", help="Validate gear manifest in current directory and exit"
+    validate: t.Optional[bool] = typer.Option(
+        None,
+        "--validate",
+        help="Validate gear manifest in current directory and exit",
+        callback=exclusive,
     ),
 ) -> None:
+    # Don't need a manifest
     if enable or disable:
-        if enable and disable:
-            raise Error("Only one of `--enable` or `--disable` may be passed.")
         name_or_id = enable or disable
         _change_availability(name_or_id, bool(enable))
         return
@@ -79,11 +111,22 @@ semver_re = (
 )
 
 # Allow wrapped algorithms to be whatever
-fw_semver_re = fr"^{semver_re}_.*$"
+fw_semver_re = re.compile(fr"^{semver_re}_.*$")
 
 
 def update_gear_version(manifest: Manifest, version):
-    pass
+    if not fw_semver_re.match(version):
+        rprint(yellow(f"NOTE: Provided version {version} does not look like a semver"))
+    image: str = manifest.manifest.get("custom.gear-builder.image", "")
+    name = manifest.name
+    if image:
+        name, _ = image.split(":")
+    manifest.manifest.update({"version": version})
+    manifest["custom"].setdefault("gear-builder", {}).setdefault(
+        "image", f"{name}:{version}"
+    )
+    rprint(green(f"Setting gear version to {version}"))
+    manifest.to_json(manifest._path)
 
 
 def _change_availability(name_or_id: str, enable) -> None:
