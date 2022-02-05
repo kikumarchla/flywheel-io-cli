@@ -84,7 +84,7 @@ def _change_availability(name_or_id: str, enable) -> None:
         raise Error("Could not get list of gears") from exc
     method = "enable" if enable else "disable"
     if len(gear_dict) == 0:
-        rprint("No gears found, nothing to do!  Exiting")
+        rprint("No gears found, nothing to do! Exiting")
         return
     to_handle = None
     rprint(green("Found: "))
