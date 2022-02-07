@@ -14,6 +14,7 @@ from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationErr
 from fw_core_client import ClientError, CoreClient, ServerError
 from gears.generator import get_master_schema
 from rich import print as rprint
+from rich.live import Live
 from rich.panel import Panel
 from rich.progress import (
     BarColumn,
@@ -29,6 +30,7 @@ from rich.progress import (
 from rich.table import Column, Table
 
 from ...exceptions import Error
+from ...state import State
 from ...styles import yellow
 
 log = logging.getLogger(__name__)
@@ -67,7 +69,7 @@ def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
         manifest = Manifest(manifest=manifest_path)
         manifest.validate()
     except ManifestValidationError as exc:
-        raise Error(str(exc)) from exc
+        raise ValueError(str(exc)) from exc
     return manifest
 
 
@@ -252,11 +254,13 @@ def parse_gear_name_or_id(
     return names, ids
 
 
-def gear_dict_from_names_or_ids(names_or_ids: t.List[str], fw: CoreClient) -> t.Dict:
+def gear_dict_from_names_or_ids(
+    names_or_ids: t.List[str], fw: CoreClient, **kwargs
+) -> t.Dict:
     """Helper to get gear dictionary from names or ids."""
     names, ids = parse_gear_name_or_id(names_or_ids)
     try:
-        gear_dict = gears_dict(names, ids, fw)
+        gear_dict = gears_dict(names, ids, fw, **kwargs)
     except (ClientError, ServerError) as exc:
         raise Error("Could not get list of gears") from exc
     return gear_dict
@@ -303,7 +307,15 @@ def get_gear_by_id(id_: str, fw: CoreClient):
 def gears_dict(
     names: t.List[str], ids: t.List[str], fw: CoreClient, **kwargs
 ) -> t.Dict:
-    """Create a list of gear dictionaries from names or ids."""
+    """Create a list of gear dictionaries from names or ids.
+
+    Returns:
+        A dictionary with indices as keys.  This is so that when the gears are
+        rendered as a table, the indices chosen by a user can look up the
+        specific gear, sort of like an OrderedDict but without need for
+        re-ordering and with the ability to access like a list and retain
+        references when an item is poped.
+    """
     idx = 0
     gear_dict: t.Dict = {}
     for name in names:
@@ -319,6 +331,38 @@ def gears_dict(
         gear_dict[idx] = get_gear_by_id(id_, fw)
         idx += 1
     return gear_dict
+
+
+def split_gear_dict(gear_dict: dict) -> t.Tuple[list, list]:
+    """Split gear dictionary into unique gears and duplicates.
+
+    Duplicates need to be rendered as a table for the user to choose, and
+    unique ones can be automatically handled.
+
+    Returns
+        tuple:
+            - Keys of unique gears in the input dictionary
+            - Keys of duplicate gears (which need rendering) in the input
+              dictionary
+    """
+    super_dict: dict = {}
+    # Make a dictionary of {<gear_name>: [<ids>]}
+    # If a gear-name is unique (i.e. only one version) then it will only have a
+    # single index in it's value list.
+    for idx, gear in gear_dict.items():
+        if gear["name"] in super_dict:
+            super_dict[gear["name"]].append(idx)
+            continue
+        super_dict[gear["name"]] = [idx]
+    unique = []
+    duplicate = []
+    # Sort super dictionary into unique (1) and duplicate (>1)
+    for gear, idxs in super_dict.items():
+        if len(idxs) == 1:
+            unique.append(idxs[0])
+        else:
+            duplicate.extend(idxs)
+    return unique, duplicate
 
 
 def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
@@ -395,38 +439,42 @@ default_progress_bar = ProgressWithHeader(
 )
 
 
-def gear_download_renderable() -> t.Tuple[Table, Progress, ProgressWithHeader]:
+def gear_download_renderable(
+    state: State, stack: ExitStack, num_gears: int
+) -> t.Tuple[t.Optional[Progress], t.Optional[ProgressWithHeader], t.Optional[TaskID]]:
     """Basic gear download renderable table."""
-    total_progress = Progress(expand=True)
-    gear_progress = default_progress_bar
-    gear_progress.expand = True
-    progress_table = Table.grid()
-    # without type ignore:
-    # Argument 1 to "fit" of "Panel" has incompatible type "Progress";
-    # expected "Union[ConsoleRenderable, RichCast, str]"
-    # Following member(s) of "Progress" have conflicts:
-    # Expected:
-    #     def __rich__(self) -> Union[ConsoleRenderable, str]
-    # Got:
-    #     def __rich__(self) -> Union[ConsoleRenderable, RichCast, str]
-    progress_table.add_row(
-        Panel.fit(total_progress, title="Overall Progress")  # type: ignore
-    )
-    progress_table.add_row(
-        Panel.fit(gear_progress, title="Gear Progress")  # type: ignore
-    )
-    return progress_table, total_progress, gear_progress
+    table, total_p, gear_p, total = None, None, None, None
+    if not state.debug:
+        total_p = Progress(expand=True)
+        gear_p = default_progress_bar
+        gear_p.expand = True
+        table = Table.grid()
+        # without type ignore:
+        # Argument 1 to "fit" of "Panel" has incompatible type "Progress";
+        # expected "Union[ConsoleRenderable, RichCast, str]"
+        # Following member(s) of "Progress" have conflicts:
+        # Expected:
+        #     def __rich__(self) -> Union[ConsoleRenderable, str]
+        # Got:
+        #     def __rich__(self) -> Union[ConsoleRenderable, RichCast, str]
+        table.add_row(Panel.fit(total_p, title="Overall Progress"))  # type: ignore
+        table.add_row(Panel.fit(gear_p, title="Gear Progress"))  # type: ignore
+        stack.enter_context(Live(table))
+        total = total_p.add_task("Total: ", total=num_gears)
+
+    return total_p, gear_p, total
 
 
 def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
     stream: t.Iterable,
     progress_bar: t.Optional[Progress] = None,
     image_version: str = "",
-    report: bool = True,
+    report: bool = False,
 ) -> t.Optional[str]:
     """Render docker push stream with Progress, return Digest."""
     finished_statuses = [
         "Layer already exists",
+        "Already exists",
         "Pushed",
         "Mounted from",
         "Pull complete",

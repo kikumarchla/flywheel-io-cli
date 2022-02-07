@@ -32,12 +32,19 @@ def gear_build(
     pull: bool = typer.Option(True, help="Download updates for FROM in Dockerfile."),
     cache: bool = typer.Option(True, help="Cache layers."),
     build_arg: t.Optional[t.List[str]] = typer.Option(
-        None,
-        help='<key>=<value> argument to pass to the container, \
-                ex. "--build-arg image=test:0.1 --build-arg cmd=/bin/bash"',
+        None, help="<key>=<value> argument to pass to the container"
     ),
 ) -> None:
-    """Build a gear contianer in the specified directory."""
+    """Build a gear container in the specified directory.
+
+    Examples:
+        `gear build --no-pull`
+            Build the gear in the current director, but don't pull updates for
+            `FROM` in the Dockerfule.
+
+        `gear build --build-arg cmd=/bin/bash`
+            Pass in a build arg to the docker build command.
+    """
     state = get_state()
     # Validate args
     image, mount_dir, build_args = validate_args(directory, build_arg)
@@ -104,7 +111,7 @@ def handle_docker(  # pylint: disable=too-many-arguments
         if debug:
             for line in stream:
                 if "stream" in line:
-                    rprint(line["stream"])
+                    log.debug(line["stream"])
                 elif "aux" in line:
                     if "ID" in line["aux"]:
                         image_id = line["aux"]["ID"]
@@ -140,6 +147,7 @@ def render_docker_build(
     image_id = None
     with Live(Panel(generate_group())) as live:
         for line in stream:
+            log.debug(line)
             if msg := line.get("stream", "").strip("\r\n"):
                 if match := DOCKER_STEP_RE.match(msg):
                     cur, tot = [int(grp) for grp in match.groups()]

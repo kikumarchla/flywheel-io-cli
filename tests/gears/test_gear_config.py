@@ -172,11 +172,60 @@ def test_config_option_not_in_manifest(default_man, cli):
     assert res.exit_code == 0
 
 
-def test_config_update_sucess(default_man, cli):
+def test_config_validates_and_gets_type_success(default_man, cli):
     tmp_path = default_man()
-    res = cli.run(f"gear config -c timezone=CDT {tmp_path}")
+    # Try boolean, string, int, and float values
+    cmd = (
+        "gear config "
+        "-c coil_combine=true -c initial_x_coord=4 "
+        "-c initial_y_coord=2.45 -c comment='initial run' "
+        "-c params=1,2,1 -c bids_sidecar=n -c no_type=test "
+        f"{tmp_path}"
+    )
+    res = cli.run(cmd)
     assert res.exit_code == 0
-    assert "Setting timezone config value" in res.stdout
     with open(tmp_path / "config.json", "r") as fp:
         config = json.load(fp)
-        assert config["config"]["timezone"] == "CDT"
+        assert config["config"]["coil_combine"] is True
+        assert config["config"]["initial_x_coord"] == 4
+        assert config["config"]["initial_y_coord"] == 2.45
+        assert config["config"]["comment"] == "initial run"
+        assert config["config"]["params"] == [1, 2, 1]
+        assert config["config"]["no_type"] == "test"
+
+
+@pytest.mark.parametrize(
+    "val,err_str",
+    [
+        (
+            "-c initial_x_coord=test",
+            "Cannot convert 'initial_x_coord' with value 'test'",
+        ),
+        ("-c default_object=test", "JSON-schema type object, not handled."),
+    ],
+)
+def test_config_validates_and_gets_type_warns(default_man, cli, val, err_str):
+    tmp_path = default_man()
+    res = cli.run(f"gear config {val} {tmp_path}")
+    assert res.exit_code == 0
+    assert err_str in res.stdout
+
+
+@pytest.mark.parametrize(
+    "val,err_str",
+    [
+        (
+            "-c params=1,2,3,4",
+            "Config option params[3]: given value 4 not in allowed values",
+        ),
+        (
+            "-c bids_sidecar=true",
+            "Config option bids_sidecar: given value true not in allowed values",
+        ),
+    ],
+)
+def test_config_validates_and_gets_type_raises(default_man, cli, val, err_str):
+    tmp_path = default_man()
+    res = cli.run(f"gear config {val} {tmp_path}")
+    assert res.exit_code == 1
+    assert err_str in res.stderr

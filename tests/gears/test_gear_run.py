@@ -43,9 +43,7 @@ def test_gear_run_prepare_structure_present(cli, tmp_path, _manifest, _config, m
     # Exit early since we're only testing up to this portion
     e_mock = mocker.patch("fw_cli.commands.gear.run.populate_inputs")
     e_mock.side_effect = Exit()
-    res = cli.run(
-        f"gear run --prepare --prepare-directory {tmp_path /'test'} {tmp_path}"
-    )
+    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path /'test'} {tmp_path}")
     calls = [list(val)[0] for val in shutil_mock.copy.call_args_list]
     assert len(calls) == 2
     assert (tmp_path / "config.json", tmp_path / "test/config.json") in calls
@@ -59,9 +57,7 @@ def test_gear_run_mount_dirs_skips(cli, tmp_path, _manifest, _config, mocker):
     mocker.patch("fw_cli.commands.gear.run.shutil.copy")
     e_mock = mocker.patch("fw_cli.commands.gear.run.populate_inputs")
     e_mock.side_effect = Exit()
-    res = cli.run(
-        f"gear run --prepare --prepare-directory {tmp_path /'test'} {tmp_path}"
-    )
+    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path /'test'} {tmp_path}")
     assert f"{tmp_path / 'test/manifest.json'} does not exist" in res.stdout
     assert f"{tmp_path / 'test/config.json'} does not exist" in res.stdout
 
@@ -147,7 +143,7 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
     mocker.patch("fw_cli.commands.gear.run.mount_dirs")
     e_mock = mocker.patch("fw_cli.commands.gear.run.write_run_sh")
     e_mock.side_effect = Exit()
-    res = cli.run(f"gear run --prepare --prepare-directory {tmp_path} {location}")
+    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path} {location}")
     assert (tmp_path / "input/dcm2niix_input/my_file.dcm").is_file()
     assert (
         f"Found file input with source path: {location / 'my_file.dcm'}" in res.stdout
@@ -172,7 +168,7 @@ def setup_create_container(cli, mocker, default_gear):
         src = tmp_path / d
         dst = pre + d
         exp_binds[str(src)] = {"bind": dst, "mode": "rw"}
-    cli.run(f"gear run --prepare --prepare-directory {tmp_path} {location}")
+    cli.run(f"gear run --prepare --prepare-dir {tmp_path} {location}")
     return (location, tmp_path, d_patch, exp_binds)
 
 
