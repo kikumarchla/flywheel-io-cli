@@ -3,8 +3,10 @@ import json
 import docker
 import pytest
 
+from .conftest import gear_response, mock_push_response
 
-def test_download(cli, api, tmp_path, gear_response, mocker):
+
+def test_download(cli, api, tmp_path, mocker):
     mocker.patch.object(docker, "from_env")
     api.add_response("/api/gears", gear_response([("test", False)]))
     api.add_response("/api/gears/test", gear_response([("test", False)])[0])
@@ -28,7 +30,7 @@ def test_download_no_gears_found(api, cli, tmp_path):
     assert "No gears found" in res.stdout
 
 
-def test_download_no_input(api, cli, tmp_path, gear_response):
+def test_download_no_input(api, cli, tmp_path):
     gears = gear_response([("test", False), ("test", False)])
     gears[1]["gear"]["version"] = "0.2.0"
     api.add_response("/api/gears", gears)
@@ -38,7 +40,7 @@ def test_download_no_input(api, cli, tmp_path, gear_response):
 
 
 @pytest.mark.parametrize("to_handle", ["a,b", "1,2"])
-def test_download_parse_error(cli, api, to_handle, gear_response):
+def test_download_parse_error(cli, api, to_handle):
     gears = gear_response([("test", False), ("test", False)])
     gears[1]["gear"]["version"] = "0.2.0"
     api.add_response("/api/gears", gears)
@@ -47,14 +49,14 @@ def test_download_parse_error(cli, api, to_handle, gear_response):
     assert "Could not parse" in res.stderr
 
 
-def test_gear_download_cant_get_gear_by_id(cli, api, gear_response):
+def test_gear_download_cant_get_gear_by_id(cli, api):
     api.add_response("/api/gears", gear_response([("test", True)]))
     api.add_response("/api/gears/test", status=404)
     res = cli.run("gear download test-gear", input="0\n")
     assert res.exit_code == 1
 
 
-def test_gear_download_cant_download_image(cli, api, gear_response, mocker):
+def test_gear_download_cant_download_image(cli, api, mocker):
     d_patch = mocker.patch.object(docker, "from_env")
     d_patch.return_value.api.pull.side_effect = docker.errors.APIError("test")
     api.add_response("/api/gears", gear_response([("test", True)]))
@@ -63,9 +65,7 @@ def test_gear_download_cant_download_image(cli, api, gear_response, mocker):
     assert res.exit_code == 1
 
 
-def test_gear_download_full(
-    cli, api, gear_response, mocker, tmp_path, mock_push_response, monkeypatch
-):
+def test_gear_download_full(cli, api, mocker, tmp_path, monkeypatch):
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
     d_patch = mocker.patch.object(docker, "from_env")
     d_patch.return_value.api.pull.return_value = mock_push_response()
@@ -89,10 +89,8 @@ def test_gear_download_full(
 def test_gear_download_full_debug(
     cli,
     api,
-    gear_response,
     mocker,
     tmp_path,
-    mock_push_response,
 ):
     d_patch = mocker.patch.object(docker, "from_env")
     d_patch.return_value.api.pull.return_value = mock_push_response()

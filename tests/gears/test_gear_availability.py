@@ -1,5 +1,7 @@
 import pytest
 
+from .conftest import gear_response
+
 
 def test_gear_enable_disable_not_admin(cli):
     res = cli.run("gear enable asdf")
@@ -16,9 +18,7 @@ def test_gear_enable_disable_not_admin(cli):
         ("disable", False, "0", 0),
     ],
 )
-def test_gear_enable_disable_multiple(
-    cli_admin, api, func, disabled, to_handle, exp, gear_response
-):
+def test_gear_enable_disable_multiple(cli_admin, api, func, disabled, to_handle, exp):
     api.add_response(
         "/api/gears", gear_response([("test", disabled), ("test1", disabled)])
     )
@@ -28,7 +28,7 @@ def test_gear_enable_disable_multiple(
     assert res.exit_code == exp
 
 
-def test_gear_enable_disable_multiple_requests(cli_admin, api, gear_response):
+def test_gear_enable_disable_multiple_requests(cli_admin, api):
     gears = gear_response([("1", False), ("2", False)])
     gears[1]["gear"]["version"] = "0.0.1"
     api.add_response("/api/gears", gears)
@@ -44,7 +44,7 @@ def test_gear_enable_disable_multiple_requests(cli_admin, api, gear_response):
     assert res.exit_code == 0
 
 
-def test_gear_availability_single(cli_admin, api, gear_response):
+def test_gear_availability_single(cli_admin, api):
     api.add_response(
         "/api/gears/60b1390b3f46316f94f2f34a",
         gear_response([("60b1390b3f46316f94f2f34a", True)])[0],
@@ -67,7 +67,7 @@ def test_gear_availability_no_gears_found(cli_admin, api):
     assert res.exit_code == 0
 
 
-def test_gear_availability_nothing_to_do_to_handle(cli_admin, api, gear_response):
+def test_gear_availability_nothing_to_do_to_handle(cli_admin, api):
     api.add_response("/api/gears", gear_response([("test", True), ("test1", True)]))
     res = cli_admin.run("gear enable test-gear", input="\n")
     assert res.exit_code == 0
@@ -94,7 +94,7 @@ def test_gear_enable_disable_cant_get_gears(cli_admin, api):
     ],
 )
 def test_gear_enable_disable_cant_enable_disable(
-    cli_admin, api, func, out, e, disabled, gear_response
+    cli_admin, api, func, out, e, disabled
 ):
     api.add_response("/api/gears", gear_response([("test", disabled)]))
     api.add_response(f"/api/gears/test/{func}", method="POST", status=400)
@@ -104,7 +104,7 @@ def test_gear_enable_disable_cant_enable_disable(
 
 
 @pytest.mark.parametrize("to_handle", ["a,b", "0,2"])
-def test_gear_enable_disable_parse_error(cli_admin, api, to_handle, gear_response):
+def test_gear_enable_disable_parse_error(cli_admin, api, to_handle):
     api.add_response("/api/gears", gear_response([("test", True), ("test", True)]))
     api.add_response("/api/gears/test/enable", method="POST", status=200)
     res = cli_admin.run("gear enable test-gear", input=to_handle)

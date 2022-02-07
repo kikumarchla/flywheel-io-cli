@@ -33,11 +33,7 @@ tmpdir = Path(tempfile.gettempdir())
 def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     location: Path = Argument(
         Path.cwd(),
-        help=(
-            "Location of the gear directory (optional).\nDirectory "
-            "must contain at minimum manifest to determine docker image to use. \n"
-            "Must also contain a config.json if the --prepare flag is specified.\n"
-        ),
+        help="Location of the gear directory, defaults to current directory",
     ),
     prepare: bool = Option(
         False,
@@ -47,12 +43,11 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     ),
     prepare_dir: t.Optional[Path] = Option(
         None,
-        "-d",
         "--prepare-dir",
         show_default=False,
         help=(
             "Location where to prepare gear run directory\n"
-            f"default={tmpdir}/<gear_name>_<gear_version>"
+            fr"\[Default: {tmpdir}/<gear_name>_<gear_version>]"
         ),
     ),
     rm: bool = Option(True, help="Remove container when done running."),
@@ -60,53 +55,29 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
         False, "-i", "--interactive", help="Run the container interactively."
     ),
     entrypoint: str = Option(
-        "", "-e", "--entrypoint", help="Override container entrypoint. e.g. /bin/bash"
+        "", "-e", "--entrypoint", help="Override container entrypoint"
     ),
     volumes: t.List[str] = Option(
         [],
         "-v",
         "--volume",
-        help=(
-            "Extra volume to attach in docker format. i.e.: \n"
-            '--volume="~/config:/flywheel/v0/input" --volume='
-            '"~/output:/flywheel/v0/output"'
-        ),
+        help="Extra volume to attach in docker format.",
         metavar="PATH:PATH",
     ),
 ):
     """Run a Flywheel gear locally.
 
-    Summary:
-        Allow running of Flywheel gears locally.
+    Can either be used in conjunction with `job pull` to pull a job and run
+    locally, or can be used with `gear config` to build up a config and run
+    the gear.
 
-        Can either be used in conjunction with `job pull` to pull a job and run
-        locally, or can be used with `gear config` to build up a config and run
-        the gear.
+    Examples:
+        `gear run --entrypoint=/bin/bash --interactive`
+            Run a gear interactively, starting with a bash shell.
 
-    Details:
-        Gears
-            Flywheel gears run with the following directory structure.
-            .
-            ├── config.json             # Config file
-            ├── manifest.json           # Gear manifest
-            ├── input                   # Input directory
-            │   ├── ...
-            │   └── input1              # Input1
-            │       └── input1.nii.gz   # File for Input1
-            ├── output                  # Output directory
-            └── work                    # Working directory
-            Therefore to mimic a flywheel gear structure, this should be
-            present locally and mounted into the container that runs the gear.
-
-        Use cases
-            From `job pull`
-                The above structure will already be present, so you can run
-                `gear run` directly from that directory
-
-            From `gear config`
-                After building the config, you first run `gear run --prepare`
-                which will by default create a gear run directory. Subsequently
-                you can run `gear run` by passing in the gear run directory.
+        `gear run --volume="$(pwd)/config:/flywheel/v0/input"`
+            Run a gear and additionally mounting the folder `$(pwd)/config` to
+            the container at `/flywheel/v0/input`
     """
     location = location.resolve()
     vols = []

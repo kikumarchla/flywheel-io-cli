@@ -27,8 +27,7 @@ class Category(str, Enum):
 
 
 def gear_upload(
-    path: Path = Argument(Path.cwd(), help="Directory of docker build context."),
-    # key: t.List[str] = Option([], help="Additional api key"),
+    path: Path = Argument(Path.cwd(), help="Directory containing gear to upload."),
     category: Category = Option(
         None,
         "-c",
@@ -37,7 +36,6 @@ def gear_upload(
             "Gear category. Overwrites value found in manifest "
             ".custom.gear-builder.category"
         ),
-        metavar=fr"\[{'|'.join(Category.__members__)}]",
     ),
 ) -> None:
     """Upload gear.
