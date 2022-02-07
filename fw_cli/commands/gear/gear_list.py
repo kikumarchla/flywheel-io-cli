@@ -31,21 +31,22 @@ def list_gears(
     """List installed gears with a simple or full filter.
 
     Examples:
-        Search for gears containing 'test' in the name
-            `gear list test` OR
-            `gear list --filter gear.name=~test`
+        `gear list test` OR `gear list --filter gear.name=~test`
+            Search for gears containing 'test' in the name
 
-        Search for all versions (but not disabled versions) of gear with name `test`
-            `gear list --filter gear.name=test -a`
+        `gear list --filter gear.name=test -a`
+            Search for all versions (but not disabled versions) of gear with
+            name `test`
 
-        Search for all versions (including disabled versions) of a gear with name `test`
-            `gear list --filter gear.name=test -a -d`
+        `gear list --filter gear.name=test -a -d`
+            Search for all versions (including disabled versions) of a gear
+            with name `test`
 
-        Search for gears uploaded in the last month
-            `gear list --filter created>2021-10-01`
+        `gear list --filter created>2021-10-01`
+            Search for gears uploaded in the last month
 
-        Combine filters, search for gear name and created with time control
-            `gear list --filter created>2021-10-01T00:00:00,gear.name=test`
+        `gear list --filter created>2021-10-01T00:00:00,gear.name=test`
+            Combine filters, search for gear name and created with time control
     """
     state = get_state()
     filter_ = ""

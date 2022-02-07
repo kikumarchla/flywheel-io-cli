@@ -17,8 +17,8 @@ from .utils import validate_manifest
 log = logging.getLogger(__name__)
 
 
-# TODO: Add to blocklist?
-BLOCKLIST: t.Set[str] = {"TERM", "HOSTNAME", "HOME"}
+# TODO: Add to ignorelist?
+IGNORE: t.Set[str] = {"TERM", "HOSTNAME", "HOME", "LSCOLORS"}
 
 
 def gear_update_env(
@@ -29,22 +29,28 @@ def gear_update_env(
         "--dry-run",
         help="Don't update environment, only show what would be updated",
     ),
-    block: t.List[str] = Option(
+    ignore: t.List[str] = Option(
         [],
-        help=(
-            "<key>=<value> environmental variables to add to or override default"
-            "block list where <value> is either 'yes' or 'no' ex. ... "
-            "--block TERM=yes --block LSCOLORS=no, this example would exclude "
-            "TERM but include LSCOLORS in the environment added to the manifest."
-            f"Default blocklist: {','.join(BLOCKLIST)}\n"
-            "Note: If an environmental variable is already set in the manifest,"
-            "and you add it to the blocklist, it will NOT be removed. The "
-            "blocklist just specifies which values will not be updated."
-        ),
+        "-i",
+        "--ignore",
+        help="<key>=[YES/no] variables to customize the default ignore list",
     ),
 ):
-    """Update environment from a gear's docker image into the gear manifest."""
-    manifest, manifest_file, blocklist = validate_args(path.resolve(), block)
+    """Update environment from a gear's docker image into the gear manifest.
+
+    Run the gear image with the entrypoint `printenv`, parse the resulting
+    environment and populate the manifest `environment` section witht the
+    result.
+
+    Examples:
+        `gear update-env --ignore EDITOR`
+            Update gear environment and also ignore the `EDITOR` variable.
+
+        `gear update-env --ignore HOME=no`
+            Update environment, but invlude the `HOME` variable.
+
+    """
+    manifest, manifest_file, ignorelist = validate_args(path.resolve(), ignore)
     # Docker client
     client = docker.from_env()
     rprint("Running command `printenv` inside container")
@@ -56,42 +62,42 @@ def gear_update_env(
         stream=True,
     )
     rprint("Handling environment variables")
-    handle_env(env_gen, manifest, manifest_file, blocklist, dry_run)
+    handle_env(env_gen, manifest, manifest_file, ignorelist, dry_run)
 
 
 def validate_args(
     path: Path, block: t.List[str]
 ) -> t.Tuple[Manifest, Path, t.Set[str]]:
     """Validate arguments."""
-    blocklist = BLOCKLIST.copy()
+    ignorelist = IGNORE.copy()
     for item in block:
         if "=" not in item:
-            blocklist.add(item)
+            ignorelist.add(item)
         else:
             try:
                 key, val = str(item).split("=")
-                if val == "yes":
-                    blocklist.add(key)
-                elif val == "no":
-                    if key in blocklist:
-                        blocklist.remove(key)
+                if val.lower() == "yes":
+                    ignorelist.add(key)
+                elif val.lower() == "no":
+                    if key in ignorelist:
+                        ignorelist.remove(key)
                 else:
                     raise ValueError()
             except ValueError as e:
                 raise Error(
-                    "Please enter blocklist in the format <key>=<value> where value"
+                    "Please enter `ignore` in the format <key>=<value> where value"
                     " is either 'yes' or 'no' or just <key> to assume yes"
                 ) from e
     manifest = validate_manifest(path)
     manifest_file = path / "manifest.json"
-    return manifest, manifest_file, blocklist  # type: ignore
+    return manifest, manifest_file, ignorelist
 
 
 def handle_env(
     env_gen: CancellableStream,
     manifest: Manifest,
     manifest_file: Path,
-    blocklist: t.Set[str],
+    ignorelist: t.Set[str],
     dry_run: bool,
 ) -> None:
     """Handle environment variables."""
@@ -103,7 +109,7 @@ def handle_env(
             key, _, val = env.partition("=")
             if not val:
                 raise ValueError(f"Not a valid env variable {key}")
-            if key not in blocklist:
+            if key not in ignorelist:
                 docker_env[key] = val
         except (UnicodeDecodeError, ValueError):
             log.debug(f"Could not parse {env}", exc_info=True)

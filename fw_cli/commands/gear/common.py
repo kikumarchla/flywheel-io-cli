@@ -111,7 +111,7 @@ semver_re = (
 )
 
 # Allow wrapped algorithms to be whatever
-fw_semver_re = re.compile(fr"^{semver_re}_.*$")
+fw_semver_re = re.compile(rf"^{semver_re}_.*$")
 
 
 def update_gear_version(manifest: Manifest, version):

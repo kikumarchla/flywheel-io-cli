@@ -4,8 +4,10 @@ import pytest
 
 from fw_cli.state import get_state
 
+from .conftest import gear_response
 
-def test_export_profile_not_found(api, cli, gear_response):
+
+def test_export_profile_not_found(api, cli):
     state = get_state()
     profile = MagicMock()
     profile.name = "mytest"
@@ -18,7 +20,7 @@ def test_export_profile_not_found(api, cli, gear_response):
 
 
 @pytest.mark.parametrize("to_handle", ["a,b", "1,2"])
-def test_export_parse_error(cli, api, to_handle, gear_response):
+def test_export_parse_error(cli, api, to_handle):
     state = get_state()
     profile = MagicMock()
     profile.name = "mytest"
@@ -43,7 +45,7 @@ def test_export_parse_error(cli, api, to_handle, gear_response):
     assert "Could not parse" in res.stderr
 
 
-def test_export_gear_full(cli, api, mocker, gear_response, monkeypatch):
+def test_export_gear_full(cli, api, mocker, monkeypatch):
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
     add_gear = mocker.patch("fw_cli.commands.gear.export.add_gear")
     get_gear = mocker.patch("fw_cli.commands.gear.export.get_gear")
@@ -72,7 +74,7 @@ def test_export_gear_full(cli, api, mocker, gear_response, monkeypatch):
     add_gear.assert_called_once()
 
 
-def test_export_gear_full_debug(cli, api, mocker, gear_response, monkeypatch):
+def test_export_gear_full_debug(cli, api, mocker, monkeypatch):
     monkeypatch.setenv("FW_CLI_DEBUG", "true")
     add_gear = mocker.patch("fw_cli.commands.gear.export.add_gear")
     get_gear = mocker.patch("fw_cli.commands.gear.export.get_gear")
@@ -102,7 +104,7 @@ def test_export_gear_full_debug(cli, api, mocker, gear_response, monkeypatch):
     add_gear.assert_called_once()
 
 
-def test_export_gear_get_gear_error(cli, api, mocker, gear_response):
+def test_export_gear_get_gear_error(cli, api, mocker):
     get_gear = mocker.patch("fw_cli.commands.gear.export.get_gear")
     get_gear.side_effect = ValueError("Some error")
     state = get_state()
@@ -126,7 +128,7 @@ def test_export_gear_get_gear_error(cli, api, mocker, gear_response):
     assert "Some error" in res.stderr
 
 
-def test_export_gear_add_gear_error(cli, api, mocker, gear_response):
+def test_export_gear_add_gear_error(cli, api, mocker):
     mocker.patch("fw_cli.commands.gear.export.get_gear")
     add_gear = mocker.patch("fw_cli.commands.gear.export.add_gear")
     add_gear.side_effect = ValueError("Some error")

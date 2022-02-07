@@ -40,9 +40,9 @@ def default_manifest(tmp_path):
 
 def test_update_env_cant_parse_blocklist(default_manifest, cli):
     tmp_path = default_manifest()
-    res = cli.run(f"gear update-env --block test=yes --block test2=maybe {tmp_path}")
+    res = cli.run(f"gear update-env -i test=yes -i test2=maybe {tmp_path}")
     assert res.exit_code == 1
-    assert "Please enter blocklist in the format" in res.stderr
+    assert "Please enter `ignore` in the format" in res.stderr
 
 
 def test_update_env_manifest_not_exist(  # pylint: disable=unused-argument
@@ -118,8 +118,7 @@ def test_complex_blocklist(default_env, default_manifest, cli, mocker):
     d_patch.return_value.containers.run.return_value = default_env()
     tmp_path = default_manifest()
     res = cli.run(
-        "gear update-env --block PATH --block HOME=no "
-        f"--block PYTHON_VERSION=yes {tmp_path}"
+        "gear update-env -i PATH -i HOME=no " f"-i PYTHON_VERSION=yes {tmp_path}"
     )
     assert res.exit_code == 0
     assert "Successfully wrote environment" in res.stdout
