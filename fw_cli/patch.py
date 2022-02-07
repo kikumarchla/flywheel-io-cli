@@ -64,6 +64,7 @@ def get_help(self, ctx):
     help_text = under_re.sub(under_repl, help_text)  # underlines
     help_text = help_text.replace("Usage:", f"{bold('USAGE')}\n ")  # usage header
     help_text = help_text.replace("required", cyan("required"))  # required arg/opt
+    help_text = help_text.replace("[default: ", r"\[default: ")  # Escape default
     for regex, repl in ctx.obj.get("help_repl", {}).items():
         help_text = re.sub(regex, repl, help_text)  # pragma: no cover
     return to_ansi(f"{help_text}\n")  # end with an empty line

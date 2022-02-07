@@ -12,17 +12,22 @@ from rich import print as rprint
 from typer import Argument, Exit, Option
 
 from ...exceptions import Error
-from ...styles import green, header, yellow
+from ...styles import green, header, red, yellow
 from .utils import validate_config, validate_manifest
 
 log = logging.getLogger(__name__)
 
 
 def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protected-access
-    path: Path = Argument(Path.cwd(), help="Path to folder with manifest"),
-    create: bool = Option(False, help="Create config from manifest in `directory`."),
+    path: Path = Argument(
+        Path.cwd(),
+        help="Path to folder with manifest",
+    ),
+    create: bool = Option(
+        False, "-c", "--create", help="Create config from manifest in `directory`."
+    ),
     show: bool = Option(
-        False, help="Show available input and config keys from manifest in `directory`."
+        False, "-s", "--show", help="Show all config and input options."
     ),
     input_items: t.Optional[t.List[str]] = Option(
         None,
@@ -33,6 +38,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             "Try --show option to see available values.\n"
             "Can be chained together: ex. -i test=val -i test1=/tmp/dicom.zip"
         ),
+        metavar="<KEY>=<VALUE>",
     ),
     config_items: t.Optional[t.List[str]] = Option(
         None,
@@ -43,9 +49,24 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             "Try --show option to see available values."
             "Can be chained together: ex. -c debug=true -c test1=my_val"
         ),
+        metavar="<KEY>=<VALUE>",
     ),
 ) -> None:  # pylint: disable=protected-access
-    """Add main config entry."""
+    """Build config.json for local gear running/testing.
+
+    Examples:
+        `gear config --create`
+            Create config from default options in manifest.
+
+        `gear config --show`
+            Show possible configuration and input options
+
+        `gear config -c debug=true -i input_file=/home/flywheel/nifti1.nii.gz`
+            Set the debug option to true and add a file input
+
+        `gear config -i api_key=$my_api_key`
+            Set input api key from environment
+    """
     # Gear config create or update
     config = None
     manifest = validate_manifest(path, err=False)
@@ -65,14 +86,13 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
                 "Could not find manifest in directory. "
                 "Cannot show available parameters."
             )
-        term_width, _ = shutil.get_terminal_size()
         header("Available options:", thickness=1)
         header("Inputs:")
         for name, val in manifest.inputs.items():
-            rprint(format_val(name, val, term_width))
+            rprint(format_val(name, val))
         header("Config: ")
         for name, val in manifest.config.items():
-            rprint(format_val(name, val, term_width))
+            rprint(format_val(name, val))
         raise Exit()
 
     # Try to load config if not just generated
@@ -117,7 +137,9 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         conf_update = {}
         for config_val in config_items:
             try:
-                name, val = config_val.split("=")
+                name, _, val = config_val.partition("=")
+                if not val:
+                    raise ValueError
             except ValueError:
                 raise Error(
                     f"Could not parse config {config_val}. "
@@ -127,11 +149,16 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
                 msg = f"Need manifest in current dir to update config {name}. Skipping"
                 rprint(yellow(msg))
                 continue
-            if not manifest.config.get(name):
+            definition = manifest.config.get(name)  # type: ignore
+            if not definition:
                 msg = f"Config value {name} not present in manifest. Not setting."
                 rprint(yellow(msg))
                 continue
-            msg = f"Setting {name} config value in {config._path}"  # type: ignore
+            val = handle_config_def(name, val, definition)
+            msg = (
+                f"Setting {name} config value in {config._path} "  # type: ignore
+                f"to {val} ({type(val)})"
+            )
             rprint(green(msg))
             conf_update[name] = val
         config.update_config(conf_update)  # type: ignore
@@ -141,7 +168,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         rprint(green(f"Config written to {write_path}"))
 
 
-def format_val(name: str, val: t.Dict[str, str], term_width: int) -> str:
+def format_val(name: str, val: t.Dict[str, str]) -> str:
     """Helper function pretty format manifest input/config options."""
     title = f"* Name: {name}\n"
     if "base" in val:
@@ -152,9 +179,7 @@ def format_val(name: str, val: t.Dict[str, str], term_width: int) -> str:
         details = f"- Type: {val.get('type')}\n"
     if "description" in val:
         details += "- Description: "
-        details += "\n\t".join(
-            textwrap.wrap(val.get("description", ""), width=(term_width - 4))
-        )
+        details += "\n\t".join(textwrap.wrap(val.get("description", ""), width=70))
         details += "\n"
     if "optional" in val:
         details += f"- Optional: {val.get('optional')}\n"
@@ -188,3 +213,68 @@ def save_backup(conf):
         shutil.move(str(conf), str(check_path))
         return check_path
     return None
+
+
+def handle_config_def(name: str, val_str: str, definition: dict) -> t.Any:
+    """Helper to handle definition of config option in the manifest.
+
+    Tries to check whether value is allowed, and return properly typed value
+
+    Raises:
+        ValueError: Only if an option _can_ be typed, and is explicitely not
+        allowed by an enum value.
+    """
+    # NOTE: Alot of this could probably done by just validating the input
+    # against the jsonschema def in the manifest, but type conversion from
+    # string needs to happen first, and I don't see a straightforward way to
+    # decouple checking validity and type checking... - Nate
+    type_def = definition.get("type")
+    enum_def = definition.get("enum")
+    val: t.Any = val_str
+    # Check if given value is allowed in enum options.
+    def _check_enum(x):
+        if not enum_def:
+            return
+        if x not in enum_def:
+            raise ValueError(
+                f"Config option {name}: given value {val_str} not in "
+                f"allowed values {enum_def}"
+            )
+
+    # Default to str if no type is defined
+    if not type_def:
+        _check_enum(val_str)
+        return val
+    # Simple types
+    if type_def == "string":
+        val = str(val_str)
+    elif type_def == "boolean":
+        val = bool(val_str)
+    # Number can be float or int in python, try converting as int first, then
+    # fallback to float, finally to string.
+    elif type_def == "number":
+        try:
+            val = int(val)
+        except ValueError:
+            try:
+                val = float(val)
+            except ValueError:
+                msg = (
+                    f"Cannot convert '{name}' with value '{val_str}' to "
+                    "number, leaving as string."
+                )
+                rprint(red(msg))
+    # Convert/validate every value in array recursively
+    elif type_def == "array":
+        item_def = definition.get("items", {})
+        val = [
+            handle_config_def(f"{name}[{i}]", it, item_def)
+            for i, it in enumerate(val_str.split(","))
+        ]
+        return val
+    else:
+        msg = f"JSON-schema type {type_def}, not handled. Defaulting to string"
+        rprint(red(msg))
+    # After type inference check enum options again
+    _check_enum(val)
+    return val

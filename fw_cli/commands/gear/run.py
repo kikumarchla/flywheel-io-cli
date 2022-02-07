@@ -2,6 +2,7 @@
 import json
 import logging
 import shutil
+import tempfile
 import typing as t
 from pathlib import Path
 
@@ -26,72 +27,57 @@ from .utils import (
 
 log = logging.getLogger(__name__)
 
+tmpdir = Path(tempfile.gettempdir())
+
 
 def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     location: Path = Argument(
         Path.cwd(),
-        help=(
-            "Location of the gear directory (optional).\nDirectory "
-            "must contain at minimum manifest to determine docker image to use. \n"
-            "Must also contain a config.json if the --prepare flag is specified.\n"
-        ),
+        help="Location of the gear directory, defaults to current directory",
     ),
     prepare: bool = Option(
         False,
         "-p",
         "--prepare",
-        help=(
-            "Prepare gear run directory default=/tmp/gear/<gear_name>_<gear_version>)"
-        ),
+        help="Prepare gear run in <prepare-dir>",
     ),
     prepare_dir: t.Optional[Path] = Option(
         None,
-        "-d",
-        "--prepare-directory",
+        "--prepare-dir",
         show_default=False,
         help=(
-            "Location where to prepare gear run directory (optional,"
-            "default=/tmp/gear/<gear_name>_<gear_version>)"
+            "Location where to prepare gear run directory\n"
+            rf"\[Default: {tmpdir}/<gear_name>_<gear_version>]"
         ),
     ),
     rm: bool = Option(True, help="Remove container when done running."),
     interactive: bool = Option(
         False, "-i", "--interactive", help="Run the container interactively."
     ),
-    entrypoint: str = Option("", help="Override container entrypoint."),
+    entrypoint: str = Option(
+        "", "-e", "--entrypoint", help="Override container entrypoint"
+    ),
     volumes: t.List[str] = Option(
         [],
         "-v",
-        help=(
-            "Extra volume to attach in docker format. i.e.: "
-            '--volume "~/config:/flywheel/v0/input" --volume'
-            '"~/output:/flywheel/v0/output"'
-        ),
+        "--volume",
+        help="Extra volume to attach in docker format.",
+        metavar="PATH:PATH",
     ),
 ):
     """Run a Flywheel gear locally.
 
-    Flywheel gears run with the following directory structure.
+    Can either be used in conjunction with `job pull` to pull a job and run
+    locally, or can be used with `gear config` to build up a config and run
+    the gear.
 
-    .
-    ├── config.json             # Config file
-    ├── manifest.json           # Gear manifest
-    ├── input                   # Input directory
-    │   ├── ...
-    │   └── input1              # Input1
-    │       └── input1.nii.gz   # File for Input1
-    ├── output                  # Output directory
-    └── work                    # Working directory
+    Examples:
+        `gear run --entrypoint=/bin/bash --interactive`
+            Run a gear interactively, starting with a bash shell.
 
-    Therefore to mimic a flywheel gear structure, this should be present
-    locally and mounted into the container that runs the gear.
-
-    If this structure is already present, either built manually, or from
-    `job pull`, you can run `gear run` directly from this directory or
-    by passing the directory into <dir>.
-
-    If this structure is NOT already present, pass the `--target <dir>`
-    flag and `gear run` will prepare this structure in the target directory.
+        `gear run --volume="$(pwd)/config:/flywheel/v0/input"`
+            Run a gear and additionally mounting the folder `$(pwd)/config` to
+            the container at `/flywheel/v0/input`
     """
     location = location.resolve()
     vols = []
@@ -150,14 +136,12 @@ def populate_target(
     """Populate target directory with gear structure."""
     workdir = Path(wdir).resolve()
     # Require valid manifest
-    manifest = validate_manifest(workdir)
+    mani = validate_manifest(workdir)
     # Require valid config
     config = validate_config(workdir)
     # Populate directory structure
     if target is None:
-        target = Path(
-            f"/tmp/gear/{manifest.name}_{manifest.version}"  # type:ignore
-        )
+        target = tmpdir / f"gear/{mani.name}_{mani.version}"  # type:ignore
     rprint(f"Building gear structure in {target}.")
     target.mkdir(parents=True, exist_ok=True)
     for path in ["input", "output", "work"]:
@@ -170,7 +154,7 @@ def populate_target(
     input_map = (workdir / ".input_map.json").resolve()
     if input_map.exists() and input_map.is_file():
         shutil.copy(input_map, target / ".input_map.json")
-    return config, manifest, target  # type: ignore
+    return config, mani, target  # type: ignore
 
 
 def populate_inputs(  # pylint: disable=too-many-locals

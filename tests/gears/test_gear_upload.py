@@ -6,132 +6,7 @@ import pytest
 
 from fw_cli.commands.gear.utils import render_docker_stream
 
-from .conftest import assets
-
-
-def mock_push_response():
-    example_out = [
-        {"status": "The push refers to repository [test/test]"},
-        {"status": "Preparing", "progressDetail": {}, "id": "df11e617ad52"},
-        {"status": "Preparing", "progressDetail": {}, "id": "696dc38bf982"},
-        {"status": "Preparing", "progressDetail": {}, "id": "00bcea93703b"},
-        {"status": "Preparing", "progressDetail": {}, "id": "688e187d6c79"},
-        {"status": "Waiting", "progressDetail": {}, "id": "00bcea93703b"},
-        {"status": "Waiting", "progressDetail": {}, "id": "688e187d6c79"},
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 1024, "total": 82601},
-            "id": "696dc38bf982",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 100864, "total": 82601},
-            "id": "696dc38bf982",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 496128, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 2462208, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 5411328, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 9842688, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 14248960, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 17680896, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 20641280, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 23577600, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 26502144, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 29438976, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 32390656, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {"status": "Pushed", "progressDetail": {}, "id": "696dc38bf982"},
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 34848256, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 37799936, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 40751616, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 43670528, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 45652992, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {
-            "status": "Pushing",
-            "progressDetail": {"current": 47407616, "total": 47366212},
-            "id": "df11e617ad52",
-        },
-        {"status": "Layer already exists", "progressDetail": {}, "id": "00bcea93703b"},
-        {"status": "Layer already exists", "progressDetail": {}, "id": "688e187d6c79"},
-        {"status": "Pushed", "progressDetail": {}, "id": "df11e617ad52"},
-        {
-            "progressDetail": {},
-            "aux": {
-                "Tag": "1.1.1-release-1",
-                "Digest": "sha256:1e7b3b2918d55b0a7b",
-                "Size": 3689,
-            },
-        },
-    ]
-    for line in example_out:
-        yield line
-
-
-def empty_push():
-    yield {}
+from .conftest import assets, mock_push_response
 
 
 @pytest.fixture
@@ -151,7 +26,9 @@ def test_render_docker_push():
 
 
 @pytest.mark.parametrize("category,input_", [(None, "utility"), ("analysis", None)])
-def test_gear_upload(cli, api, setup_gear_upload, category, input_):
+def test_gear_upload(cli, api, setup_gear_upload, category, input_, monkeypatch):
+    # For some reason debug is true if I don't monkeypatch the env
+    monkeypatch.setenv("FW_CLI_DEBUG", "false")
     tmp_path, d_mock, image = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
@@ -173,6 +50,19 @@ def test_gear_upload(cli, api, setup_gear_upload, category, input_):
     d_mock.return_value.images.push.assert_called_once_with(
         f"{api.addr}/dcm2niix", tag="1.2.0_1.0.20201102", stream=True, decode=True
     )
+    assert "sha256:1e7b3b2918d55b0a7b" not in res.stderr
+
+
+def test_gear_upload_debug(cli, api, setup_gear_upload, caplog):
+    caplog.set_level(0)
+    tmp_path, d_mock, _ = setup_gear_upload
+    d_mock.return_value.images.push.return_value = mock_push_response()
+    api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
+    api.add_response("/api/gears/save", {"_id": "test-gear"}, method="POST")
+    res = cli.run(f"--debug gear upload {tmp_path}")
+    assert res.exit_code == 0
+    # Debug logging goes to stderr
+    assert "sha256:1e7b3b2918d55b0a7b" in res.stderr
 
 
 def test_gear_upload_invalid_category(cli, tmp_path, mocker):
@@ -194,14 +84,14 @@ def test_gear_upload_cant_find_image(cli, tmp_path, mocker):
 
 
 @pytest.mark.parametrize(
-    "code,msg", [(500, "Unhandled error"), (409, "Gear already exists")]
+    "code,msg,ret", [(500, "Unhandled error", 1), (409, "Gear already exists", 0)]
 )
-def test_gear_upload_prepare_add_fails(cli, api, setup_gear_upload, code, msg):
+def test_gear_upload_prepare_add_fails(cli, api, setup_gear_upload, code, msg, ret):
     tmp_path, *_ = setup_gear_upload
     api.add_response("/api/gears/prepare-add", status=code, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
-    assert res.exit_code == 1
-    assert msg in res.stderr
+    assert res.exit_code == ret
+    assert msg in res.stderr or msg in res.stdout
 
 
 def test_gear_upload_docker_push_digest_not_present(
@@ -222,14 +112,27 @@ def test_gear_upload_docker_push_err(cli, api, setup_gear_upload):
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
     assert res.exit_code == 1
-    assert "Unhandled error pushing image" in res.stderr
+    assert "Unhandled" in res.stderr
 
 
 def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload):
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
-    api.add_response("/api/gears/save", status=500, method="POST")
+    api.add_response("/api/gears/save", status=405, method="POST")
     res = cli.run(f"gear upload {tmp_path}")
     assert res.exit_code == 1
-    assert "Unhandled error" in res.stderr
+    assert "Unhandled" in res.stderr
+
+
+@pytest.mark.parametrize(
+    "resp,id_",
+    [({"_id": "test"}, "test"), ({"gear": "test"}, "test"), ({}, "Not Found")],
+)
+def test_gear_upload_save_multiple_resp(cli, api, setup_gear_upload, resp, id_):
+    tmp_path, d_mock, _ = setup_gear_upload
+    d_mock.return_value.images.push.return_value = mock_push_response()
+    api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
+    api.add_response("/api/gears/save", resp, method="POST")
+    res = cli.run(f"gear upload {tmp_path}")
+    assert f"Uploaded gear with id {id_}" in res.stdout
