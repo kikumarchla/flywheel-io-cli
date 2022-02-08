@@ -1,5 +1,6 @@
 """Build and interact with FW gears."""
 from ...patch import FWTyper
+from ...main import FWGroup
 from . import build, common, config, create, export, gear_list, run, update_env, upload
 
 gear = FWTyper(

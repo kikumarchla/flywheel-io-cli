@@ -145,61 +145,8 @@ def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
 ) -> None:
     """Create a new gear for development.
 
-    Summary:
-
     Create a new gear in the specified directory using the specified template,
     base docker image, and provided information.
-
-    Details:
-
-        Gear name vs. label:
-            The gear name is a machine readable name for the gear, may only
-            contain lowercase letters, numbers, and hyphens.
-
-            The gear label is a human readable name for the gear, and what will
-            show up in the Flywheel UI, this can contain Letters, numbers,
-            hyphens and spaces
-
-        Templates:
-            Basic
-                The basic template provides a barebones template for building a
-                gear with simply a manifest, Dockerfile, a requirements.txt
-                and a python entrypoint.
-
-            Flywheel Poetry
-                A much more involved template that includes a number of Flywheel
-                best practices for gear development, contains
-                    * Package organization
-                        * Main entrypoint
-                        * Package split into main.py for main logic, and
-                        parser.py to parse the GearToolkitContext
-                        * Tests directory for testing
-                        * Docs for documentation
-                    * Poetry for dependency management
-                    * CI: pre-commit and .gitlab-ci.yaml (see CONTRIBUTING.md
-                    for details)
-
-            Flywheel Poetry QA
-                Similar to Flywheel Poetry, but uses a different, more
-                standardized CI approach and has more strict code-quality
-                requirements in terms of formatting, linting, and typing.
-
-        Images:
-            Base python
-                Contains only python and pip
-                * python:3.8-buster
-                * python:3.7-buster
-            Flywheel maintained python images
-                * flywheel/python:main
-                    * Contains poetry, and other tools such as vim, jq, yq,
-                    curl, git.
-                * flywheel/python-gdcm:main
-                    * Extends fw_python but also contains GDCM (C++ dicom
-                    library) python library.
-            Linux
-                Base linux images.
-                * ubuntu:latest
-                * neurodebian:latest
     """
     # pylint: disable=too-many-branches
     if (directory / "manifest.json").exists():

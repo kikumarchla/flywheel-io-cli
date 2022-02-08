@@ -5,10 +5,11 @@ import subprocess
 import sys
 import traceback
 
-from click import ClickException
+from click import ClickException, Parameter, Context, Option as ClickOption
 from fw_core_client import errors
 from fw_logging import setup_logging
 from rich import print as rprint
+import typing as t
 from typer import Option
 from typer.completion import show_callback as show_completion
 from typer.core import TyperGroup
@@ -29,6 +30,8 @@ from .styles import cyan, to_ansi
 log = logging.getLogger(__name__)
 banner = f"Flywheel CLI (beta) {cyan(__version__)}"
 
+DOCS = "https://flywheel-io.gitlab.io/tools/app/cli/"
+
 
 def show_version(version_option: bool) -> None:
     """Display the CLI version and exit when using --version."""
@@ -46,6 +49,11 @@ def update_cli(update_option: bool) -> None:  # pragma: no cover
     # TODO switch to stable once new CLI is tagged
     url = "https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh"
     raise Exit(subprocess.call(f"curl {url} | bash", shell=True))
+
+def docs(ctx: Context, param: Parameter, value: str) -> None:
+    URL = f"{DOCS}/{ctx.command_path}"
+    breakpoint()
+    # open(URL) in browser
 
 
 def global_options(  # pylint: disable=unused-argument, too-many-arguments
@@ -66,6 +74,14 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         show_default=False,
         hidden=True,
         help="Enable logging to stderr",
+    ),
+    docs: bool = Option(
+        False,
+        "--docs",
+        callback=docs,
+        show_envvar=False,
+        show_default=False,
+        help="Show command HTML docs",
     ),
     update: bool = Option(
         False,

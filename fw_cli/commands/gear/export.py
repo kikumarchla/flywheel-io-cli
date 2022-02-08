@@ -60,38 +60,20 @@ def export_gear(  # pylint: disable=too-many-locals
 ) -> None:
     """Export gear(s) from Flywheel to another site or local.
 
-    Summary:
-
-    Specify a gear or list of gears and a profile name for the
+    Specify a gear or list of gears and an optional profile name for the
     destination site (must be logged in).
 
-    Details:
-        Gear selection
-            You may specify gears by a single value, or a space separated list
-            of any combination of <id> (gear id), <name> (gear name), or
-            <name>:<version> (gear name and a specific version).
-
-            For each value in the list, if it's an <id> or a <name>:<version>
-            only that gear will be downloaded.
-
-            If only a <name> is specified, by default the most recent ENABLED
-            version of that gear will be exported. If you want to export a
-            different version pass in the flag `--all-versions` and a list of
-            gears will be presented from which you can choose which to
-            download.
-
     Examples:
-        1.) `gear export 619542005c0c1baeeb68981a test-gear:0.1.0 test-1`
-
-            Will export
+        `gear export 619542005c0c1baeeb68981a test-1`
+            This will download
                 * The gear with ID 619542005c0c1baeeb68981a
-                * The gear with name `test-gear` @ version 0.1.0
                 * The latest version of `test-1`
 
-        2.) `gear export -a test-1`
+        `gear export -a test-1 -d my-other-site`
 
-            Will present a list of `test-1` versions from which you can
-            choose which version(s) to export.
+            This will present a list of `test-1` versions from which you can
+            choose which version(s) to export to destination site with profile
+            `my-other-site`.
     """
     state = get_state()
     export = True

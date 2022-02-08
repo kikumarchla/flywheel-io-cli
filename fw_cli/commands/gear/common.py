@@ -77,7 +77,7 @@ def gear_options(
     # Don't need a manifest
     if enable or disable:
         name_or_id = enable or disable
-        _change_availability(name_or_id, bool(enable))
+        _change_availability(name_or_id, bool(enable))  # type: ignore
         return
     manifest_file = Path.cwd() / "manifest.json"
     manifest = None
