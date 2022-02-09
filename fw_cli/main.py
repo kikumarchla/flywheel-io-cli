@@ -5,7 +5,7 @@ import subprocess
 import sys
 import traceback
 
-from click import ClickException, Parameter, Context, Option as ClickOption
+from click import ClickException, Parameter, Context
 from fw_core_client import errors
 from fw_logging import setup_logging
 from rich import print as rprint
@@ -23,14 +23,12 @@ from .commands.login import login, logout
 from .commands.ls import ls
 from .commands.todo import cp, import_
 from .exceptions import Abort, Error, Exit
-from .patch import FWTyper
+from .patch import FWTyper, FWGroup
 from .state import get_state
 from .styles import cyan, to_ansi
 
 log = logging.getLogger(__name__)
 banner = f"Flywheel CLI (beta) {cyan(__version__)}"
-
-DOCS = "https://flywheel-io.gitlab.io/tools/app/cli/"
 
 
 def show_version(version_option: bool) -> None:
@@ -49,11 +47,6 @@ def update_cli(update_option: bool) -> None:  # pragma: no cover
     # TODO switch to stable once new CLI is tagged
     url = "https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh"
     raise Exit(subprocess.call(f"curl {url} | bash", shell=True))
-
-def docs(ctx: Context, param: Parameter, value: str) -> None:
-    URL = f"{DOCS}/{ctx.command_path}"
-    breakpoint()
-    # open(URL) in browser
 
 
 def global_options(  # pylint: disable=unused-argument, too-many-arguments
@@ -74,14 +67,6 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         show_default=False,
         hidden=True,
         help="Enable logging to stderr",
-    ),
-    docs: bool = Option(
-        False,
-        "--docs",
-        callback=docs,
-        show_envvar=False,
-        show_default=False,
-        help="Show command HTML docs",
     ),
     update: bool = Option(
         False,
@@ -127,7 +112,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
     log.info(f"Command: {sys.argv}")
 
 
-class FWGroup(TyperGroup):
+class FWRoot(FWGroup):
     """Command group with custom help formatting and error handling."""
 
     def get_help(self, ctx):
@@ -163,7 +148,7 @@ class FWGroup(TyperGroup):
 fw = FWTyper(
     name="fw-beta",
     help="Flywheel Command Line Interface",
-    cls=FWGroup,
+    cls=FWRoot,
     callback=global_options,
     add_completion=False,
 )

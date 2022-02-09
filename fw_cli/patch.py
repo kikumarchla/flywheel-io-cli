@@ -1,10 +1,12 @@
 """Patch Click and Typer for customized help texts."""
 import re
+import webbrowser
 
 import rich
 import typer
+from typing import List
 import typer.main
-from click import Command, Group, HelpFormatter, formatting
+from click import Command, Group, HelpFormatter, formatting, Context, Parameter, Option
 from typer.completion import completion_init
 from typer.core import TyperGroup, _typer_format_options
 
@@ -38,6 +40,42 @@ class FWTyper(typer.Typer):
             self.command(**kwargs)(cmd)
         assert name, f"Cannot get command name for {cmd}"
         self.cmd_names.append(name)
+
+
+DOCS = "https://flywheel-io.gitlab.io/tools/app/cli"
+
+
+def get_docs(ctx: Context, param: Parameter, value: bool) -> None:
+    if value:
+        command_path = ctx.command_path.split(" ")
+        if len(command_path) == 1:
+            command_path = ""
+        else:
+            command_path = "/".join(command_path)
+        URL = f"{DOCS}/{command_path}"
+        rich.print("Opening docs in your browser.")
+        webbrowser.open(URL)
+        raise typer.Exit()
+    # open(URL) in browser
+
+
+class FWGroup(TyperGroup):
+    """Command group with custom help formatting and error handling."""
+
+    def get_params(self, ctx: Context) -> List[Parameter]:
+        # breakpoint()
+        rv = super().get_params(ctx)
+
+        doc_opt = Option(
+            ["--docs"],
+            is_flag=True,
+            is_eager=True,
+            expose_value=False,
+            callback=get_docs,
+            help="Open HTML docs for command",
+        )
+        rv = [*rv, doc_opt]
+        return rv
 
 
 orig_get_group = typer.main.get_group
