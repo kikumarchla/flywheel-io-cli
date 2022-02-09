@@ -21,8 +21,7 @@ log = logging.getLogger(__name__)
 
 
 def gear_upload(
-    path: Path = Argument(Path.cwd(), help="Directory of docker build context."),
-    # key: t.List[str] = Option([], help="Additional api key"),
+    path: Path = Argument(Path.cwd(), help="Directory containing gear to upload."),
     category: GearCategory = Option(
         None,
         "-c",
@@ -32,7 +31,6 @@ def gear_upload(
             ".custom.gear-builder.category\n"
             f"One of ({'|'.join(GearCategory)})"
         ),
-        metavar="category",
     ),
 ) -> None:
     """Upload gear.
