@@ -25,12 +25,12 @@ manifest, Dockerfile, a requirements.txt and a python entrypoint.
 
 A much more involved template that includes a number of Flywheel best practices for gear
 development, contains
-    * Package organization
+    *Package organization
         * Main entrypoint
-        * Package split into main.py for main logic, and parser.py to parse the
+        *Package split into main.py for main logic, and parser.py to parse the
           GearToolkitContext
         * Tests directory for testing
-        * Docs for documentation
+        *Docs for documentation
     * Poetry for dependency management
     * CI: pre-commit and .gitlab-ci.yaml (see CONTRIBUTING.md for details)
 
@@ -51,14 +51,15 @@ Contain only python and pip, one of:
 #### Flywheel maintained python images
 
 * flywheel/python:main
-    * Contains poetry, and other tools such as vim, jq, yq,
+  * Contains poetry, and other tools such as vim, jq, yq,
     curl, git.
 * flywheel/python-gdcm:main
-    * Extends fw_python but also contains GDCM (C++ dicom
+  * Extends fw_python but also contains GDCM (C++ dicom
     library) python library.
 
 #### Linux based images
 
 Base linux images.
+
 * ubuntu:latest
 * neurodebian:latest

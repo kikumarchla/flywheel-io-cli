@@ -8,33 +8,36 @@ pytest.importorskip("flywheel_gear_toolkit")
 pytest_plugins = "flywheel_gear_toolkit.testing"
 
 
-def test_gear_validate_manifest_success(cli, tmp_path, manifest):
-    with open(tmp_path / "manifest.json", "w", encoding="utf-8") as fp:
+def test_gear_validate_manifest_success(cli, app_dir, manifest):
+    with open(app_dir / "manifest.json", "w", encoding="utf-8") as fp:
         json.dump(manifest, fp)
-    res = cli.run(f"gear validate-manifest {tmp_path}")
+    res = cli.run("gear --validate")
     assert res.exit_code == 0
     assert "Validating manifest" in res.stdout
 
 
-def test_gear_validate_manifest_fail(cli, tmp_path, manifest):
+def test_gear_validate_manifest_fail(cli, app_dir, manifest):
     del manifest["license"]
-    with open(tmp_path / "manifest.json", "w", encoding="utf-8") as fp:
+    with open(app_dir / "manifest.json", "w", encoding="utf-8") as fp:
         json.dump(manifest, fp)
-    res = cli.run(f"gear validate-manifest {tmp_path}")
+    res = cli.run("gear --validate")
     assert res.exit_code == 1
     assert "'license' is a required property" in res.stderr
 
 
-def test_gear_validate_manifest_no_manfiest(cli, tmp_path):
-    res = cli.run(f"gear validate-manifest {tmp_path}")
-    assert res.exit_code == 1
-    assert "A manifest is required" in res.stderr
+def test_gear_validate_manifest_no_manifest(
+    cli, app_dir  # pylint: disable=unused-argument
+):
+    res = cli.run("gear --validate")
+    assert res.exit_code == 0
+    assert "No gear manifest found" in res.stdout
 
 
-def test_gear_enable_disable_both_passed_errs(cli):
-    res = cli.run(f"gear --disable test --enable test")
-    assert res.exit_code == 1
-    assert "Only one of `--enable` or `--disable`" in res.stderr
+def test_gear_common_mutually_exclusive(cli):
+    res = cli.run("gear --disable test --enable test")
+    assert res.exit_code == 2
+    res2 = cli.run("gear --disable test --validate")
+    assert res2.exit_code == 2
 
 
 def test_gear_enable_disable_not_admin(cli):
@@ -44,21 +47,43 @@ def test_gear_enable_disable_not_admin(cli):
 
 
 @pytest.mark.parametrize(
-    "func, disabled, to_handle, exp",
+    "disabled, to_handle, exp",
     [
-        ("enable", True, "0,1", 1),
-        ("enable", True, "0", 0),
-        ("disable", False, "0-2", 1),
-        ("disable", False, "0", 0),
+        (True, "0,1", 1),
+        (True, "0", 0),
     ],
 )
-def test_gear_enable_disable_multiple(cli_admin, api, func, disabled, to_handle, exp):
+def test_gear_enable_multiple(cli_admin, api, disabled, to_handle, exp):
     api.add_response(
         "/api/gears", gear_response([("test", disabled), ("test1", disabled)])
     )
-    api.add_response(f"/api/gears/test/{func}", method="POST", status=200)
-    api.add_response(f"/api/gears/test1/{func}", method="POST", status=400)
-    res = cli_admin.run(f"gear --{func} test-gear", input=to_handle)
+    api.add_response("/api/gears/test/enable", method="POST", status=200)
+    api.add_response("/api/gears/test1/enable", method="POST", status=400)
+    res = cli_admin.run("gear --enable test-gear", input=to_handle)
+    assert res.exit_code == exp
+
+
+def test_gear_enable_no_to_handle(cli_admin, api):
+    api.add_response("/api/gears", gear_response([("test", True), ("test1", True)]))
+    res = cli_admin.run("gear --enable test-gear", input="\n")
+    assert res.exit_code == 0
+    assert "Nothing to do" in res.stdout
+
+
+@pytest.mark.parametrize(
+    "disabled, to_handle, exp",
+    [
+        (False, "0-2", 1),
+        (False, "0", 0),
+    ],
+)
+def test_gear_disable_multiple(cli_admin, api, disabled, to_handle, exp):
+    api.add_response(
+        "/api/gears", gear_response([("test", disabled), ("test1", disabled)])
+    )
+    api.add_response("/api/gears/test/disable", method="POST", status=200)
+    api.add_response("/api/gears/test1/disable", method="POST", status=400)
+    res = cli_admin.run("gear --disable test-gear", input=to_handle)
     assert res.exit_code == exp
 
 
@@ -144,3 +169,14 @@ def test_gear_enable_disable_parse_error(cli_admin, api, to_handle):
     res = cli_admin.run("gear --enable test-gear", input=to_handle)
     assert res.exit_code == 1
     assert "Could not parse" in res.stderr
+
+
+def test_gear_docs(cli, mocker):
+    web = mocker.patch("fw_cli.patch.webbrowser")
+    res = cli.run("gear --docs")
+    # cli fixture called with prog_name="fw"
+    web.open.assert_called_once_with(
+        "https://flywheel-io.gitlab.io/tools/app/cli/fw/gear"
+    )
+    assert res.exit_code == 0
+    assert "Opening docs in your browser" in res.stdout

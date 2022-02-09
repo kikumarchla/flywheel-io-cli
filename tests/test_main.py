@@ -36,3 +36,11 @@ def test_error_handling(cli, mocker):
     result = cli.run("login", env={"FW_CLI_API_KEY": "foo"})
     assert result.exit_code == 1
     assert result.stderr.endswith("Error: Exception: test\n")
+
+
+def test_docs(cli, mocker):
+    web = mocker.patch("fw_cli.patch.webbrowser")
+    res = cli.run("--docs")
+    web.open.assert_called_once_with("https://flywheel-io.gitlab.io/tools/app/cli/")
+    assert res.exit_code == 0
+    assert "Opening docs in your browser" in res.stdout

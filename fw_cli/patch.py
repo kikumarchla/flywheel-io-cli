@@ -1,12 +1,12 @@
 """Patch Click and Typer for customized help texts."""
 import re
 import webbrowser
+from typing import List
 
 import rich
 import typer
-from typing import List
 import typer.main
-from click import Command, Group, HelpFormatter, formatting, Context, Parameter, Option
+from click import Command, Context, Group, HelpFormatter, Option, Parameter, formatting
 from typer.completion import completion_init
 from typer.core import TyperGroup, _typer_format_options
 
@@ -45,25 +45,26 @@ class FWTyper(typer.Typer):
 DOCS = "https://flywheel-io.gitlab.io/tools/app/cli"
 
 
-def get_docs(ctx: Context, param: Parameter, value: bool) -> None:
+def get_docs(ctx: Context, _param: Parameter, value: bool) -> None:
+    """Callback to open docs link for a specific command."""
     if value:
-        command_path = ctx.command_path.split(" ")
-        if len(command_path) == 1:
+        raw_command_path = ctx.command_path.split(" ")
+        command_path = ""
+        if len(raw_command_path) == 1:
             command_path = ""
         else:
-            command_path = "/".join(command_path)
+            command_path = "/".join(raw_command_path)
         URL = f"{DOCS}/{command_path}"
-        rich.print("Opening docs in your browser.")
+        rich.print(f"Opening docs in your browser: {URL}")
         webbrowser.open(URL)
         raise typer.Exit()
-    # open(URL) in browser
 
 
 class FWGroup(TyperGroup):
     """Command group with custom help formatting and error handling."""
 
     def get_params(self, ctx: Context) -> List[Parameter]:
-        # breakpoint()
+        """Add --docs option to commands of this class."""
         rv = super().get_params(ctx)
 
         doc_opt = Option(

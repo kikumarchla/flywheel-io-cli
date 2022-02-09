@@ -1,4 +1,5 @@
 """Command to export gear from Flywheel instance to another."""
+import json
 import logging
 import tempfile
 import typing as t
@@ -94,7 +95,6 @@ def export_gear(  # pylint: disable=too-many-locals
         state, names_or_ids, all_versions
     )
     num_gears = len(idx_list)
-    profile = None
     if not all(export_idx in gear_dict for export_idx in idx_list):
         msg = f"Invalid gear number {idx_list}"
         if to_handle_export:
@@ -107,7 +107,7 @@ def export_gear(  # pylint: disable=too-many-locals
             if not state.debug:
                 gear_p.reset_tasks()  # type: ignore
             g = gear_dict.get(export_idx)
-            assert g
+            assert g, f"Could not get gear at idx {export_idx}"
             gear_name = f"{g['name']}:{g['version']}"
             rprint(f"[bold]{gear_name}[/]: Exporting")
             gear_doc = get_gear(
@@ -115,7 +115,7 @@ def export_gear(  # pylint: disable=too-many-locals
             )
             attempt_to_correct_manifest(gear_doc["gear"])
             if export:
-                assert profile and fw
+                assert profile and fw, "Could not get destination profile."
                 rprint(
                     f"[bold]({gear_name})[/] Uploading to {profile.name} "
                     f"({fw.config.baseurl})"
@@ -137,7 +137,8 @@ def export_gear(  # pylint: disable=too-many-locals
                     json.dump(gear_doc["gear"], fp, indent=2)  # type: ignore
                 gear_tag = f"{g['name']}:{g['version']}"
                 rprint(
-                    f"[bold]{gear_tag}[/]: Gear downloaded to {gear_dir / 'manifest.json'}"
+                    f"[bold]{gear_tag}[/]: Gear downloaded to "
+                    f"{gear_dir / 'manifest.json'}"
                 )
             if not state.debug:
                 total_p.update(total, advance=1)  # type: ignore
