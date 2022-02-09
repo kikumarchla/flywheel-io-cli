@@ -1,4 +1,5 @@
 """Utilities for gear commands."""
+import enum
 import logging
 import re
 import typing as t
@@ -37,18 +38,49 @@ log = logging.getLogger(__name__)
 ID_REGEX = re.compile(r"^[0-9a-fA-F]{24}$")
 
 
+class StrEnum(str, enum.Enum):
+    """Class of helpers for enumerated strings."""
+
+    @classmethod
+    def keys(cls: t.Type["StrEnum"]) -> t.KeysView[str]:
+        """Return class keys."""
+        return cls.__members__.keys()
+
+
+class GearCategory(StrEnum):
+    """Enum of gear categories."""
+
+    analysis = "analysis"
+    converter = "converter"
+    utility = "utility"
+    classifier = "classifier"
+    qa = "qa"
+
+
+def get_manifest(path: Path) -> t.Optional[Manifest]:
+    """Get manifest at file ignoring validation."""
+    manifest = None
+    if path.exists() and path.is_file():
+        try:
+            manifest = Manifest(manifest=path)
+        except ManifestValidationError:
+            log.debug(f"Exception reading manifest at {path}", exc_info=True)
+    return manifest
+
+
 # Ignore coverage for now
 def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
     """Validate manifest.json return manifest object if successful, fail otherwise."""
     manifest_path = Path(workdir) / "manifest.json"
-    if not manifest_path.is_file():
+    manifest = get_manifest(manifest_path)
+    if not manifest:
         if err:
             raise Error(f"A manifest is required in directory {workdir}")
         return None
     try:
         manifest = Manifest(manifest=manifest_path)
         manifest.validate()
-    except ManifestValidationError as exc:
+    except ManifestValidationError as exc:  # pragma: no cover
         raise ValueError(str(exc)) from exc
     return manifest
 

@@ -6,7 +6,7 @@ import pytest
 
 from fw_cli.commands.gear.utils import render_docker_stream
 
-from .conftest import assets
+from .conftest import assets, mock_push_response
 
 
 @pytest.fixture
@@ -21,14 +21,12 @@ def setup_gear_upload(tmp_path, mocker):
 
 
 @pytest.mark.skip(reason="Not a test, meant to be run to check what render looks like")
-def test_render_docker_push(mock_push_response):
+def test_render_docker_push():
     render_docker_stream(mock_push_response())
 
 
 @pytest.mark.parametrize("category,input_", [(None, "utility"), ("analysis", None)])
-def test_gear_upload(
-    cli, api, setup_gear_upload, category, input_, monkeypatch, mock_push_response
-):
+def test_gear_upload(cli, api, setup_gear_upload, category, input_, monkeypatch):
     # For some reason debug is true if I don't monkeypatch the env
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
     tmp_path, d_mock, image = setup_gear_upload
@@ -55,7 +53,7 @@ def test_gear_upload(
     assert "sha256:1e7b3b2918d55b0a7b" not in res.stderr
 
 
-def test_gear_upload_debug(cli, api, setup_gear_upload, caplog, mock_push_response):
+def test_gear_upload_debug(cli, api, setup_gear_upload, caplog):
     caplog.set_level(0)
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
@@ -117,7 +115,7 @@ def test_gear_upload_docker_push_err(cli, api, setup_gear_upload):
     assert "Unhandled" in res.stderr
 
 
-def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload, mock_push_response):
+def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload):
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
@@ -131,9 +129,7 @@ def test_gear_upload_gear_save_fails(cli, api, setup_gear_upload, mock_push_resp
     "resp,id_",
     [({"_id": "test"}, "test"), ({"gear": "test"}, "test"), ({}, "Not Found")],
 )
-def test_gear_upload_save_multiple_resp(
-    cli, api, setup_gear_upload, resp, id_, mock_push_response
-):
+def test_gear_upload_save_multiple_resp(cli, api, setup_gear_upload, resp, id_):
     tmp_path, d_mock, _ = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")

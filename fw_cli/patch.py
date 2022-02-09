@@ -1,10 +1,12 @@
 """Patch Click and Typer for customized help texts."""
 import re
+import webbrowser
+from typing import List
 
 import rich
 import typer
 import typer.main
-from click import Command, Group, HelpFormatter, formatting
+from click import Command, Context, Group, HelpFormatter, Option, Parameter, formatting
 from typer.completion import completion_init
 from typer.core import TyperGroup, _typer_format_options
 
@@ -38,6 +40,43 @@ class FWTyper(typer.Typer):
             self.command(**kwargs)(cmd)
         assert name, f"Cannot get command name for {cmd}"
         self.cmd_names.append(name)
+
+
+DOCS = "https://flywheel-io.gitlab.io/tools/app/cli"
+
+
+def get_docs(ctx: Context, _param: Parameter, value: bool) -> None:
+    """Callback to open docs link for a specific command."""
+    if value:
+        raw_command_path = ctx.command_path.split(" ")
+        command_path = ""
+        if len(raw_command_path) == 1:
+            command_path = ""
+        else:
+            command_path = "/".join(raw_command_path)
+        URL = f"{DOCS}/{command_path}"
+        rich.print(f"Opening docs in your browser: {URL}")
+        webbrowser.open(URL)
+        raise typer.Exit()
+
+
+class FWGroup(TyperGroup):
+    """Command group with custom help formatting and error handling."""
+
+    def get_params(self, ctx: Context) -> List[Parameter]:
+        """Add --docs option to commands of this class."""
+        rv = super().get_params(ctx)
+
+        doc_opt = Option(
+            ["--docs"],
+            is_flag=True,
+            is_eager=True,
+            expose_value=False,
+            callback=get_docs,
+            help="Open HTML docs for command",
+        )
+        rv = [*rv, doc_opt]
+        return rv
 
 
 orig_get_group = typer.main.get_group
@@ -101,7 +140,7 @@ def wrap_text(  # pylint: disable=unused-argument
 ):
     """Disable text wrapping but keep indentation to preserve docsting format."""
     # TODO add test to ensure every help text line's length fits 80 chars
-    return initial_indent + re.sub(r"\n(\S)", fr"\n{subsequent_indent}\1", text)
+    return initial_indent + re.sub(r"\n(\S)", rf"\n{subsequent_indent}\1", text)
 
 
 Command.get_help = get_help  # type: ignore

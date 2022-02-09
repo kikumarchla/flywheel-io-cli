@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 DOCKER_STEP_RE = re.compile(r"^Step (\d+)\/(\d+)")
 
 
-def gear_build(
+def gear_build(  # pylint: disable=too-many-arguments
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to mount (optional, default=$PWD"
     ),
@@ -32,13 +32,25 @@ def gear_build(
     pull: bool = typer.Option(True, help="Download updates for FROM in Dockerfile."),
     cache: bool = typer.Option(True, help="Cache layers."),
     build_arg: t.Optional[t.List[str]] = typer.Option(
-        None,
-        help='<key>=<value> argument to pass to the container, \
-                ex. "--build-arg image=test:0.1 --build-arg cmd=/bin/bash"',
+        None, help="<key>=<value> argument to pass to the container"
     ),
-    name: str = typer.Option("test", "-n", help="name"),
+    update_env: bool = typer.Option(
+        False,
+        "-u",
+        "--update-env",
+        help="Update docker env in manifest.",
+    ),
 ) -> None:
-    """Build a gear contianer in the specified directory."""
+    """Build a gear container in the specified directory.
+
+    Examples:
+        `gear build --no-pull`
+            Build the gear in the current director, but don't pull updates for
+            `FROM` in the Dockerfule.
+
+        `gear build --build-arg cmd=/bin/bash`
+            Pass in a build arg to the docker build command.
+    """
     state = get_state()
     # Validate args
     image, mount_dir, build_args = validate_args(directory, build_arg)
@@ -48,6 +60,8 @@ def gear_build(
         image, mount_dir, build_args, pull=pull, rm=rm, cache=cache, debug=state.debug
     )
     rprint(green(f"Built image with id: {im_id}"))
+    if update_env:
+        pass
 
 
 def validate_args(

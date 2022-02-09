@@ -1,9 +1,9 @@
 """Mkdocs plugin for FLywheel CLI."""
 import base64
+import multiprocessing
 import re
 import typing as t
 from functools import partial
-from multiprocessing import Manager, Process
 from pathlib import Path
 
 import mkdocs.plugins
@@ -36,6 +36,8 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
 
     def on_pre_build(self, config) -> None:
         """Generate base MD files and collect usage help texts."""
+        # Needed for Mac OS
+        multiprocessing.set_start_method("fork")
 
         def target(manager):
             # pylint: disable=import-outside-toplevel
@@ -64,9 +66,9 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
                 nav_dict[nav_key] = md_path.relative_to(DIR).as_posix()
             manager["nav_dict"], manager["usages"] = nav_dict, usages
 
-        manager = Manager()
+        manager = multiprocessing.Manager()
         results = manager.dict()  # type: ignore
-        process = Process(target=target, args=[results])  # type: ignore
+        process = multiprocessing.Process(target=target, args=[results])  # type: ignore
         process.start()
         process.join()
         config["nav"] = nav_dict_to_nav_list(inflate_dotdict(results["nav_dict"]))

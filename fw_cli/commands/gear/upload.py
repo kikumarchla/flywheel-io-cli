@@ -1,7 +1,6 @@
 """Gear Upload module."""
 import logging
 import typing as t
-from enum import Enum
 from pathlib import Path
 
 import docker
@@ -11,33 +10,29 @@ from typer import Argument, Exit, Option, prompt
 
 from ...exceptions import Error
 from ...state import Profile, get_state
-from .utils import ProgressWithHeader, render_docker_stream, validate_manifest
+from .utils import (
+    GearCategory,
+    ProgressWithHeader,
+    render_docker_stream,
+    validate_manifest,
+)
 
 log = logging.getLogger(__name__)
-
-
-class Category(str, Enum):
-    """Currently supported categories."""
-
-    analysis = "analysis"
-    converter = "converter"
-    utility = "utility"
-    classifier = "classifier"
-    qa = "qa"
 
 
 def gear_upload(
     path: Path = Argument(Path.cwd(), help="Directory of docker build context."),
     # key: t.List[str] = Option([], help="Additional api key"),
-    category: Category = Option(
+    category: GearCategory = Option(
         None,
         "-c",
         "--category",
         help=(
             "Gear category. Overwrites value found in manifest "
-            ".custom.gear-builder.category"
+            ".custom.gear-builder.category\n"
+            f"One of ({'|'.join(GearCategory)})"
         ),
-        metavar=fr"\[{'|'.join(Category.__members__)}]",
+        metavar="category",
     ),
 ) -> None:
     """Upload gear.
@@ -54,12 +49,12 @@ def gear_upload(
     )
     if category:
         gear_category = category
-    if gear_category not in Category.__members__:
+    if gear_category not in GearCategory.keys():
         gear_category = prompt(
             "Could not determine category from manifest, "
-            f'please enter category (one of [{"|".join(Category.__members__)}])'
+            f'please enter category (one of [{"|".join(GearCategory)}])'
         )
-        if gear_category not in Category.__members__:
+        if gear_category not in GearCategory.keys():
             raise Error(f"Gear category {gear_category} not allowed.")
     gear_doc = {
         "category": gear_category,

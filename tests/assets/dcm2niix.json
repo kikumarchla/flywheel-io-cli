@@ -77,10 +77,34 @@
     }
   },
   "config": {
-    "anonymize_bids": {
-      "description": "Anonymize BIDS. Options: true (default), false. 'bids_sidecar' config option must be enabled (i.e., 'y' or 'o' options).",
-      "type": "boolean",
-      "default": true
+    "no_type": {
+      "description": "config directive with no given type"
+    },
+    "default_object": {
+      "description": "object type",
+      "type": "object"
+    },
+    "params": {
+      "description": "Optional parameters",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "initial_x_coord": {
+      "description": "Initial x coordinate for guassian.",
+      "type": "number",
+      "default": 1
+    },
+    "initial_y_coord": {
+      "description": "Initial y coordinate for guassian.",
+      "type": "number",
+      "default": 1.56
     },
     "bids_sidecar": {
       "description": "Output BIDS sidecar in JSON format. Options are 'y'=yes, 'n'=no (default), 'o'=only (whereby no NIfTI file will be generated). Note: bids_sidecar is always invoked when running dcm2niix to be used as metadata. User configuration preference is handled after acquiring metadata.",
