@@ -5,14 +5,12 @@ import subprocess
 import sys
 import traceback
 
-from click import ClickException, Parameter, Context
+from click import ClickException
 from fw_core_client import errors
 from fw_logging import setup_logging
 from rich import print as rprint
-import typing as t
 from typer import Option
 from typer.completion import show_callback as show_completion
-from typer.core import TyperGroup
 
 from . import ENV_PREFIX, __version__
 from .commands.admin import admin
@@ -23,7 +21,7 @@ from .commands.login import login, logout
 from .commands.ls import ls
 from .commands.todo import cp, import_
 from .exceptions import Abort, Error, Exit
-from .patch import FWTyper, FWGroup
+from .patch import FWGroup, FWTyper
 from .state import get_state
 from .styles import cyan, to_ansi
 

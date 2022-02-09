@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 DOCKER_STEP_RE = re.compile(r"^Step (\d+)\/(\d+)")
 
 
-def gear_build(
+def gear_build(  # pylint: disable=too-many-arguments
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to mount (optional, default=$PWD"
     ),

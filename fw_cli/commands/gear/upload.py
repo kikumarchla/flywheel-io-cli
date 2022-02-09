@@ -10,7 +10,6 @@ from typer import Argument, Exit, Option, prompt
 
 from ...exceptions import Error
 from ...state import Profile, get_state
-from ...styles import green
 from .utils import (
     GearCategory,
     ProgressWithHeader,
