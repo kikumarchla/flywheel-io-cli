@@ -5,6 +5,7 @@ import re
 import typing as t
 from functools import partial
 from pathlib import Path
+from sys import platform
 
 import mkdocs.plugins
 import mkdocs.utils
@@ -37,7 +38,8 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
     def on_pre_build(self, config) -> None:
         """Generate base MD files and collect usage help texts."""
         # Needed for Mac OS
-        multiprocessing.set_start_method("fork")
+        if platform == "darwin":
+            multiprocessing.set_start_method("fork")
 
         def target(manager):
             # pylint: disable=import-outside-toplevel
@@ -71,7 +73,17 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         process = multiprocessing.Process(target=target, args=[results])  # type: ignore
         process.start()
         process.join()
-        config["nav"] = nav_dict_to_nav_list(inflate_dotdict(results["nav_dict"]))
+        nav = nav_dict_to_nav_list(inflate_dotdict(results["nav_dict"]))
+        nav.append(
+            {
+                "<pre>Common Workflows</pre>": [
+                    {"<pre>Common Workflows</pre>": "workflows/index.md"},
+                    {"<pre>Create a gear</pre>": "workflows/create_gear.md"},
+                ]
+            }
+        )
+        # nav_dict['Common Workflows.Create a Gear'] = 'workflows/create_gear.md'
+        config["nav"] = nav
         self.usages = results["usages"]
 
     def on_page_markdown(self, markdown, page, config, files) -> str:
