@@ -27,7 +27,7 @@ PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR
 
 ifeq ($(PLATFORM),linux)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION)-x86_64-unknown-linux-gnu-pgo%2Blto
-PLATFORM_WHEEL  := manylinux2014_x86_64
+PLATFORM_WHEEL  := manylinux_2_24_x86_64
 else ifeq ($(PLATFORM),darwin)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION)-x86_64-apple-darwin-pgo%2Blto
 PLATFORM_WHEEL  := macosx_10_10_x86_64
