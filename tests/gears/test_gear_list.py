@@ -13,7 +13,7 @@ from .conftest import gear_response
 )
 def test_gear_list(cli, api, arg_or_param, filter_):
     api.add_response("/api/gears", gear_response([("test", False), ("test1", True)]))
-    res = cli.run(f"gear list {arg_or_param} -a -d -l 1000")
+    res = cli.run(f"gear ls {arg_or_param} -a -d -l 1000")
     assert res.exit_code == 0
     api_resp = api.pop_first()
     assert set(api_resp["params"]) == set(

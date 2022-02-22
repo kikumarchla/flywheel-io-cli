@@ -57,18 +57,27 @@ class GearCategory(StrEnum):
     qa = "qa"
 
 
+def get_manifest(path: Path) -> t.Optional[Manifest]:
+    """Get manifest at file ignoring validation."""
+    manifest = None
+    if path.exists() and path.is_file():
+        manifest = Manifest(manifest=path)
+    return manifest
+
+
 # Ignore coverage for now
 def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
     """Validate manifest.json return manifest object if successful, fail otherwise."""
     manifest_path = Path(workdir) / "manifest.json"
-    if not manifest_path.is_file():
+    manifest = get_manifest(manifest_path)
+    if not manifest:
         if err:
             raise Error(f"A manifest is required in directory {workdir}")
         return None
     try:
         manifest = Manifest(manifest=manifest_path)
         manifest.validate()
-    except ManifestValidationError as exc:
+    except ManifestValidationError as exc:  # pragma: no cover
         raise ValueError(str(exc)) from exc
     return manifest
 
@@ -367,7 +376,7 @@ def split_gear_dict(gear_dict: dict) -> t.Tuple[list, list]:
 
 def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
     """Get table of gears."""
-    table = Table("", "id", "name", "label", "version", "enabled", show_lines=True)
+    table = Table("", "id", "name", "label", "version", "enabled")
     for idx, g in gear_dict.items():
         table.add_row(
             str(idx),
@@ -422,7 +431,7 @@ class ProgressWithHeader(Progress):  # pragma: no cover
         return table
 
 
-default_progress_bar = ProgressWithHeader(
+download_columns = (
     TextColumn(
         "[progress.description]{task.description}",
         table_column=Column(no_wrap=True, header="Status"),
@@ -437,6 +446,7 @@ default_progress_bar = ProgressWithHeader(
     TimeElapsedColumn(table_column=Column(header="Elapsed")),
     TimeRemainingColumn(table_column=Column(header="Remaining")),
 )
+default_progress_bar = ProgressWithHeader(*download_columns)
 
 
 def gear_download_renderable(

@@ -1,4 +1,5 @@
 """Gear build module."""
+import json
 import logging
 import re
 import typing as t
@@ -8,6 +9,8 @@ from pathlib import Path
 import docker
 import typer
 from docker.errors import APIError
+from docker.types.daemon import CancellableStream
+from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
 from rich.console import Group
 from rich.live import Live
@@ -16,15 +19,16 @@ from rich.progress import BarColumn, Progress
 
 from ...exceptions import Error
 from ...state import get_state
-from ...styles import green
+from ...styles import green, yellow
 from .utils import validate_manifest
 
 log = logging.getLogger(__name__)
 
 DOCKER_STEP_RE = re.compile(r"^Step (\d+)\/(\d+)")
+IGNORE: t.Set[str] = {"TERM", "HOSTNAME", "HOME", "LSCOLORS"}
 
 
-def gear_build(
+def gear_build(  # pylint: disable=too-many-arguments,too-many-locals
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to mount (optional, default=$PWD"
     ),
@@ -34,31 +38,70 @@ def gear_build(
     build_arg: t.Optional[t.List[str]] = typer.Option(
         None, help="<key>=<value> argument to pass to the container"
     ),
+    update_env: bool = typer.Option(
+        True, help="Update environment in manifest from built image"
+    ),
+    env_ignore: t.List[str] = typer.Option(
+        [],
+        "-i",
+        "--env-ignore",
+        help="<key>=[YES/no] variables to customize the default ignore list",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--env-dry-run",
+        help="Don't update environment, only show what would be updated",
+    ),
 ) -> None:
     """Build a gear container in the specified directory.
 
+    By default `gear build` will update the environment key in your manifest
+    with the environment variables in the built image.
+
     Examples:
         `gear build --no-pull`
-            Build the gear in the current director, but don't pull updates for
+            Build the gear in the current directory, but don't pull updates for
             `FROM` in the Dockerfule.
 
         `gear build --build-arg cmd=/bin/bash`
             Pass in a build arg to the docker build command.
+
+        `gear build --env-ignore EDITOR`
+            Build gear image, update environment and also ignore the
+            `EDITOR` variable.
+
+        `gear build --env-dry-run`
+            Build gear image, don't update environment key in manifest, instead
+            print out what would be updated.
     """
     state = get_state()
     # Validate args
-    image, mount_dir, build_args = validate_args(directory, build_arg)
+    image, mount_dir, build_args, manifest = validate_args(directory, build_arg)
     # Build image
     rprint("Building docker image")
     im_id = handle_docker(
         image, mount_dir, build_args, pull=pull, rm=rm, cache=cache, debug=state.debug
     )
     rprint(green(f"Built image with id: {im_id}"))
+    if update_env:
+        ignorelist = handle_ignore(env_ignore)
+        # Docker client
+        client = docker.from_env()
+        rprint("Running command `printenv` inside container")
+        env_gen: CancellableStream = client.containers.run(  # type: ignore
+            image=manifest.get_docker_image_name_tag(),
+            entrypoint="printenv",
+            remove=True,
+            stderr=False,
+            stream=True,
+        )
+        rprint("Handling environment variables")
+        handle_env(env_gen, manifest, directory / "manifest.json", ignorelist, dry_run)
 
 
 def validate_args(
     directory: Path, build_args: t.Optional[t.List[str]] = None
-) -> t.Tuple[str, Path, t.Dict[str, str]]:
+) -> t.Tuple[str, Path, t.Dict[str, str], Manifest]:
     """Helper function to validate arguments."""
     # Manifest must exist
     manifest = validate_manifest(directory)
@@ -80,7 +123,7 @@ def validate_args(
             key, val = arg.split("=")
             build_args_dict[key] = val
 
-    return image_tag, directory, build_args_dict  # type: ignore
+    return image_tag, directory, build_args_dict, manifest  # type: ignore
 
 
 def handle_docker(  # pylint: disable=too-many-arguments
@@ -166,3 +209,62 @@ def render_docker_build(
                 raise Error(err)
 
     return image_id
+
+
+def handle_ignore(block: t.List[str]) -> t.Set[str]:
+    """Validate arguments."""
+    ignorelist = IGNORE.copy()
+    for item in block:
+        if "=" not in item:
+            ignorelist.add(item)
+        else:
+            try:
+                key, val = str(item).split("=")
+                if val.lower() == "yes":
+                    ignorelist.add(key)
+                elif val.lower() == "no":
+                    if key in ignorelist:
+                        ignorelist.remove(key)
+                else:
+                    raise ValueError()
+            except ValueError as e:
+                raise Error(
+                    "Please enter `ignore` in the format <key>=<value> where value"
+                    " is either 'yes' or 'no' or just <key> to assume yes"
+                ) from e
+    return ignorelist
+
+
+def handle_env(
+    env_gen: CancellableStream,
+    manifest: Manifest,
+    manifest_file: Path,
+    ignorelist: t.Set[str],
+    dry_run: bool,
+) -> None:
+    """Handle environment variables."""
+    docker_env = {}
+
+    for env in env_gen:
+        try:
+            env = env.decode("utf-8").strip("\r\n")
+            key, _, val = env.partition("=")
+            if not val:
+                raise ValueError(f"Not a valid env variable {key}")
+            if key not in ignorelist:
+                docker_env[key] = val
+        except (UnicodeDecodeError, ValueError):
+            log.debug(f"Could not parse {env}", exc_info=True)
+            rprint(yellow(f"Could not parse {env}, skipping."))
+
+    # If manifest already has some environment keys in it, keep those
+    existing_env = dict(manifest.environment)
+    existing_env.update(docker_env)
+    manifest.manifest["environment"] = existing_env
+    if dry_run:
+        res_str = "Would write to manifest.json env: "
+        res_str += f"{json.dumps(manifest.manifest.get('environment'), indent=2)}"
+    else:
+        res_str = "Successfully wrote environment to Manifest: "
+        manifest.to_json(str(manifest_file.resolve()))
+    rprint(green(res_str))

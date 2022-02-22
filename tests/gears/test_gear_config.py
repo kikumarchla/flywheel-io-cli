@@ -9,22 +9,6 @@ from .conftest import assets
 pytest.importorskip("flywheel_gear_toolkit")
 
 
-@pytest.fixture
-def default_man(tmp_path):
-    def gen():
-        shutil.copy(
-            assets / "dcm2niix.json",
-            tmp_path / "manifest.json",
-        )
-        shutil.copy(
-            assets / "dcm2niix_default_config.json",
-            tmp_path / "config.json",
-        )
-        return tmp_path
-
-    return gen
-
-
 def test_create_no_manifest(cli, default_man):
     tmp_path = default_man()
     (tmp_path / "manifest.json").unlink()

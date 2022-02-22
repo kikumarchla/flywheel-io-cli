@@ -1,3 +1,5 @@
+import shutil
+
 import pytest
 
 from ..conftest import assets  # pylint: disable=unused-import
@@ -153,5 +155,21 @@ def mock_push_response():
 def empty_push():
     def gen():
         yield {}
+
+    return gen
+
+
+@pytest.fixture
+def default_man(tmp_path):
+    def gen():
+        shutil.copy(
+            assets / "dcm2niix.json",
+            tmp_path / "manifest.json",
+        )
+        shutil.copy(
+            assets / "dcm2niix_default_config.json",
+            tmp_path / "config.json",
+        )
+        return tmp_path
 
     return gen

@@ -1,74 +1,70 @@
-"""Gear availability module."""
+"""Common gear option commands."""
 import logging
 import typing as t
+from pathlib import Path
 
+import typer
 from fw_core_client import ClientError, ServerError
 from rich import print as rprint
 from rich.prompt import Prompt
-from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import get_state
-from ...styles import green
-from .utils import gear_table, gears_dict, parse_gear_name_or_id
+from ...styles import green, red
+from .utils import gear_table, gears_dict, get_manifest, parse_gear_name_or_id
 
 log = logging.getLogger(__name__)
 
-force_option = Option(
-    False,
-    "-f",
-    "--force",
-    help=(
-        "Force action (disable prompt). Assume that `names_or_ids` is a list "
-        "of gear ids that are to be changed."
+
+def exclusive(ctx: typer.Context, param: typer.CallbackParam, value: str):
+    """Helper callback to enforce exlusive options."""
+    # Add cli option to group if it was called with a value
+    if value is not None and any(ctx.params.values()):
+        raise typer.BadParameter(f"`{param.name}` can only be used by itself")
+    return value
+
+
+def gear_options(
+    enable: t.Optional[str] = typer.Option(
+        None,
+        "--enable",
+        help="Enable gears by ID or name and version",
+        metavar="GEAR",
+        callback=exclusive,
     ),
-    metavar=None,
-)
-
-
-def availability_help(action):
-    """Helper to return help text for availability fns."""
-    return f"""{action.capitalize()} gear(s) by name or id.
-
-        Summary:
-            The specified gear version will be {action}d.  If more than one
-            gear version is matched, a table will be rendered from which you
-            can select which version(s) to be {action}d.
-
-        Details:
-            Gear Version
-                This command will match a specific name, <name>:<version>, or
-                id.  If you want to search for gears, consider using `gear
-                list`
-            Permission
-                This command requires site_admin privilege.
-        """
-
-
-def gear_disable(
-    name_or_id: str = Argument(
-        ...,
-        help="Specification for gear version(s) to disable",
+    disable: t.Optional[str] = typer.Option(
+        None,
+        "--disable",
+        help="Enable gears by ID or name and version",
+        metavar="GEAR",
+        callback=exclusive,
+    ),
+    validate: t.Optional[Path] = typer.Option(
+        None,
+        "--validate",
+        help="Validate gear manifest",
+        metavar="PATH",
+        callback=exclusive,
     ),
 ) -> None:
-    """Placeholder."""
-    _change_availability(name_or_id, False)
-
-
-gear_disable.__doc__ = availability_help("disable")
-
-
-def gear_enable(
-    name_or_id: str = Argument(
-        ...,
-        help="Specification for gear version(s) to enable",
-    ),
-) -> None:
-    """Placeholder."""
-    _change_availability(name_or_id, True)
-
-
-gear_enable.__doc__ = availability_help("enable")
+    """Gear common option commands."""
+    # Don't need a manifest
+    if enable or disable:
+        name_or_id = enable or disable
+        _change_availability(name_or_id, bool(enable))  # type: ignore
+        return
+    if validate:
+        if validate.is_file():
+            manifest_file = validate
+        else:
+            manifest_file = validate / "manifest.json"
+        manifest = get_manifest(manifest_file)
+        if not manifest:
+            rprint(red(f"No gear manifest found in {validate}. Exiting"))
+            return
+        rprint(f"Validating manifest at {manifest_file}")
+        manifest.validate()
+        rprint(green(f"No issues found in {manifest_file}!"))
 
 
 def _change_availability(name_or_id: str, enable) -> None:
@@ -115,8 +111,6 @@ def _change_availability(name_or_id: str, enable) -> None:
 def parse_to_handle(to_handle: str) -> t.List[int]:
     """Parse input of gears to handle."""
     to_return: t.List[int] = []
-    if not to_handle:
-        return to_return
     sections = [to_handle]
     try:
         if "," in to_handle:

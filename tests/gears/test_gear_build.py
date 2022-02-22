@@ -1,7 +1,13 @@
+import json
+import shutil
+
+import docker
 import pytest
 
 # pylint: disable=line-too-long
 from docker.errors import APIError
+
+from .conftest import assets
 
 
 @pytest.fixture
@@ -125,3 +131,127 @@ def test_gear_build_docker_error(cli, mocker, tmp_path):
     res = cli.run(f"gear build {tmp_path}")
     assert res.exit_code == 1
     assert "Unhandled exception building" in res.stderr
+
+
+######### Test update-env
+
+
+@pytest.fixture(scope="function")
+def default_env():
+    def gen(valid=True, to_add=None):
+        env = [
+            b"PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n",
+            b"HOSTNAME=e3fa780ccc91\n",
+            b"LANG=C.UTF-8\n",
+            b"PYTHON_VERSION=3.8.12\n",
+        ]
+        if to_add:
+            env.append(to_add)
+        if valid:
+            env.append(b"HOME=/root\n")
+        else:
+            env.append(b"HOME/root\n")
+        for line in env:
+            yield line
+
+    return gen
+
+
+@pytest.fixture(scope="function")
+def setup_update_env(tmp_path, mocker):
+    def run():
+        # Mock out handle docker
+        mocker.patch("fw_cli.commands.gear.build.handle_docker")
+        # Create a dockerfile
+        (tmp_path / "Dockerfile").touch()
+        # Copy a default manifest
+        shutil.copy(assets / "dcm2niix.json", tmp_path / "manifest.json")
+        return tmp_path
+
+    return run
+
+
+def test_update_env_cant_parse_blocklist(setup_update_env, cli):
+    tmp_path = setup_update_env()
+    res = cli.run(f"gear build  -i test=yes -i test2=maybe {tmp_path}")
+    assert res.exit_code == 1
+    assert "Please enter `ignore` in the format" in res.stderr
+
+
+def test_update_env_dry_run(default_env, setup_update_env, cli, mocker):
+    d_patch = mocker.patch.object(docker, "from_env")
+    d_patch.return_value.containers.run.return_value = default_env()
+    tmp_path = setup_update_env()
+    res = cli.run(f"gear build --env-dry-run {tmp_path}")
+    assert res.exit_code == 0
+    assert "Would write to manifest" in res.stdout
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        manifest = json.load(fp)
+        assert manifest["environment"] == {
+            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
+            "FSLDIR": "/usr/share/fsl/5.0",
+            "PATH": "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "FSLOUTPUTTYPE": "NIFTI_GZ",
+        }
+
+
+# Updated for GEAR-1912
+def test_update_env_wet_run(default_env, setup_update_env, cli, mocker):
+    d_patch = mocker.patch.object(docker, "from_env")
+    d_patch.return_value.containers.run.return_value = default_env(
+        to_add=b"MY_VAL=CURRENT_VERSION=2.1.3"
+    )
+    tmp_path = setup_update_env()
+    print(tmp_path)
+    res = cli.run(f"gear build {tmp_path}")
+    assert res.exit_code == 0
+    assert "Successfully wrote environment" in res.stdout
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        manifest = json.load(fp)
+        assert manifest["environment"] == {
+            "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "LANG": "C.UTF-8",
+            "PYTHON_VERSION": "3.8.12",
+            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
+            "FSLDIR": "/usr/share/fsl/5.0",
+            "FSLOUTPUTTYPE": "NIFTI_GZ",
+            "MY_VAL": "CURRENT_VERSION=2.1.3",
+        }
+
+
+def test_cant_parse_docker_stream(default_env, setup_update_env, cli, mocker):
+    d_patch = mocker.patch.object(docker, "from_env")
+    d_patch.return_value.containers.run.return_value = default_env(valid=False)
+    tmp_path = setup_update_env()
+    res = cli.run(f"gear build {tmp_path}")
+    assert "Could not parse" in res.stdout
+    assert res.exit_code == 0
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        manifest = json.load(fp)
+        assert manifest["environment"] == {
+            "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "LANG": "C.UTF-8",
+            "PYTHON_VERSION": "3.8.12",
+            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
+            "FSLDIR": "/usr/share/fsl/5.0",
+            "FSLOUTPUTTYPE": "NIFTI_GZ",
+        }
+
+
+def test_complex_blocklist(default_env, setup_update_env, cli, mocker):
+    d_patch = mocker.patch.object(docker, "from_env")
+    d_patch.return_value.containers.run.return_value = default_env()
+    tmp_path = setup_update_env()
+    res = cli.run(f"gear build -i PATH -i HOME=no -i PYTHON_VERSION=yes {tmp_path}")
+    assert res.exit_code == 0
+    assert "Successfully wrote environment" in res.stdout
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        manifest = json.load(fp)
+        assert manifest["environment"] == {
+            "PATH": "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "LANG": "C.UTF-8",
+            "HOME": "/root",
+            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
+            "FSLDIR": "/usr/share/fsl/5.0",
+            "FSLOUTPUTTYPE": "NIFTI_GZ",
+        }

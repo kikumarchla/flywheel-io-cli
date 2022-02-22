@@ -11,7 +11,6 @@ from fw_logging import setup_logging
 from rich import print as rprint
 from typer import Option
 from typer.completion import show_callback as show_completion
-from typer.core import TyperGroup
 
 from . import ENV_PREFIX, __version__
 from .commands.admin import admin
@@ -22,7 +21,7 @@ from .commands.login import login, logout
 from .commands.ls import ls
 from .commands.todo import cp, import_
 from .exceptions import Abort, Error, Exit
-from .patch import FWTyper
+from .patch import FWGroup, FWTyper
 from .state import get_state
 from .styles import cyan, to_ansi
 
@@ -111,7 +110,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
     log.info(f"Command: {sys.argv}")
 
 
-class FWGroup(TyperGroup):
+class FWRoot(FWGroup):
     """Command group with custom help formatting and error handling."""
 
     def get_help(self, ctx):
@@ -147,7 +146,7 @@ class FWGroup(TyperGroup):
 fw = FWTyper(
     name="fw-beta",
     help="Flywheel Command Line Interface",
-    cls=FWGroup,
+    cls=FWRoot,
     callback=global_options,
     add_completion=False,
 )

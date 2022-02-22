@@ -1,3 +1,0 @@
-# `gear download`
-
-{{usage}}
