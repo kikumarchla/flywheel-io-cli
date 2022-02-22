@@ -11,7 +11,7 @@ pytest_plugins = "flywheel_gear_toolkit.testing"
 def test_gear_validate_manifest_success(cli, app_dir, manifest):
     with open(app_dir / "manifest.json", "w", encoding="utf-8") as fp:
         json.dump(manifest, fp)
-    res = cli.run("gear --validate")
+    res = cli.run(f"gear --validate {app_dir}")
     assert res.exit_code == 0
     assert "Validating manifest" in res.stdout
 
@@ -20,15 +20,13 @@ def test_gear_validate_manifest_fail(cli, app_dir, manifest):
     del manifest["license"]
     with open(app_dir / "manifest.json", "w", encoding="utf-8") as fp:
         json.dump(manifest, fp)
-    res = cli.run("gear --validate")
+    res = cli.run(f"gear --validate {app_dir / 'manifest.json'}")
     assert res.exit_code == 1
     assert "'license' is a required property" in res.stderr
 
 
-def test_gear_validate_manifest_no_manifest(
-    cli, app_dir  # pylint: disable=unused-argument
-):
-    res = cli.run("gear --validate")
+def test_gear_validate_manifest_no_manifest(cli, app_dir):
+    res = cli.run(f"gear --validate {app_dir}")
     assert res.exit_code == 0
     assert "No gear manifest found" in res.stdout
 

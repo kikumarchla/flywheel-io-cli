@@ -61,10 +61,7 @@ def get_manifest(path: Path) -> t.Optional[Manifest]:
     """Get manifest at file ignoring validation."""
     manifest = None
     if path.exists() and path.is_file():
-        try:
-            manifest = Manifest(manifest=path)
-        except ManifestValidationError:
-            log.debug(f"Exception reading manifest at {path}", exc_info=True)
+        manifest = Manifest(manifest=path)
     return manifest
 
 
@@ -379,7 +376,7 @@ def split_gear_dict(gear_dict: dict) -> t.Tuple[list, list]:
 
 def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
     """Get table of gears."""
-    table = Table("", "id", "name", "label", "version", "enabled", show_lines=True)
+    table = Table("", "id", "name", "label", "version", "enabled")
     for idx, g in gear_dict.items():
         table.add_row(
             str(idx),
@@ -434,7 +431,7 @@ class ProgressWithHeader(Progress):  # pragma: no cover
         return table
 
 
-default_progress_bar = ProgressWithHeader(
+download_columns = (
     TextColumn(
         "[progress.description]{task.description}",
         table_column=Column(no_wrap=True, header="Status"),
@@ -449,6 +446,7 @@ default_progress_bar = ProgressWithHeader(
     TimeElapsedColumn(table_column=Column(header="Elapsed")),
     TimeRemainingColumn(table_column=Column(header="Remaining")),
 )
+default_progress_bar = ProgressWithHeader(*download_columns)
 
 
 def gear_download_renderable(

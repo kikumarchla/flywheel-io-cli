@@ -19,9 +19,8 @@ log = logging.getLogger(__name__)
 def exclusive(ctx: typer.Context, param: typer.CallbackParam, value: str):
     """Helper callback to enforce exlusive options."""
     # Add cli option to group if it was called with a value
-    if value is not None:
-        if any(ctx.params.values()):
-            raise typer.BadParameter(f"`{param.name}` can only be used by itself")
+    if value is not None and any(ctx.params.values()):
+        raise typer.BadParameter(f"`{param.name}` can only be used by itself")
     return value
 
 
@@ -29,21 +28,22 @@ def gear_options(
     enable: t.Optional[str] = typer.Option(
         None,
         "--enable",
-        help=("Enable matching gear(s) by name (and version), or ID and exit. "),
+        help="Enable gears by ID or name and version",
         metavar="GEAR",
         callback=exclusive,
     ),
     disable: t.Optional[str] = typer.Option(
         None,
         "--disable",
-        help=("Disable matching gear(s) by name (and version), or ID and exit. "),
+        help="Enable gears by ID or name and version",
         metavar="GEAR",
         callback=exclusive,
     ),
-    validate: t.Optional[bool] = typer.Option(
+    validate: t.Optional[Path] = typer.Option(
         None,
         "--validate",
-        help="Validate gear manifest in current directory and exit",
+        help="Validate gear manifest",
+        metavar="PATH",
         callback=exclusive,
     ),
 ) -> None:
@@ -53,14 +53,18 @@ def gear_options(
         name_or_id = enable or disable
         _change_availability(name_or_id, bool(enable))  # type: ignore
         return
-    manifest_file = Path.cwd() / "manifest.json"
-    manifest = get_manifest(manifest_file)
     if validate:
+        if validate.is_file():
+            manifest_file = validate
+        else:
+            manifest_file = validate / "manifest.json"
+        manifest = get_manifest(manifest_file)
         if not manifest:
-            rprint(red(f"No gear manifest found in {Path.cwd()}. Exiting"))
+            rprint(red(f"No gear manifest found in {validate}. Exiting"))
             return
         rprint(f"Validating manifest at {manifest_file}")
         manifest.validate()
+        rprint(green(f"No issues found in {manifest_file}!"))
 
 
 def _change_availability(name_or_id: str, enable) -> None:

@@ -37,8 +37,8 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
 
     def on_pre_build(self, config) -> None:
         """Generate base MD files and collect usage help texts."""
-        # Needed for Mac OS
         if platform == "darwin":
+            # Needed for Mac OS
             multiprocessing.set_start_method("fork")
 
         def target(manager):
