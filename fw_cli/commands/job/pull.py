@@ -13,7 +13,12 @@ from typer import Argument
 
 from ...exceptions import Error
 from ...state import get_state
-from ..gear.utils import attempt_to_correct_manifest, mount_dirs, write_run_sh
+from ..gear.utils import (
+    attempt_to_correct_manifest,
+    default_progress_bar,
+    mount_dirs,
+    write_run_sh,
+)
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +51,7 @@ def pull(  # pylint: disable=too-many-locals
     rprint(f"Pulling manifest for {gear.name}")
     manifest = pull_config(state.fw, job, root_dir)
     rprint("Pulling job inputs")
-    with Progress() as progress:
+    with default_progress_bar as progress:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = {}
             for i_name, i_value in inputs.items():

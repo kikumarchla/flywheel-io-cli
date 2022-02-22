@@ -67,13 +67,15 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
 ):
     """Run a Flywheel gear locally.
 
-    Can either be used in conjunction with `job pull` to pull a job and run
-    locally, or can be used with `gear config` to build up a config and run
-    the gear.
+    Can either be used in conjunction with `job pull` to pull a gear job that
+    has already ran and mimic the run locally and run locally, or can be used
+    with `gear config` to build up a config.json from scratch and run a gear
+    which has not been run on Flywheel yet.
 
     Examples:
         `gear run --entrypoint=/bin/bash --interactive`
-            Run a gear interactively, starting with a bash shell.
+            Run a gear prepared gear (from `job pull` or `gear run
+            --prepare` interactively, starting with a bash shell.
 
         `gear run --volume="$(pwd)/config:/flywheel/v0/input"`
             Run a gear and additionally mounting the folder `$(pwd)/config` to

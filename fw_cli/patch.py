@@ -1,16 +1,20 @@
 """Patch Click and Typer for customized help texts."""
 import re
+import webbrowser
+from typing import List
 
 import rich
 import typer
 import typer.main
-from click import Command, Group, HelpFormatter, formatting
+from click import Command, Context, Group, HelpFormatter, Option, Parameter, formatting
 from typer.completion import completion_init
-from typer.core import TyperGroup, _typer_format_options
+from typer.core import TyperCommand, TyperGroup, _typer_format_options
 
 from .styles import bold, cyan, to_ansi, underline
 
 completion_init()
+
+DOCS_URL = "https://flywheel-io.gitlab.io/tools/app/cli"
 
 
 class FWTyper(typer.Typer):
@@ -32,12 +36,52 @@ class FWTyper(typer.Typer):
         kwargs["context_settings"] = {**self.fw_ctx, **ctx}
         if isinstance(cmd, typer.Typer):
             name = kwargs.setdefault("name", cmd.info.name)
-            self.add_typer(cmd, **kwargs)
+            self.add_typer(cmd, cls=FWGroup, **kwargs)
         else:
             name = kwargs.setdefault("name", typer.main.get_command_name(cmd.__name__))
-            self.command(**kwargs)(cmd)
+            self.command(cls=FWCommand, **kwargs)(cmd)
         assert name, f"Cannot get command name for {cmd}"
         self.cmd_names.append(name)
+
+
+def open_docs(ctx: Context, _param: Parameter, docs_option: bool) -> None:
+    """Callback to open docs link for a specific command."""
+    if not docs_option:
+        return
+    cmd_path = ctx.command_path.replace(" ", "/")
+    cmd_docs = cmd_path if "/" in cmd_path else ""
+    url = f"{DOCS_URL}/{cmd_docs}"
+    rich.print(f"Opening docs in your browser: {url}")
+    webbrowser.open(url)
+    raise typer.Exit()
+
+
+doc_opt = Option(
+    ["--docs"],
+    is_flag=True,
+    is_eager=True,
+    expose_value=False,
+    callback=open_docs,
+    help="Show HTML docs for command",
+)
+
+
+class FWGroup(TyperGroup):
+    """Group with added --docs option."""
+
+    def get_params(self, ctx: Context) -> List[Parameter]:
+        """Add --docs option to commands of this class."""
+        *params, help_opt = super().get_params(ctx)
+        return [*params, doc_opt, help_opt]
+
+
+class FWCommand(TyperCommand):
+    """Command with custom --docs option."""
+
+    def get_params(self, ctx: Context) -> List[Parameter]:
+        """Add --docs option to commands of this class."""
+        *params, help_opt = super().get_params(ctx)
+        return [*params, doc_opt, help_opt]
 
 
 orig_get_group = typer.main.get_group
