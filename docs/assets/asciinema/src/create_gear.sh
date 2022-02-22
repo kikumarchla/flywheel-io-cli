@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
 
-echo -e "\e[1;32m❯\e[0m fw-beta gear create"
+echo -e "\e[1;32m❯\e[0m fw-beta gear create --author \"Flywheel <support@flywheel.io\""
 sleep 0.2
 
 expect <<EOF
 set send_human {.1 .3 1 .05 2}
-spawn -noecho fw-beta gear create
+spawn -noecho fw-beta gear create --author "anything"
 expect "Label"
 send_user -h -- "DICOM Modifier"
 send -- "\r"
 sleep 0.5
 expect "Name"
 send_user -h "dicom-modifier"
-send "\r"
-sleep 0.5
-expect "Author"
-send_user -h "Flywheel <support@flywheel.io>"
 send "\r"
 sleep 0.5
 expect "Description"
@@ -32,13 +28,13 @@ expect "Enter image one of"
 send -h "\r"
 sleep 0.5
 expect "Choose a gear template"
-send_user -h "basic\r"
+send_user -h "basic\r\n"
 stty -echo
 send "basic\r"
 stty echo
 sleep 0.5
 expect "Choose a gear category"
-send_user -h "converter\r"
+send_user -h "converter\r\n"
 stty -echo
 send "converter\r"
 stty echo
