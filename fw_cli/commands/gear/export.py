@@ -32,13 +32,7 @@ log = logging.getLogger(__name__)
 
 def export_gear(  # pylint: disable=too-many-locals
     names_or_ids: t.List[str] = Argument(
-        ...,
-        help=(
-            "Space-separated list of gear(s) to export by name or id\n"
-            "May also specify a specific gear version by including a `:` and\n"
-            "version number, i.e. `my-gear:0.2.0`\n, see Details->Gear "
-            "selection on the main command help for details."
-        ),
+        ..., help="List of gear(s) to export by name (+ version) or id"
     ),
     dest: str = Option(
         "",
@@ -65,10 +59,11 @@ def export_gear(  # pylint: disable=too-many-locals
     destination site (must be logged in).
 
     Examples:
-        `gear export 619542005c0c1baeeb68981a test-1`
+        `gear export 619542005c0c1baeeb68981a test-1 test-2:0.1.2`
             This will download
                 * The gear with ID 619542005c0c1baeeb68981a
                 * The latest version of `test-1`
+                * Version 0.1.2 of `test-2`
 
         `gear export -a test-1 -d my-other-site`
 
@@ -159,14 +154,15 @@ def get_gear(
     """
     if progress:
         progress.reset_tasks()
-    gear_tag = f"{gear['name']}:{gear['version']}"
+    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    gear_tag = f"{domain}/{gear['name']}:{gear['version']}"
 
     def _print(msg):
         rprint(f"[bold]({gear_tag})[/bold] {msg}")
 
     _print("Downloading manifest")
-    domain = fw.config.baseurl.split("://")[1]  # type: ignore
     gear_doc = fw.get(f"/gears/{gear['id']}")
+    manifest = gear_doc.gear
     d_client = docker.from_env()
     d_client.login(
         registry=f"{fw.config.baseurl}/v2",
@@ -174,9 +170,7 @@ def get_gear(
         password=profile.api_key,
     )
     _print("Downloading image")
-    pull_stream = d_client.api.pull(
-        f"{domain}/{gear['name']}:{gear['version']}", stream=True, decode=True
-    )
+    pull_stream = d_client.api.pull(gear_tag, stream=True, decode=True)
     if debug:
         for msg in pull_stream:
             log.debug(msg)
@@ -184,10 +178,13 @@ def get_gear(
         render_docker_stream(
             pull_stream, progress_bar=progress, image_version=gear["version"]
         )
-    _print("Updating local tag")
-    gear_doc.gear.setdefault("custom", {}).setdefault("gear-builder", {})[
-        "image"
-    ] = f"{domain}/{gear['name']}:{gear['version']}"
+    # Attempt to apply tag from manifest to local image.
+    im_tag = manifest.get("custom", {}).get("gear-builder", {}).get("image")
+    im = d_client.images.get(gear_tag)
+    if im_tag:
+        im.tag(im_tag)  # type: ignore
+        im.reload()
+    _print(f"Local image tagged as {im.tags}")  # type: ignore
     return dict(gear_doc)
 
 
