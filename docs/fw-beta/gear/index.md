@@ -81,8 +81,8 @@ to be `Anonymized`.
 
 #### Initializing the gear template with `gear create`
 
-In our directory where we want to create the gear, we can simply run [`fw-beta gear
-create`](/fw-beta/gear/create) and enter the prompts we want.  NOTE: I can also pass in
+In our directory where we want to create the gear, we can simply run [`gear
+create`](./create) and enter the prompts we want.  NOTE: I can also pass in
 anything I know already as a flag, such as author below.
 
 {{asciinema("create_gear.rec", rows="15")}}
@@ -166,7 +166,7 @@ fw-file
 
 Now that I've updated `run.py`, and since I don't need to update the manifest (the
 template has one input and my gear requires one input), I'm ready to build the gear,
-which I can do with [`gear build`](./gear/build):
+which I can do with [`gear build`](./build):
 
 {{asciinema("build_gear.rec", rows="30")}}
 
