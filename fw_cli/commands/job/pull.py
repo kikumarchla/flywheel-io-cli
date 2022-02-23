@@ -5,14 +5,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import docker
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from fw_core_client import ClientError, CoreClient, ServerError
 from rich import print as rprint
 from rich.progress import Progress, TaskID
-from typer import Argument
+from typer import Argument, Option
 
 from ...exceptions import Error
 from ...state import get_state
+from ...styles import yellow
+from ..gear.export import get_gear
 from ..gear.utils import (
     attempt_to_correct_manifest,
     default_progress_bar,
@@ -23,9 +26,10 @@ from ..gear.utils import (
 log = logging.getLogger(__name__)
 
 
-def pull(  # pylint: disable=too-many-locals
+def job_pull(  # pylint: disable=too-many-locals
     job_id: str = Argument(..., help="ID of job to pull"),
     output_dir: Path = Argument(Path.cwd(), help="Output directory path"),
+    image: bool = Option(True, help="Pull gear image if not present."),
 ):
     """Pull job assets and generate docker command to run job locally."""
     state = get_state()
@@ -82,6 +86,16 @@ def pull(  # pylint: disable=too-many-locals
         mount_dirs(root_dir, []),
         environment=manifest.environment,
     )
+    if image:
+        d_client = docker.from_env()
+        im_tag = manifest.get_docker_image_name_tag()
+        if not im_tag:
+            rprint(yellow("No image tag found, can't locally tag image"))
+        try:
+            _ = d_client.images.get(im_tag)
+        except docker.errors.ImageNotFound:
+            rprint(f"Pulling image {im_tag}")
+            _ = get_gear(state.fw, state.profile, gear, debug=state.debug)
 
 
 def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:

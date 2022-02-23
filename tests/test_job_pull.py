@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import docker
 import pytest
 
 
@@ -10,7 +11,8 @@ def test_user_not_admin(cli):
     assert "Job pull requires site-admin" in res.stderr
 
 
-def test_success(cli_admin, api, tmp_path):
+def test_success(cli_admin, api, tmp_path, mocker):
+    d_client = mocker.patch("fw_cli.commands.job.pull.docker")
     api.add_response(
         "/api/jobs/test",
         {
@@ -35,7 +37,12 @@ def test_success(cli_admin, api, tmp_path):
     api.add_response("/api/acquisitions/test/files/test-file", {})
     api.add_response(
         "/api/gears/test-gear/",
-        {"gear": {"name": "test-gear", "environment": {"PATH": "/my/favorite/path"}}},
+        {
+            "gear": {
+                "name": "test-gear",
+                "environment": {"PATH": "/my/favorite/path"},
+            }
+        },
     )
     res = cli_admin.run(f"job pull test {tmp_path}")
     base_dir = tmp_path / "test-gear-0.1.0-test"
@@ -69,6 +76,65 @@ def test_success(cli_admin, api, tmp_path):
         assert i_map["/flywheel/v0/input/test1/test-file"] == str(
             Path(base_dir / "input/test1/test-file")
         )
+    d_client.return_value.images.get.assert_not_called()
+    assert "No image tag found" in res.stdout
+
+
+def test_image_present(cli_admin, api, tmp_path, mocker):
+    d_client = mocker.patch("fw_cli.commands.job.pull.docker")
+    get_gear = mocker.patch("fw_cli.commands.job.pull.get_gear")
+    api.add_response(
+        "/api/jobs/test",
+        {
+            "id": "test",
+            "gear_id": "test-gear",
+            "gear_info": {"name": "test-gear", "version": "0.1.0"},
+            "config": {"inputs": {}},
+        },
+    )
+    api.add_response(
+        "/api/gears/test-gear/",
+        {
+            "gear": {
+                "name": "test-gear",
+                "environment": {"PATH": "/my/favorite/path"},
+                "custom": {"gear-builder": {"image": "test:0.1.0"}},
+            }
+        },
+    )
+    res = cli_admin.run(f"job pull test {tmp_path}")
+    assert res.exit_code == 0
+    d_client.from_env.return_value.images.get.assert_called_once_with("test:0.1.0")
+    get_gear.assert_not_called()
+
+
+def test_image_not_present(cli_admin, api, tmp_path, mocker):
+    get_gear = mocker.patch("fw_cli.commands.job.pull.get_gear")
+    d_client = mocker.patch("fw_cli.commands.job.pull.docker.from_env")
+    d_client.return_value.images.get.side_effect = docker.errors.ImageNotFound("test")
+    api.add_response(
+        "/api/jobs/test",
+        {
+            "id": "test",
+            "gear_id": "test-gear",
+            "gear_info": {"name": "test-gear", "version": "0.1.0"},
+            "config": {"inputs": {}},
+        },
+    )
+    api.add_response(
+        "/api/gears/test-gear/",
+        {
+            "gear": {
+                "name": "test-gear",
+                "environment": {"PATH": "/my/favorite/path"},
+                "custom": {"gear-builder": {"image": "test:0.1.0"}},
+            }
+        },
+    )
+    res = cli_admin.run(f"job pull test {tmp_path}")
+    assert res.exit_code == 0
+    get_gear.assert_called_once()
+    assert "Pulling image test:0.1.0" in res.stdout
 
 
 @pytest.mark.parametrize(

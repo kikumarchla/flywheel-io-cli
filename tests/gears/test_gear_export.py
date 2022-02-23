@@ -178,6 +178,7 @@ def test_gear_download_full(cli, api, mocker, tmp_path, monkeypatch):
     d_patch.return_value.api.pull.return_value = mock_push_response()
     api.add_response("/api/gears", gear_response([("test", False)]))
     gear = gear_response([("test", False)])[0]
+    gear["gear"]["custom"]["gear-builder"] = {"image": "test:0.1.0"}
     # Add invalid capabilities in response
     gear["gear"]["capabilities"] = None
     api.add_response("/api/gears/test", gear)
@@ -185,12 +186,15 @@ def test_gear_download_full(cli, api, mocker, tmp_path, monkeypatch):
     assert res.exit_code == 0
     manifest = tmp_path / "test-gear_0.1.0/manifest.json"
     assert manifest.is_file()
-    gear_image = f"{api.url.split('http://')[1]}/test-gear:0.1.0"
     with open(manifest, "r", encoding="utf-8") as fp:
         manifest_raw = json.load(fp)
-        assert manifest_raw["custom"]["gear-builder"]["image"] == gear_image
         # Verify it is fixed locally
         assert manifest_raw["capabilities"] == []
+    d_patch.return_value.images.get.assert_called_once()
+    d_patch.return_value.images.get.return_value.tag.assert_called_once_with(
+        "test:0.1.0"
+    )
+    assert "Local image tagged as " in res.stdout
 
 
 def test_gear_download_full_debug(cli, api, mocker, tmp_path, monkeypatch):
@@ -206,10 +210,7 @@ def test_gear_download_full_debug(cli, api, mocker, tmp_path, monkeypatch):
     assert res.exit_code == 0
     manifest = tmp_path / "test-gear_0.1.0/manifest.json"
     assert manifest.is_file()
-    gear_image = f"{api.url.split('http://')[1]}/test-gear:0.1.0"
     with open(manifest, "r", encoding="utf-8") as fp:
         manifest_raw = json.load(fp)
-        assert manifest_raw["custom"]["gear-builder"]["image"] == gear_image
-        # Verify it is fixed locally
         assert manifest_raw["capabilities"] == []
     assert "The push refers to repository [test/test]" in res.stderr
