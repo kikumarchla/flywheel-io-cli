@@ -43,6 +43,7 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
     ),
     prepare_dir: t.Optional[Path] = Option(
         None,
+        "-d",
         "--prepare-dir",
         show_default=False,
         help=(
