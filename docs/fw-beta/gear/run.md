@@ -2,6 +2,8 @@
 
 {{usage}}
 
+{{asciinema("run_gear.rec", rows="30")}}
+
 ## Gears
 
 Flywheel gears run with the following directory structure.

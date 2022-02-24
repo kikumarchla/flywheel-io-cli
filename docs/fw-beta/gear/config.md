@@ -9,6 +9,8 @@ process simpler.
 
 {{usage}}
 
+{{asciinema("add_api_key.rec", rows="8")}}
+
 ## Config option types
 
 The manifest in the current directory is used to apply types to

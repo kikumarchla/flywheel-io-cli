@@ -10,8 +10,8 @@ Use these options by passig a gear name, gear name and version or gear id.  This
 enable or disable the matching gear and if multiple are matched will render a table from
 you can choose which gears to enable/disable.
 
-NOTE: Enable/Disable don't _search_ for gears like `gear list`, they will only match a
-specific gear name (+version) or id.
+NOTE: Enable/Disable don't _search_ for gears like [`ls`](./ls.md), they will only match
+a specific gear name (+version) or id.
 
 ### Version
 
@@ -82,7 +82,7 @@ to be `Anonymized`.
 #### Initializing the gear template with `gear create`
 
 In our directory where we want to create the gear, we can simply run [`gear
-create`](./create) and enter the prompts we want.  NOTE: I can also pass in
+create`](./create.md) and enter the prompts we want.  NOTE: I can also pass in
 anything I know already as a flag, such as author below.
 
 {{asciinema("create_gear.rec", rows="15")}}
@@ -166,7 +166,7 @@ fw-file
 
 Now that I've updated `run.py`, and since I don't need to update the manifest (the
 template has one input and my gear requires one input), I'm ready to build the gear,
-which I can do with [`gear build`](./build):
+which I can do with [`gear build`](./build.md):
 
 {{asciinema("build_gear.rec", rows="30")}}
 
@@ -175,3 +175,157 @@ which I can do with [`gear build`](./build):
 Finally, now that the gear is built, I can upload it to my site:
 
 {{asciinema("upload_gear.rec", rows="30")}}
+
+### Debugging a failed gear run
+
+This is a really common scenario in gear development.  You've released a version of the
+gear that works, but in practice runs into an issue you didn't expect, or you've
+released a version with a bug that you later notice.
+
+#### The problem
+
+I have a gear dicom-qc which runs various quality control rules on a DICOM file and
+reports the results in the file custom information under the `qc` key.  However, I
+noticed that running this gear was removing the modality from the file it ran on.
+
+This particular gear updates file information using the [Output
+Metadata](https://gitlab.com/flywheel-io/public/gears/-/tree/master/spec#output-metadata)
+method. I have this gear enabled to print the output metadata before finishing for
+debugging purposes.  For this specific issue, I looked at the job log and saw that it
+was indeed setting the file `Modality` to `null`:
+
+![Job Log](../../assets/images/dicom_qc_log.png)
+
+#### Pull the job configuration
+
+In order to debug this, I want to step through the code with a debugger like
+[PDB](https://docs.python.org/3/library/pdb.html), the [VSCode
+debugger](https://code.visualstudio.com/docs/python/debugging), or the [Pycharm
+debugger](https://www.jetbrains.com/help/pycharm/debugging-code.html).
+
+First, I'll pull the job configuration from the site with [`job pull`](../job/pull.md)
+
+{{asciinema("pull_job.rec", rows="30")}}
+
+This creates a folder `/tmp/dicom-qc-0.4.1-rc.1-6217b1cd9d3a8b718d837bf4` which
+contains all I need to run the gear.
+
+```bash
+$ ls --tree /tmp/dicom-qc-0.4.1-rc.1-6217b1cd9d3a8b718d837bf4
+/tmp/dicom-qc-0.4.1-rc.1-6217b1cd9d3a8b718d837bf4
+├── config.json
+├── input
+│  ├── dicom
+│  │  └── T1_AX_SE.dcm.zip
+│  └── validation-schema
+│     └── empty-validation.json
+├── manifest.json
+├── output
+├── run.sh
+└── work
+```
+
+#### Run the job locally
+
+From this directory, I can then use [`gear run`](./run.md), but first I'll need to
+add an API key, since Flywheel redacts the API key in the job configuration for security
+reasons.  I can do this with [`gear config`](./config.md)
+
+{{asciinema("add_api_key.rec", rows="8")}}
+
+I can verify this was added by looking at the `config.json`:
+
+```bash
+$ cat config.json | jq '.inputs."api-key"'
+{
+  "base": "api-key",
+  "key": "ga.ce.flywheel.io:<redacted>"
+}
+```
+
+Now I can try running the gear:
+
+{{asciinema("run_gear.rec", rows="30")}}
+
+#### Debugging
+
+From the above output I can see I had the same issue locally, which means I can debug.
+
+I'll run the gear interactively and set a breakpoint where I expect the issue could be:
+
+<!-- markdownlint-disable line-length -->
+```bash
+$ fw-beta gear run -i --entrypoint=/bin/bash
+...
+root@0494044dc388:/flywheel/v0# poetry run python -m pdb run.py
+Skipping virtualenv creation, as specified in config file.
+> /flywheel/v0/run.py(2)<module>()
+-> """The run script."""
+(Pdb) b fw_gear_dicom_qc/utils.py:22
+Breakpoint 1 at /flywheel/v0/fw_gear_dicom_qc/utils.py:22
+(Pdb) c
+[2271ms   INFO     ]  Log level is INFO
+[2272ms   INFO     ]  Checking format of provided schema
+[2273ms   INFO     ]  Validating file.info.header
+[2273ms   INFO     ]  Did not find 'dicom' or 'dicom_array' in properties, falling back to legacy validation
+[2273ms   INFO     ]  Determining rules to run.
+[2273ms   INFO     ]  Evaluating qc rules.
+[2292ms   INFO     ]  check_zero_byte PASSED
+[2300ms   INFO     ]  Found 24 slices in archive
+[2408ms   INFO     ]  bed_moving NOT APPLICABLE 'ORIGINAL' Image Type not in all frames, assuming not axial.
+[2717ms   INFO     ]  Skipping group_by step.
+[2737ms   INFO     ]  Splitting collection series-1101_MR_T1 AX  SE
+[3576ms   INFO     ]  embedded_localizer PASSED
+[3578ms   INFO     ]  instance_number_uniqueness PASSED
+[3584ms   INFO     ]  series_consistency PASSED
+[3594ms   INFO     ]  slice_consistency PASSED
+[3608ms   WARNING  ]  Error - </FrameOfReferenceUID(0020,0052)> - Missing attribute for Type 1 Required - Module=<FrameOfReference>
+Error - </PositionReferenceIndicator(0020,1040)> - Missing attribute for Type 2 Required - Module=<FrameOfReference>
+Error - </ImageType(0008,0008)> - A value is required for value 3 in MR Images
+Error - </EchoTrainLength(0018,0091)> - Missing attribute for Type 2 Required - Module=<MRImage>
+[3912ms   WARNING  ]  dciodvfy FAILED Found 96 errors and 144 warnings across archive.
+> /flywheel/v0/fw_gear_dicom_qc/utils.py(22)create_metadata()
+-> context.update_file_metadata(
+(Pdb) l
+ 17         file_name = file_["location"]["name"]
+ 18         existing_info = copy.deepcopy(file_["object"]["info"])
+ 19
+ 20         existing_info.update(info)
+ 21
+ 22 B->     context.update_file_metadata(
+ 23             file_name, {"modality": file_.get("modality")}, info=existing_info, tags=tags
+ 24         )
+[EOF]
+(Pdb) file_.keys()
+dict_keys(['hierarchy', 'object', 'location', 'base'])
+(Pdb) file_.get('object').get('modality')
+'MR'
+```
+<!-- markdownlint-enable line-length -->
+
+Here I can see that I'm updating the modality to `file_.get('modality')` but modality
+isn't stored as a top level key of `file_` so `file_.get('modality')` is `None`.  In
+Flywheel, modality is stored on the `object` of the file.
+
+#### Patching the gear
+
+Because of what I found above, I see I can simply update line 23 in
+`fw_gear_dicom_qc/utils.py` to update modality to `file_.get('object').get('modality')`.
+
+Once I have this code change in place, I can bump the gear version and re-upload it.
+
+From my development directory:
+
+```bash
+$ fw-beta gear version
+Current version: dicom-qc:0.4.1-rc.1
+$ fw-beta gear version 0.4.1-rc.2
+Bumping gear version from 0.4.1-rc.1 to 0.4.1-rc.2
+$ fw-beta gear upload
+....
+(ga.ce.flywheel.io/dicom-qc:0.4.1-rc.2) Registering gear on server...
+(ga.ce.flywheel.io/dicom-qc:0.4.1-rc.2) Uploaded gear with id 6217b6319d3a8b718d837bf7
+You should now see your gear in the Flywheel web interface or find it with `gear list`
+```
+
+Now if I re-run this gear, my issue will be fixed!
