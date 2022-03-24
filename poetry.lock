@@ -440,7 +440,7 @@ pydantic = ">=1.6.1,<2.0.0"
 
 [[package]]
 name = "fw-http-client"
-version = "1.2.0"
+version = "1.2.1"
 description = "Prod-ready HTTP client with timeout and retries"
 category = "main"
 optional = false
@@ -468,7 +468,7 @@ requests = ">=2.25,<3.0"
 
 [[package]]
 name = "fw-logging"
-version = "1.0.4"
+version = "1.0.5"
 description = "Logging helper library."
 category = "main"
 optional = false
@@ -563,7 +563,7 @@ testing = ["mock (>=1.0.1)"]
 
 [[package]]
 name = "google-auth"
-version = "2.6.0"
+version = "2.6.2"
 description = "Google Authentication Library"
 category = "dev"
 optional = false
@@ -869,7 +869,7 @@ i18n = ["babel (>=2.9.0)"]
 
 [[package]]
 name = "mkdocs-material"
-version = "8.2.5"
+version = "8.2.6"
 description = "A Material Design theme for MkDocs"
 category = "dev"
 optional = false
@@ -1166,7 +1166,7 @@ typing-extensions = {version = ">=3.10.0", markers = "python_version < \"3.10\""
 
 [[package]]
 name = "pymdown-extensions"
-version = "9.2"
+version = "9.3"
 description = "Extension pack for Python Markdown."
 category = "dev"
 optional = false
@@ -2035,13 +2035,13 @@ fw-core-client = [
     {file = "fw_core_client-1.1.0-py3-none-any.whl", hash = "sha256:2c7cd45ff391bd03039ba2a4ebdec4a363a2310c0d4ab0050d9e5c1c72c1feff"},
 ]
 fw-http-client = [
-    {file = "fw_http_client-1.2.0-py3-none-any.whl", hash = "sha256:f532e76d2ec5ccbb1ef42a33648ad03b8aea48042a5ea544b19d4c89342565b7"},
+    {file = "fw_http_client-1.2.1-py3-none-any.whl", hash = "sha256:9b274e287b7495279f0c77599359407f7f1625714efb14d189b640cbeb8f607d"},
 ]
 fw-http-testserver = [
     {file = "fw_http_testserver-1.1.1-py3-none-any.whl", hash = "sha256:43d13d990afac21654e93ca725baecce3c60448fd667e8e35a1921efa108316e"},
 ]
 fw-logging = [
-    {file = "fw_logging-1.0.4-py3-none-any.whl", hash = "sha256:e03e9f79ace83147f9fa40dad2cdbbdcc4aebc4416a4cd69c48389cf0403ffae"},
+    {file = "fw_logging-1.0.5-py3-none-any.whl", hash = "sha256:84ccd3aea8a8d40465aee528af448c068c81a560c21b7dc2220dfd2f3820c5d4"},
 ]
 fw-meta = [
     {file = "fw_meta-2.0.5-py3-none-any.whl", hash = "sha256:30f5a1f850de375a74a444f3f26986ede0eeb290c245e6b6e341461a3f91e797"},
@@ -2061,8 +2061,8 @@ google-apitools = [
     {file = "google_apitools-0.5.32-py3-none-any.whl", hash = "sha256:b78f74116558e0476e19501b5b4b2ac7c93261a69c5449c861ea95cbc853c688"},
 ]
 google-auth = [
-    {file = "google-auth-2.6.0.tar.gz", hash = "sha256:ad160fc1ea8f19e331a16a14a79f3d643d813a69534ba9611d2c80dc10439dad"},
-    {file = "google_auth-2.6.0-py2.py3-none-any.whl", hash = "sha256:218ca03d7744ca0c8b6697b6083334be7df49b7bf76a69d555962fd1a7657b5f"},
+    {file = "google-auth-2.6.2.tar.gz", hash = "sha256:60d449f8142c742db760f4c0be39121bc8d9be855555d784c252deaca1ced3f5"},
+    {file = "google_auth-2.6.2-py2.py3-none-any.whl", hash = "sha256:3ba4d63cb29c1e6d5ffcc1c0623c03cf02ede6240a072f213084749574e691ab"},
 ]
 google-reauth = [
     {file = "google-reauth-0.1.1.tar.gz", hash = "sha256:f9f6852a55c2c5453d581cd01f3d1278e86147c03d008409800390a834235892"},
@@ -2222,8 +2222,8 @@ mkdocs = [
     {file = "mkdocs-1.2.3.tar.gz", hash = "sha256:89f5a094764381cda656af4298727c9f53dc3e602983087e1fe96ea1df24f4c1"},
 ]
 mkdocs-material = [
-    {file = "mkdocs-material-8.2.5.tar.gz", hash = "sha256:cdfb39edc77f5c2bbfca02b4fc3764de38b2093eff121aed37674204439901ce"},
-    {file = "mkdocs_material-8.2.5-py2.py3-none-any.whl", hash = "sha256:95283c6af633809f32ba688fcf9bce4604af320e188d3e26fcb40d0e5ab9b823"},
+    {file = "mkdocs-material-8.2.6.tar.gz", hash = "sha256:be76ba3e0c0d4482159fc2c00d060dbf22cfb29f25276ebd0db9a0eaf6a18712"},
+    {file = "mkdocs_material-8.2.6-py2.py3-none-any.whl", hash = "sha256:b30b4cfe5b0a74cccf2c75b7127c22cd8d816e6260c9a8708c3baf08c59e6714"},
 ]
 mkdocs-material-extensions = [
     {file = "mkdocs-material-extensions-1.0.3.tar.gz", hash = "sha256:bfd24dfdef7b41c312ede42648f9eb83476ea168ec163b613f9abd12bbfddba2"},
@@ -2489,8 +2489,8 @@ pylint = [
     {file = "pylint-2.12.2.tar.gz", hash = "sha256:9d945a73640e1fec07ee34b42f5669b770c759acd536ec7b16d7e4b87a9c9ff9"},
 ]
 pymdown-extensions = [
-    {file = "pymdown-extensions-9.2.tar.gz", hash = "sha256:ed8f69a18bc158f00cbf03abc536b88b6e541b7e699156501e767c48f81d8850"},
-    {file = "pymdown_extensions-9.2-py3-none-any.whl", hash = "sha256:f2fa7d9317c672a419868c893c20a28fb7ed7fc60d4ec4774c35e01398ab330c"},
+    {file = "pymdown-extensions-9.3.tar.gz", hash = "sha256:a80553b243d3ed2d6c27723bcd64ca9887e560e6f4808baa96f36e93061eaf90"},
+    {file = "pymdown_extensions-9.3-py3-none-any.whl", hash = "sha256:b37461a181c1c8103cfe1660081726a0361a8294cbfda88e5b02cefe976f0546"},
 ]
 pyopenssl = [
     {file = "pyOpenSSL-22.0.0-py2.py3-none-any.whl", hash = "sha256:ea252b38c87425b64116f808355e8da644ef9b07e429398bfece610f893ee2e0"},
