@@ -24,7 +24,7 @@ memoization = "^0"
 pywin32 = { version="227", platform="win32"}
 pydantic = "^1.6.1"
 pyyaml = "^6.0"
-rich = "^10.14.0"
+rich = "^12.2.0"
 typer = {version = "^0.4.0", extras = ["all"]}
 typing-extensions = "^4.0.0"
 
@@ -42,7 +42,7 @@ mkdocs-minify-plugin = "^0.5.0"
 mypy = "^0"
 ptpython = "^3.0.17"
 pylint = "^2.6.0"
-pytest = "^6.0.2"
+pytest = "^7.1.1"
 pytest-cov = "^3.0.0"
 pytest-mock = "^3.3.1"
 pytest-testmon = "^1.1.1"

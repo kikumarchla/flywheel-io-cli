@@ -1,7 +1,7 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 2e54a80a4e98e2dcebfb195d38e0dd7f64ef107e
+    ref: a3abc397760ad1d36d0895d377bef5455a4a3ad0
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
@@ -22,8 +22,10 @@ publish:cli:
     - key: $CI_COMMIT_REF_SLUG
       paths:
         - dist
+  before_script:
+    - !reference [.scripts, init]
+    - !reference [.scripts, init-dev]
   script:
-    - !reference [.scripts, poetry-install]
     - make install
     - gsutil() { poetry run gsutil
           -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS"
