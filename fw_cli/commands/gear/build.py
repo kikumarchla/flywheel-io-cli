@@ -1,6 +1,7 @@
 """Gear build module."""
 import json
 import logging
+import os
 import re
 import typing as t
 from collections import deque
@@ -18,7 +19,7 @@ from rich.panel import Panel
 from rich.progress import BarColumn, Progress
 
 from ...exceptions import Error
-from ...state import get_state
+from ...state import State, get_state
 from ...styles import green, yellow
 from .utils import validate_manifest
 
@@ -84,7 +85,7 @@ def gear_build(  # pylint: disable=too-many-arguments,too-many-locals
     )
     rprint(green(f"Built image with id: {im_id}"))
     if update_env:
-        ignorelist = handle_ignore(env_ignore)
+        ignorelist = parse_ignore(state, env_ignore)
         # Docker client
         client = docker.from_env()
         rprint("Running command `printenv` inside container")
@@ -211,9 +212,11 @@ def render_docker_build(
     return image_id
 
 
-def handle_ignore(block: t.List[str]) -> t.Set[str]:
-    """Validate arguments."""
+def parse_ignore(state: State, block: t.List[str]) -> t.Set[str]:
+    """Parse cmdline ignorelist."""
     ignorelist = IGNORE.copy()
+    for var_name in state.env.get("FW_ENV_IGNORE", "").split(","):
+        ignorelist.add(var_name)
     for item in block:
         if "=" not in item:
             ignorelist.add(item)
@@ -258,7 +261,7 @@ def handle_env(
             rprint(yellow(f"Could not parse {env}, skipping."))
 
     # If manifest already has some environment keys in it, keep those
-    existing_env = dict(manifest.environment)
+    existing_env = dict(manifest.environment or {})
     existing_env.update(docker_env)
     manifest.manifest["environment"] = existing_env
     if dry_run:
