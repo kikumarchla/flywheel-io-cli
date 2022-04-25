@@ -11,8 +11,6 @@ from docker.errors import APIError
 from docker.types.daemon import CancellableStream
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
-from rich.layout import Layout
-from rich.live import Live
 from rich.progress import BarColumn, Progress
 
 from ...exceptions import Error
