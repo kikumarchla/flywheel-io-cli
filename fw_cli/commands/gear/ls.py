@@ -1,10 +1,10 @@
 """Gear list module."""
 from rich import print as rprint
-from rich.console import Console
 from typer import Argument, Option
 
 from ...state import get_state
 from ...styles import yellow
+from ..utils import autopager
 from .utils import gear_table, get_gears_by_filter
 
 
@@ -69,5 +69,4 @@ def list_gears(
             )
         )
     )
-    console = Console()
-    console.print(gear_table(gear_dict))
+    autopager(gear_table(gear_dict))
