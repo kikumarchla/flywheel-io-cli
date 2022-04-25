@@ -1,4 +1,4 @@
-run_command {fw-beta gear create --author "Flywheel <support@flywheel.io>"}
+run_command "fw-beta gear create --author \"Flywheel <support@flywheel.io>\""
 expect "Label" 
 send_text_to_interactive_process "DICOM Modifier\r"
 expect "Name"
@@ -12,9 +12,6 @@ send_text_to_interactive_process "\r"
 expect "Enter image one of"
 send_text_to_interactive_process "\r"
 expect "Choose a gear template"
-send_text_to_interactive_process "flywheel_poetry\r"
+send_text_to_interactive_process "basic\r"
 expect "Choose a gear category"
 send_text_to_interactive_process "converter\r"
-expect_prompt
-run_command {tree .}
-expect_prompt

@@ -8,7 +8,7 @@ environment from the built gear image. See [Gear environment](#gear-environment)
 
 {{usage}}
 
-{{asciinema("login.rec", rows="30")}}
+{{asciinema("build_gear.rec", rows="30")}}
 
 ## Gear environment
 
