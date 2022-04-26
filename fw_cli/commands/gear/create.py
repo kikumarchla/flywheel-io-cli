@@ -150,7 +150,7 @@ def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
     """
     # pylint: disable=too-many-branches
     if (directory / "manifest.json").exists():
-        rprint(yellow("Manifest already exists in {directory}.  Exiting."))
+        rprint(yellow(f"Manifest already exists in {directory}.  Exiting."))
         return
     if not image:
         image = Prompt.ask(

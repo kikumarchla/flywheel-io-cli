@@ -2,6 +2,8 @@
 
 {{usage}}
 
+{{asciinema("upload_gear.rec", rows="30")}}
+
 ## Categories
 
 Flywheel gears are assigned a category, which can either be a `utility` or `analysis`

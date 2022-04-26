@@ -8,6 +8,8 @@ environment from the built gear image. See [Gear environment](#gear-environment)
 
 {{usage}}
 
+{{asciinema("build_gear.rec", rows="30")}}
+
 ## Gear environment
 
 In Flywheel, the environment variables specified in the Dockerfile are _overriden_ by

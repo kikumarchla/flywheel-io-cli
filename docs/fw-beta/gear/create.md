@@ -2,6 +2,8 @@
 
 {{usage}}
 
+{{asciinema("create_gear.rec", rows="30")}}
+
 ## Gear creation options
 
 ### Gear Name vs. Label
