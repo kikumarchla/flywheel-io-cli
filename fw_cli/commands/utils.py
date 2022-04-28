@@ -19,6 +19,7 @@ from rich.syntax import Syntax
 from rich.text import Text
 from typer import Option, echo_via_pager
 
+from ..exceptions import Error
 from ..state import get_state
 from ..styles import cyan, to_ansi
 
@@ -104,6 +105,17 @@ def lookup_project(path_or_id: str):
     if len(path) == 2:
         return lookup(path)
     raise ValueError("Invalid project path/id")
+
+
+def lookup_project_id(proj: str) -> str:
+    """Get project ID looking up path if necessary."""
+    resp = lookup_project(proj)
+    if not resp:
+        raise Error(
+            f"Could not find project with path '{proj}'. "
+            "Are you sure it exists and you have access?"
+        )
+    return resp.id
 
 
 # TODO diskcache memoization
