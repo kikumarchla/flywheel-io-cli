@@ -2,7 +2,7 @@
 
 Flywheel CLI (beta) is a Command Line Interface for managing your data and
 site configuration within the
-[Flywheel Biomedical Research Data Platform](https://www.flywheel.io/).
+[Flywheel Biomedical Research Data Platform](https://flywheel.io/).
 
 ## Installing locally
 
