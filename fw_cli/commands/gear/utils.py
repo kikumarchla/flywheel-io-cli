@@ -2,6 +2,7 @@
 import enum
 import logging
 import re
+import time
 import typing as t
 from contextlib import ExitStack
 from pathlib import Path
@@ -446,7 +447,7 @@ download_columns = (
     TimeElapsedColumn(table_column=Column(header="Elapsed")),
     TimeRemainingColumn(table_column=Column(header="Remaining")),
 )
-default_progress_bar = ProgressWithHeader(*download_columns)
+default_progress_bar = ProgressWithHeader(*download_columns, refresh_per_second=10)
 
 
 def gear_download_renderable(
@@ -547,4 +548,5 @@ def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
             elif status := msg.get("status"):
                 if report:
                     progress_bar.console.log(status)
+            time.sleep(0.05)
     return None  # pragma: no cover
