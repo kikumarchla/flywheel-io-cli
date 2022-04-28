@@ -1,7 +1,6 @@
 """Gear build module."""
 import json
 import logging
-import os
 import re
 import typing as t
 from pathlib import Path
