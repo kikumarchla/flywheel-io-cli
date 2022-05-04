@@ -113,7 +113,7 @@ def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:
     return Manifest(manifest_file)
 
 
-def pull_input(
+def pull_input(  # pylint: disable=too-many-locals
     client: CoreClient,
     i_file: Dict[str, Any],
     dest: Path,
@@ -122,11 +122,14 @@ def pull_input(
 ) -> Optional[str]:
     """Pull input file from Flywheel."""
     filename = i_file["location"]["name"]
+    version = i_file.get("object", {}).get("version", None)
+    params = {"version": int(version)} if version else {}
     parent_id = i_file["hierarchy"]["id"]
     parent_type = i_file["hierarchy"]["type"]
     endpoint = "analyses" if parent_type == "analysis" else f"{parent_type}s"
+    url = f"/{endpoint}/{parent_id}/files/{filename}"
     try:
-        resp = client.get(f"/{endpoint}/{parent_id}/files/{filename}", stream=True)
+        resp = client.get(url, params=params, stream=True)
         progress.update(task_id, total=int(resp.headers["Content-Length"]))
         with open(dest / filename, "wb") as dest_file:
             for data in resp.iter_content():

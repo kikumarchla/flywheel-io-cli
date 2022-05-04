@@ -11,29 +11,31 @@ def test_user_not_admin(cli):
     assert "Job pull requires site-admin" in res.stderr
 
 
-def test_success(cli_admin, api, tmp_path, mocker):
+@pytest.mark.parametrize("version", [None, 2])
+def test_success(cli_admin, api, tmp_path, mocker, version):
     d_client = mocker.patch("fw_cli.commands.job.pull.docker")
-    api.add_response(
-        "/api/jobs/test",
-        {
-            "id": "test",
-            "gear_id": "test-gear",
-            "gear_info": {"name": "test-gear", "version": "0.1.0"},
-            "config": {
-                "inputs": {
-                    "api-key": {"base": "api-key"},
-                    "test1": {
-                        "base": "file",
-                        "location": {
-                            "name": "test-file",
-                            "path": "/flywheel/v0/input/test1/test-file",
-                        },
-                        "hierarchy": {"id": "test", "type": "acquisition"},
+    job = {
+        "id": "test",
+        "gear_id": "test-gear",
+        "gear_info": {"name": "test-gear", "version": "0.1.0"},
+        "config": {
+            "inputs": {
+                "api-key": {"base": "api-key"},
+                "test1": {
+                    "base": "file",
+                    "location": {
+                        "name": "test-file",
+                        "path": "/flywheel/v0/input/test1/test-file",
                     },
+                    "hierarchy": {"id": "test", "type": "acquisition"},
+                    "object": {},
                 },
             },
         },
-    )
+    }
+    if version:
+        job["config"]["inputs"]["test1"]["object"] = {"version": version}
+    api.add_response("/api/jobs/test", job)
     api.add_response("/api/acquisitions/test/files/test-file", {})
     api.add_response(
         "/api/gears/test-gear/",
@@ -46,6 +48,8 @@ def test_success(cli_admin, api, tmp_path, mocker):
     )
     res = cli_admin.run(f"job pull test {tmp_path}")
     base_dir = tmp_path / "test-gear-0.1.0-test"
+    endpoint = "GET /api/acquisitions/test/files/test-file"
+    assert api.request_map[endpoint]["params"] == ({"version": "2"} if version else {})
     assert (base_dir / "input").is_dir()
     assert (base_dir / "output").is_dir()
     assert (base_dir / "work").is_dir()
