@@ -9,10 +9,10 @@
 Flywheel gears are assigned a category, which can either be a `utility` or `analysis`
 gear
 
-__Analysis gears__ (`analysis` category) run in special analyis containers which are
+__Analysis gears__ (`analysis` category) run in special analysis containers which are
 immutable once created.  They are used to run some sort of algorithm on the inputs.
 
-__Utility gears__ run on the container from which the inputs are taken and perfom some
+__Utility gears__ run on the container from which the inputs are taken and perform some
 sort of utility function.  Utility gears can be split into the following categories:
 
 * `utility`: General utility gear

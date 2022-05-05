@@ -31,7 +31,7 @@ directly from that directory
 
 ## Using with `gear config`
 
-`gear config` allows you to build a gear config.json from scratch.  This is usefuly if
+`gear config` allows you to build a gear config.json from scratch.  This is useful if
 you are developing a gear that hasn't been run on Flywheel yet.
 
 Since the gear hasn't been run yet, after building the config, you first run `gear run

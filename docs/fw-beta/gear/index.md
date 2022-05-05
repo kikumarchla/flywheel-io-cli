@@ -6,7 +6,7 @@
 
 ### Enable/Disable
 
-Use these options by passig a gear name, gear name and version or gear id.  This will
+Use these options by passing a gear name, gear name and version or gear id. This will
 enable or disable the matching gear and if multiple are matched will render a table from
 you can choose which gears to enable/disable.
 

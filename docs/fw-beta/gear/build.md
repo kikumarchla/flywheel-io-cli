@@ -3,16 +3,16 @@
 Gear build is a wrapper around `docker build` that uses the gear name/version from the
 manifest to tag the built image.
 
-`gear build` will aditionally populate the `environment` key in the manifest with the
+`gear build` will additionally populate the `environment` key in the manifest with the
 environment from the built gear image. See [Gear environment](#gear-environment)
-
-{{usage}}
 
 {{asciinema("build_gear.rec", rows="30")}}
 
+{{usage}}
+
 ## Gear environment
 
-In Flywheel, the environment variables specified in the Dockerfile are _overriden_ by
+In Flywheel, the environment variables specified in the Dockerfile are _overridden_ by
 the `environment` dictionary in the manifest.  This can be counterintuitive since it
 means any environmental variable you need access to during the gear run needs to be in
 that dictionary in the manifest.

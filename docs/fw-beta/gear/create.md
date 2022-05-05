@@ -32,12 +32,12 @@ development, contains
 
 * Package organization
   * Main entrypoint
-  * Package split into main.py for main logic, and parser.py to parse the
-      GearToolkitContext
+  * Package split into `main.py` for main logic, and `parser.py` to parse the
+      `GearToolkitContext`
   * Tests directory for testing
   * Docs for documentation
 * Poetry for dependency management
-* CI: pre-commit and .gitlab-ci.yaml (see CONTRIBUTING.md for details)
+* CI: `pre-commit` and `.gitlab-ci.yaml` (see `CONTRIBUTING.md` for details)
 
 #### Flywheel Poetry QA
 
@@ -50,21 +50,21 @@ more strict code-quality requirements in terms of formatting, linting, and typin
 
 Contain only python and pip, one of:
 
-* python:3.8-buster
-* python:3.7-buster
+* `python:3.8-buster`
+* `python:3.7-buster`
 
 #### Flywheel maintained python images
 
-* flywheel/python:main
-  * Contains poetry, and other tools such as vim, jq, yq,
-    curl, git.
-* flywheel/python-gdcm:main
-  * Extends fw_python but also contains GDCM (C++ dicom
+* `flywheel/python:main`
+  * Contains `poetry`, and other tools such as `vim`, `jq`, `yq`,
+    `curl`, `git`.
+* `flywheel/python-gdcm:main`
+  * Extends `fw_python` but also contains GDCM (C++ dicom
     library) python library.
 
 #### Linux based images
 
 Base linux images.
 
-* ubuntu:latest
-* neurodebian:latest
+* `ubuntu:latest`
+* `neurodebian:latest`
