@@ -1,10 +1,10 @@
 # `gear create`
 
-{{usage}}
-
-## Example
+Create a new gear from a template
 
 {{asciinema("create_gear.rec", rows="30")}}
+
+{{usage}}
 
 ## Gear creation options
 

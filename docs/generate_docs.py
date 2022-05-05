@@ -73,17 +73,7 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         process = multiprocessing.Process(target=target, args=[results])  # type: ignore
         process.start()
         process.join()
-        nav = nav_dict_to_nav_list(inflate_dotdict(results["nav_dict"]))
-        nav.append(
-            {
-                "<pre>Common Workflows</pre>": [
-                    {"<pre>Common Workflows</pre>": "workflows/index.md"},
-                    {"<pre>Create a gear</pre>": "workflows/create_gear.md"},
-                ]
-            }
-        )
-        # nav_dict['Common Workflows.Create a Gear'] = 'workflows/create_gear.md'
-        config["nav"] = nav
+        config["nav"] = nav_dict_to_nav_list(inflate_dotdict(results["nav_dict"]))
         self.usages = results["usages"]
 
     def on_page_markdown(self, markdown, page, config, files) -> str:

@@ -1,8 +1,10 @@
 # `gear upload`
 
-{{usage}}
+Upload a gear to Flywheel
 
 {{asciinema("upload_gear.rec", rows="30")}}
+
+{{usage}}
 
 ## Categories
 

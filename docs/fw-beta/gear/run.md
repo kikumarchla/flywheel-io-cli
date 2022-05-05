@@ -1,8 +1,10 @@
 # `gear run`
 
-{{usage}}
+Run Flywheel gear locally
 
 {{asciinema("run_gear.rec", rows="30")}}
+
+{{usage}}
 
 ## Gears
 

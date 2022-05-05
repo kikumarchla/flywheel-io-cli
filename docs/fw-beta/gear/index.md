@@ -31,8 +31,8 @@ This tutorial walks through creating a very simple gear using `fw-beta`
 
 #### Setup
 
-Say you have a script that takes a dicom archive, modifies one tag across the archive,
-and re-saves that dicom.
+Say you have a script that takes a DICOM archive, modifies one tag across the archive,
+and re-saves that DICOM.
 
 That script could look like this in python using
 [fw-file](https://gitlab.com/flywheel-io/tools/lib/fw-file).
@@ -59,7 +59,7 @@ def main(dicom_path):
         dcm = DICOM(dicom_path)
         # Modify PatientName
         dcm.PatientName = 'Anonymized'
-        # Overwrite existing dicom
+        # Overwrite existing DICOM
         dcm.save(dicom_path)
         print('success')
 
@@ -106,7 +106,7 @@ Since `modify_dicom.py` is pretty small, I'll just add it to the `run.py` script
 order to that, I'll need to do a few things:
 
 * The only thing I really care about in this script is the `main` function which
-  actually modifies the dicom.  The rest is all set upSo I'll change this function name
+  actually modifies the DICOM.  The rest is all set upSo I'll change this function name
   to `modify_dicom` and add it to the `run.py` file
 * I'll also copy over my imports from `modify_dicom.py`, namely `fw_file` and `zipfile`
 * And finally, I'll modify the `main` function to pass my input file into `modify_dicom`
