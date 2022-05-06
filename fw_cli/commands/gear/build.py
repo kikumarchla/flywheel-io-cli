@@ -3,7 +3,6 @@ import json
 import logging
 import re
 import typing as t
-from collections import deque
 from pathlib import Path
 
 import docker
@@ -12,9 +11,6 @@ from docker.errors import APIError
 from docker.types.daemon import CancellableStream
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
-from rich.console import Group
-from rich.live import Live
-from rich.panel import Panel
 from rich.progress import BarColumn, Progress
 
 from ...exceptions import Error
@@ -177,32 +173,21 @@ def render_docker_build(
         "[progress.percentage]{task.percentage:>3.0f}%",
     )
     layers = progress.add_task("Layer")
-    # Deque to keep last 20 log entries
-    curr_layer = "Layer"
     cur, tot = 0, 0
-    logs = deque([""] * 20, maxlen=20)
-
-    def generate_group():
-        p1 = Panel(progress, title="Progress")
-        p2 = Panel("\n".join(logs), title=curr_layer)
-        return Group(p1, p2)
-
     image_id = None
-    with Live(Panel(generate_group())) as live:
+
+    with progress:
         for line in stream:
-            log.debug(line)
             if msg := line.get("stream", "").strip("\r\n"):
                 if match := DOCKER_STEP_RE.match(msg):
                     cur, tot = [int(grp) for grp in match.groups()]
-                    curr_layer = msg
                     progress.update(
                         layers,
-                        description=f"Layer {cur or '?'}/{tot or '?'}",
+                        description=f"{msg:<40}"[:50] + "...",
                         completed=int(cur),
                         total=int(tot),
                     )
-                logs.append(msg)
-                live.update(generate_group())
+                progress.console.print(msg)
             elif aux_id := line.get("aux", {}).get("ID"):
                 image_id = aux_id
             elif err := (line.get("errorDetail") or line.get("error")):

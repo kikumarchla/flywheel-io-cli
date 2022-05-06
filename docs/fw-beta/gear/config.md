@@ -7,6 +7,8 @@ When running a gear on Flywheel, this file is generated automatically.  In order
 it locally, you will need to generate it.  `gear config` is provided to make that
 process simpler.
 
+{{asciinema("add_api_key.rec", rows="8")}}
+
 {{usage}}
 
 ## Config option types
