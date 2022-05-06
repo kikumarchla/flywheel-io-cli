@@ -56,6 +56,7 @@ class State:
 
     profile_name = "default"
     debug = False
+    env: t.Dict = {}
 
     def __init__(self):
         """Initialize state."""

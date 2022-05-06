@@ -4,6 +4,7 @@ import platform
 import subprocess
 import sys
 import traceback
+from pathlib import Path
 
 from click import ClickException
 from fw_core_client import errors
@@ -92,6 +93,13 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         show_default=False,
         help="Show the CLI version and exit",
     ),
+    env_file: Path = Option(
+        Path.cwd() / ".env",
+        "-e",
+        "--env-file",
+        show_default=False,
+        help="File containing extra Environment variables, (default $pwd/.env)",
+    ),
 ) -> None:
     """Setup logging and update the state with the global options."""
     # TODO make this so eager that it happens before version/update/completion
@@ -108,6 +116,13 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
                 handler.doRollover()  # type: ignore
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     log.info(f"Command: {sys.argv}")
+    if env_file.exists() and env_file.is_file():
+        log.info(f"Loading environment variables from {env_file}")
+        with open(env_file, "r", encoding="utf-8") as fp:
+            for line in fp:
+                key, _, val = line.partition("=")
+                if val:
+                    state.env.update({key: val})
 
 
 class FWRoot(FWGroup):
