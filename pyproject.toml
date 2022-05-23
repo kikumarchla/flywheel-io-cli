@@ -57,7 +57,7 @@ fw-cli-docs = "docs.generate_docs:FWCliPlugin"
 omit = ["tests/*"]
 
 [tool.pytest.ini_options]
-addopts = "--pdbcls=IPython.terminal.debugger:TerminalPdb --cov-report=term-missing"
+addopts = "--cov-report=term-missing"
 testpaths = ["tests"]
 
 [tool.pylint.similarities]
