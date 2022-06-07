@@ -9,10 +9,11 @@ from rich import print as rprint
 from typer import Argument, Exit, Option, prompt
 
 from ...exceptions import Error
-from ...state import Profile, get_state
+from ...state import get_state
 from .utils import (
     GearCategory,
     ProgressWithHeader,
+    get_docker_auth,
     render_docker_stream,
     validate_manifest,
 )
@@ -63,7 +64,7 @@ def gear_upload(
     src_image = manifest.get_docker_image_name_tag()  # type: ignore
     if not src_image:
         raise Error("Could not find docker image in manifest")
-    add_gear(state.fw, state.profile, src_image, gear_doc, debug=state.debug)
+    add_gear(state.fw, src_image, gear_doc, debug=state.debug)
     # TODO: Add mechanism to upload to multiple sites.
     # for api_key in key:
     #    fw = get_core_client(api_key)
@@ -72,7 +73,6 @@ def gear_upload(
 
 def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
     fw: CoreClient,
-    profile: Profile,
     src_image: str,
     gear_doc: t.Dict,
     debug: bool = False,
@@ -123,16 +123,11 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
             _print("Gear already exists")
             raise Exit(0)  # pylint: disable=raise-missing-from
         raise Error(f"Unhandled error: {exc}") from exc
-    # 4: Log into docker
-    _print(f"Logging into docker registry {fw.config.baseurl}/v2")
-    d_client.login(
-        registry=f"{fw.config.baseurl}/v2",
-        username=profile.id,
-        password=profile.api_key,
-    )
-    # 5: Push image
+    # 4: Push image
     _print("Uploading to Docker registry...")
-    stream = d_client.images.push(dst_gear, tag=version, stream=True, decode=True)
+    stream = d_client.images.push(
+        dst_gear, tag=version, stream=True, decode=True, auth_config=get_docker_auth()
+    )
     digest = None
     # If we're in debug, simply print the stream instead of rendering it.
     if debug:
@@ -144,7 +139,7 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
         digest = render_docker_stream(stream, progress_bar=progress, report=True)
     if not digest:
         raise Error("Could not get Digest from docker push.")
-    # 6: Register gear
+    # 5: Register gear
     _print("Registering gear on server...")
     res = fw.post(
         "/gears/save",

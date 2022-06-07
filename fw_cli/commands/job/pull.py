@@ -95,7 +95,7 @@ def job_pull(  # pylint: disable=too-many-locals
             _ = d_client.images.get(im_tag)
         except docker.errors.ImageNotFound:
             rprint(f"Pulling image {im_tag}")
-            _ = get_gear(state.fw, state.profile, gear, debug=state.debug)
+            _ = get_gear(state.fw, gear, debug=state.debug)
 
 
 def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:

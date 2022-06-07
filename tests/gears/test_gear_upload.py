@@ -8,6 +8,8 @@ from fw_cli.commands.gear.utils import render_docker_stream
 
 from .conftest import assets, mock_push_response
 
+DOCKER_AUTH = {"username": "test", "password": "test"}
+
 
 @pytest.fixture
 def setup_gear_upload(tmp_path, mocker):
@@ -26,9 +28,13 @@ def test_render_docker_push():
 
 
 @pytest.mark.parametrize("category,input_", [(None, "utility"), ("analysis", None)])
-def test_gear_upload(cli, api, setup_gear_upload, category, input_, monkeypatch):
+def test_gear_upload(
+    cli, api, setup_gear_upload, category, input_, monkeypatch, mocker
+):
     # For some reason debug is true if I don't monkeypatch the env
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
+    docker_auth = mocker.patch("fw_cli.commands.gear.upload.get_docker_auth")
+    docker_auth.return_value = DOCKER_AUTH
     tmp_path, d_mock, image = setup_gear_upload
     d_mock.return_value.images.push.return_value = mock_push_response()
     api.add_response("/api/gears/prepare-add", {"ticket": "test"}, method="POST")
@@ -42,13 +48,12 @@ def test_gear_upload(cli, api, setup_gear_upload, category, input_, monkeypatch)
     assert "Uploaded gear with id test-gear" in res.stdout
     image.tag.assert_called_once_with(f"{api.addr}/dcm2niix", tag="1.2.0_1.0.20201102")
     image.reload.assert_called_once()
-    d_mock.return_value.login.assert_called_once_with(
-        registry=f"http://{api.addr}/v2",
-        username=cli.get_config()["profiles"][0]["id"],
-        password=cli.get_config()["profiles"][0]["api_key"],
-    )
     d_mock.return_value.images.push.assert_called_once_with(
-        f"{api.addr}/dcm2niix", tag="1.2.0_1.0.20201102", stream=True, decode=True
+        f"{api.addr}/dcm2niix",
+        tag="1.2.0_1.0.20201102",
+        stream=True,
+        decode=True,
+        auth_config=DOCKER_AUTH,
     )
     assert "sha256:1e7b3b2918d55b0a7b" not in res.stderr
 
