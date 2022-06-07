@@ -14,7 +14,7 @@ from rich.prompt import Prompt
 from typer import Argument, Exit, Option
 
 from ...exceptions import Error
-from ...state import Profile, State, get_core_client, get_state
+from ...state import State, get_core_client, get_state
 from .common import parse_to_handle
 from .upload import add_gear
 from .utils import (
@@ -23,6 +23,7 @@ from .utils import (
     gear_dict_from_names_or_ids,
     gear_download_renderable,
     gear_table,
+    get_docker_auth,
     render_docker_stream,
     split_gear_dict,
 )
@@ -105,9 +106,7 @@ def export_gear(  # pylint: disable=too-many-locals
             assert g, f"Could not get gear at idx {export_idx}"
             gear_name = f"{g['name']}:{g['version']}"
             rprint(f"[bold]{gear_name}[/]: Exporting")
-            gear_doc = get_gear(
-                state.fw, state.profile, g, progress=gear_p, debug=state.debug
-            )
+            gear_doc = get_gear(state.fw, g, progress=gear_p, debug=state.debug)
             attempt_to_correct_manifest(gear_doc["gear"])
             if export:
                 assert profile and fw, "Could not get destination profile."
@@ -117,7 +116,6 @@ def export_gear(  # pylint: disable=too-many-locals
                 )
                 add_gear(
                     fw,
-                    profile,
                     gear_doc["gear"]["custom"]["gear-builder"]["image"],
                     gear_doc,
                     debug=state.debug,
@@ -142,7 +140,6 @@ def export_gear(  # pylint: disable=too-many-locals
 
 def get_gear(
     fw: CoreClient,
-    profile: Profile,
     gear: t.Dict,
     progress: t.Optional[ProgressWithHeader] = None,
     debug: bool = False,
@@ -164,13 +161,10 @@ def get_gear(
     gear_doc = fw.get(f"/gears/{gear['id']}")
     manifest = gear_doc.gear
     d_client = docker.from_env()
-    d_client.login(
-        registry=f"{fw.config.baseurl}/v2",
-        username=profile.id,
-        password=profile.api_key,
-    )
     _print("Downloading image")
-    pull_stream = d_client.api.pull(gear_tag, stream=True, decode=True)
+    pull_stream = d_client.api.pull(
+        gear_tag, stream=True, decode=True, auth_config=get_docker_auth()
+    )
     if debug:
         for msg in pull_stream:
             log.debug(msg)

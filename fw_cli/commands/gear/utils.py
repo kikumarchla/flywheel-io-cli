@@ -31,7 +31,7 @@ from rich.progress import (
 from rich.table import Column, Table
 
 from ...exceptions import Error
-from ...state import State
+from ...state import State, get_state
 from ...styles import yellow
 
 log = logging.getLogger(__name__)
@@ -56,6 +56,13 @@ class GearCategory(StrEnum):
     utility = "utility"
     classifier = "classifier"
     qa = "qa"
+
+
+def get_docker_auth():
+    """Get cached docker auth from state."""
+    # State is already cached
+    state = get_state()
+    return {"username": state.profile.id, "password": state.profile.api_key}
 
 
 def get_manifest(path: Path) -> t.Optional[Manifest]:
