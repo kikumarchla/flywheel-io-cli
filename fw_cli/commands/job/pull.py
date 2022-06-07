@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional
 import docker
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from fw_core_client import ClientError, CoreClient, ServerError
+from fw_utils.formatters import pluralize
 from rich import print as rprint
 from rich.progress import Progress, TaskID
 from typer import Argument, Option
@@ -54,20 +55,20 @@ def job_pull(  # pylint: disable=too-many-locals
     input_map = {}
     rprint(f"Pulling manifest for {gear.name}")
     manifest = pull_config(state.fw, job, root_dir)
-    rprint("Pulling job inputs")
-    with default_progress_bar as progress:
-        with ThreadPoolExecutor(max_workers=4) as pool:
+    if inputs:
+        rprint("Pulling job inputs")
+        with default_progress_bar as prog, ThreadPoolExecutor(max_workers=4) as pool:
             futures = {}
             for i_name, i_value in inputs.items():
                 if i_name == "api-key" or i_value["base"] != "file":
                     log.debug(f"Skipping input {i_name} as it's not a file")
                     continue
-                task_id = progress.add_task(
+                task_id = prog.add_task(
                     f"Downloading {i_name}", i_value["location"]["name"]
                 )
                 (input_dir / i_name).mkdir(exist_ok=True)
                 futures[task_id] = pool.submit(
-                    pull_input, state.fw, i_value, input_dir / i_name, progress, task_id
+                    pull_input, state.fw, i_value, input_dir / i_name, prog, task_id
                 )
                 docker_path = i_value["location"]["path"]
                 filename = i_value["location"]["name"]
@@ -122,12 +123,12 @@ def pull_input(  # pylint: disable=too-many-locals
 ) -> Optional[str]:
     """Pull input file from Flywheel."""
     filename = i_file["location"]["name"]
-    version = i_file.get("object", {}).get("version", None)
-    params = {"version": int(version)} if version else {}
     parent_id = i_file["hierarchy"]["id"]
     parent_type = i_file["hierarchy"]["type"]
-    endpoint = "analyses" if parent_type == "analysis" else f"{parent_type}s"
-    url = f"/{endpoint}/{parent_id}/files/{filename}"
+    version = i_file.get("object", {}).get("version")
+    container = pluralize(parent_type)
+    url = f"/{container}/{parent_id}/files/{filename}"
+    params = {"version": int(version)} if version else {}
     try:
         resp = client.get(url, params=params, stream=True)
         progress.update(task_id, total=int(resp.headers["Content-Length"]))
