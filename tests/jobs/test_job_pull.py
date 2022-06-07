@@ -82,6 +82,36 @@ def test_success(cli_admin, api, tmp_path, mocker, version):
         )
     d_client.return_value.images.get.assert_not_called()
     assert "No image tag found" in res.stdout
+    req = api.request_map["GET /api/acquisitions/test/files/test-file"]
+    if version:
+        assert req["params"] == {"version": str(version)}
+    else:
+        assert req["params"] == {}
+
+
+def test_no_input_skips_downloading(cli_admin, api, tmp_path, mocker):
+    mocker.patch("fw_cli.commands.job.pull.docker")
+    api.add_response(
+        "/api/gears/test-gear/",
+        {
+            "gear": {
+                "name": "test-gear",
+                "environment": {"PATH": "/my/favorite/path"},
+            }
+        },
+    )
+    api.add_response(
+        "/api/jobs/test",
+        {
+            "id": "test",
+            "gear_id": "test-gear",
+            "gear_info": {"name": "test-gear", "version": "0.1.0"},
+            "config": {"inputs": {}},
+        },
+    )
+    res = cli_admin.run(f"job pull test {tmp_path}")
+    assert res.exit_code == 0
+    assert "Pulling job inputs" not in res.stdout
 
 
 def test_image_present(cli_admin, api, tmp_path, mocker):
@@ -176,3 +206,5 @@ def test_fails_downloading_input(cli_admin, api, tmp_path, code, exp):
     res = cli_admin.run(f"job pull test {tmp_path}")
     assert res.exit_code == 1
     assert exp in res.stderr
+    req = api.request_map["GET /api/acquisitions/test/files/test-file"]
+    assert req["params"] == {}
