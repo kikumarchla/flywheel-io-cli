@@ -180,6 +180,7 @@ def test_gear_run_create_container_success(cli, setup_create_container):
         stdin_open=False,
         tty=False,
         volumes=exp_binds,
+        entrypoint="python3 run.py",
         environment={
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
             "FSLDIR": "/usr/share/fsl/5.0",

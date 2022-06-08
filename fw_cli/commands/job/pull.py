@@ -85,6 +85,7 @@ def job_pull(  # pylint: disable=too-many-locals
         root_dir,
         manifest.get_docker_image_name_tag(),
         mount_dirs(root_dir, []),
+        entrypoint=manifest.manifest.get("command", ""),
         environment=manifest.environment,
     )
     if image:
