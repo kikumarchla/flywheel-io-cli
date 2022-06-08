@@ -217,7 +217,7 @@ def get_docker_command(
         "docker run "
         + ("--rm " if rm else "")
         + ("-it " if interactive else "")
-        + (f"--entrypoint={entrypoint} \\\n " if entrypoint else "\\\n")
+        + (f"--entrypoint='{entrypoint}'\\\n" if entrypoint else "\\\n")
     )
     if environment:
         for key, val in environment.items():

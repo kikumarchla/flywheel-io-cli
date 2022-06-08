@@ -43,6 +43,7 @@ def test_success(cli_admin, api, tmp_path, mocker, version):
             "gear": {
                 "name": "test-gear",
                 "environment": {"PATH": "/my/favorite/path"},
+                "command": "python3 run.py",
             }
         },
     )
@@ -64,7 +65,7 @@ def test_success(cli_admin, api, tmp_path, mocker, version):
         base_folder = str(base_dir)
         exp = (
             "#!/usr/bin/env bash \n\nIMAGE=None\n\n# Command:\n"
-            "docker run \\\n\t"
+            "docker run --entrypoint='python3 run.py'\\\n\t"
             f"-e PATH=/my/favorite/path\\\n\t"
             f"-v {base_folder}/input:/flywheel/v0/input\\\n\t"
             f"-v {base_folder}/output:/flywheel/v0/output\\\n\t"
