@@ -169,7 +169,7 @@ def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
         )
     if not LABEL_RE.match(label):
         raise Error(
-            "Gear label is invalid, must contain only " "letters, numbers, and hyphens"
+            "Gear label is invalid, must contain only letters, numbers, and hyphens"
         )
     if not template:
         template = Prompt.ask("Choose a gear template", choices=list(Template.keys()))

@@ -1,4 +1,5 @@
 """Patch Click and Typer for customized help texts."""
+# pylint: disable=unnecessary-lambda-assignment
 import re
 import webbrowser
 from typing import List

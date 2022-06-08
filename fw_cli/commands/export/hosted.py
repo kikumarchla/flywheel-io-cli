@@ -1,4 +1,5 @@
 """Hosted export using the xfer API."""
+# pylint: disable=unnecessary-lambda-assignment
 import time
 import typing as t
 from datetime import datetime
