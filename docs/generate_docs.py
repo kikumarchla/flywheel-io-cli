@@ -28,7 +28,7 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         self.usages = {}
         self.template_loader = FileSystemLoader(f"{DIR}/templates")
 
-    def on_serve(self, server, config, builder):
+    def on_serve(self, server, config, builder):  # pylint: disable=no-self-use
         """Watch CLI source dir to enable livereload on code changes."""
         # TODO can remove this once new mkdocs released where it can be
         # configured from config file

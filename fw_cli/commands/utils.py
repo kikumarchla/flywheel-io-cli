@@ -1,5 +1,6 @@
 """Utilities shared across multiple commands."""
 import enum
+import json
 import re
 import typing as t
 from collections import defaultdict
@@ -7,7 +8,6 @@ from difflib import get_close_matches
 from itertools import chain, islice
 from shutil import get_terminal_size
 
-import orjson
 import yaml
 from fw_core_client import ClientError
 from fw_utils import AttrDict
@@ -51,7 +51,7 @@ output_arg: OutputFormat = Option(
 
 def format_json(data: dict) -> t.Union[Text, Syntax]:
     """Format dict as json string with colors if terminal."""
-    text = orjson.dumps(data, option=orjson.OPT_INDENT_2).decode()
+    text = json.dumps(data)
     console = get_console()
     if console.is_terminal:  # pragma: no cover
         return Syntax(text, "json", theme="ansi_dark", word_wrap=True)

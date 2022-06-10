@@ -178,8 +178,12 @@ def render_docker_build(
 
     with progress:
         for line in stream:
-            if msg := line.get("stream", "").strip("\r\n"):
-                if match := DOCKER_STEP_RE.match(msg):
+            msg = line.get("stream", "").strip("\r\n")
+            iid = line.get("aux", {}).get("ID")
+            err = line.get("errorDetail") or line.get("error")
+            if msg:
+                match = DOCKER_STEP_RE.match(msg)
+                if match:
                     cur, tot = [int(grp) for grp in match.groups()]
                     progress.update(
                         layers,
@@ -188,9 +192,9 @@ def render_docker_build(
                         total=int(tot),
                     )
                 progress.console.print(msg)
-            elif aux_id := line.get("aux", {}).get("ID"):
-                image_id = aux_id
-            elif err := (line.get("errorDetail") or line.get("error")):
+            elif iid:
+                image_id = iid
+            elif err:
                 raise Error(err)
 
     return image_id
