@@ -15,7 +15,7 @@ from .exceptions import Error
 log = logging.getLogger(__name__)
 
 
-@functools.cache
+@functools.lru_cache()
 def get_state() -> "State":
     """Return the app state (cached/singleton)."""
     return State()

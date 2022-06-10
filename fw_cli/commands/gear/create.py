@@ -49,7 +49,7 @@ NAME_RE = re.compile(r"^[a-z0-9\-]{1,100}$")
 LABEL_RE = re.compile(r"^[a-zA-Z0-9\- ]{1,100}$")
 
 
-@functools.cache
+@functools.lru_cache()
 def have_git() -> bool:
     """Helper function to see if git is available."""
     try:
@@ -164,13 +164,12 @@ def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
             image = "python:3.8-buster"
     if not NAME_RE.match(name):
         raise Error(
-            "Gear name is invalid, must contain only lowercase "
-            "letters, numbers, and hyphens"
+            "Gear name is invalid, must contain only "
+            "lowercase letters, numbers, and hyphens"
         )
     if not LABEL_RE.match(label):
-        raise Error(
-            "Gear label is invalid, must contain only letters, numbers, and hyphens"
-        )
+        msg = "Gear label is invalid, must contain only letters, numbers, and hyphens"
+        raise Error(msg)
     if not template:
         template = Prompt.ask("Choose a gear template", choices=list(Template.keys()))
         rprint("\n")

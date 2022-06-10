@@ -1,5 +1,4 @@
 """Hosted export using the xfer API."""
-# pylint: disable=unnecessary-lambda-assignment
 import time
 import typing as t
 from datetime import datetime
@@ -206,8 +205,8 @@ def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
     cb, tb = stats.completed_bytes, stats.total_bytes
     cols.append(pbar(width=40, completed=(cb or 0), total=(tb or 1)))
     # show total time if available
-    if total_time := stats.total_time:
-        cols.append(Text(f"{hrtime(total_time):>8}"))
+    if stats.total_time:
+        cols.append(Text(f"{hrtime(stats.total_time):>8}"))
     # show completed/total if available
     if cb is not None and tb is not None:
         cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"

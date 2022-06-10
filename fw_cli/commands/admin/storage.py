@@ -185,10 +185,10 @@ def format_storage(storage: dict) -> Table:
     table.add_row("URL", storage["url"])
     table.add_row("Label", storage["label"])
     table.add_row("Check", status(storage["status_check"]))
-    if reason := storage.get("status_check_reason"):
-        table.add_row("Reason", reason)
-    if notes := storage.get("notes"):
-        table.add_row("Notes", notes)
+    if storage.get("status_check_reason"):
+        table.add_row("Reason", storage["status_check_reason"])
+    if storage.get("notes"):
+        table.add_row("Notes", storage["notes"])
     return table
 
 

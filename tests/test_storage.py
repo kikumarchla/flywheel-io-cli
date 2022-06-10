@@ -2,7 +2,6 @@
 import json
 import re
 
-import orjson
 import yaml
 from fw_utils import assert_like
 
@@ -88,7 +87,7 @@ def test_get_storages_json_output(cli, api):
     api.add_response("/xfer/storages", page)
     result = cli.run("admin storages get --output json")
     assert result.exit_code == 0
-    assert_like(page, orjson.loads(result.stdout))
+    assert_like(page, json.loads(result.stdout))
 
 
 def test_get_storages_yaml_output(cli, api):
@@ -152,7 +151,7 @@ def test_get_json_output(cli, api):
     api.add_response(f"/xfer/storages/{ID_0}", STORAGE)
     result = cli.run(f"admin storage get {ID_0} -o json")
     assert result.exit_code == 0
-    assert_like(STORAGE, orjson.loads(result.stdout))
+    assert_like(STORAGE, json.loads(result.stdout))
 
 
 def test_get_yaml_output(cli, api):

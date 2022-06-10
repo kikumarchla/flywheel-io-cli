@@ -509,12 +509,14 @@ def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
             stack.enter_context(default_progress_bar)
         for msg in stream:
             # Return digest if in message
-            if digest := msg.get("aux", {}).get("Digest"):
+            digest = msg.get("aux", {}).get("Digest")
+            if digest:
                 if report:
                     progress_bar.console.log(f"Digest: {digest}")
                 return digest
             # If message is associated with a layer
-            if layer := msg.get("id"):
+            layer = msg.get("id")
+            if layer:
                 if "progressDetail" not in msg:  # pragma: no cover
                     continue
                 progress = msg["progressDetail"]
@@ -552,8 +554,8 @@ def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
                     if task.total == 1:
                         to_update_kwargs["total"] = int(progress.get("total", 0))
                     progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
-            elif status := msg.get("status"):
+            elif msg.get("status"):
                 if report:
-                    progress_bar.console.log(status)
+                    progress_bar.console.log(msg["status"])
             time.sleep(0.05)
     return None  # pragma: no cover

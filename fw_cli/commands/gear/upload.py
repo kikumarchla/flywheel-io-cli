@@ -133,8 +133,7 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
     if debug:
         for msg in stream:
             log.debug(msg)
-            if d := msg.get("aux", {}).get("Digest"):
-                digest = d
+            digest = msg.get("aux", {}).get("Digest") or digest
     else:
         digest = render_docker_stream(stream, progress_bar=progress, report=True)
     if not digest:
