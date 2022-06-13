@@ -222,7 +222,7 @@ def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
     elif template == Template.flywheel_poetry_qa:
         proj_path = "flywheel-io/flywheel-apps/templates/skeleton-qa-ci.git"
         git_template(proj_path, directory, manifest, image)
-    rprint("Done, now build your gear with `gear build`")
+    rprint(green("Done, now build your gear with `gear build`"))
 
 
 def basic_template(directory: Path, manifest: dict, image: str):
@@ -295,13 +295,15 @@ def git_template(  # pylint: disable=too-many-locals
         str(directory / "templates"),
     ]
     try:
-        subprocess.check_output(cmd)
-        # Remove origin
-        subprocess.check_output(
-            ["git", "remote", "remove", "origin"], cwd=str(directory / "templates")
-        )
+        rprint(green("Downloading resources"))
+        c = subprocess.run(cmd, capture_output=True)
+        log.debug(f"(git clone) out: {c.stdout}\terr: {c.stderr}")
+        shutil.rmtree(directory / "templates/.git")
+        rprint(green(f"Setting up new git repository in {directory}"))
+        i = subprocess.run(["git", "init"], cwd=str(directory), capture_output=True)
+        log.debug(f"(git init) out: {i.stdout}\terr: {i.stderr}")
     except subprocess.CalledProcessError as exc:
-        raise Error(f"Could not clone repository: ({exc})") from exc
+        raise Error(f"Could not setup repository: ({exc})") from exc
     render_files: dict[str, str] = {
         "pyproject.toml": "pyproject.toml",
         "run.py.j2": "run.py",

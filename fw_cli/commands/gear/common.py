@@ -4,8 +4,10 @@ import typing as t
 from pathlib import Path
 
 import typer
+from flywheel_gear_toolkit.utils.manifest import ManifestValidationError
 from fw_core_client import ClientError, ServerError
 from rich import print as rprint
+from rich.markup import escape
 from rich.prompt import Prompt
 
 from ...exceptions import Error
@@ -63,7 +65,10 @@ def gear_options(
             rprint(red(f"No gear manifest found in {validate}. Exiting"))
             return
         rprint(f"Validating manifest at {manifest_file}")
-        manifest.validate()
+        try:
+            manifest.validate()
+        except ManifestValidationError as e:
+            raise ValueError(escape(str(e))) from e
         rprint(green(f"No issues found in {manifest_file}!"))
 
 
