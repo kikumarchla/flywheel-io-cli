@@ -162,4 +162,4 @@ fw.add_command(logout)
 
 
 if __name__ == "__main__":
-    fw()  # pragma: no cover
+    fw(prog_name="fw-beta")  # pragma: no cover
