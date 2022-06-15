@@ -48,7 +48,7 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
         show_default=False,
         help=(
             "Location where to prepare gear run directory\n"
-            rf"\[Default: {tmpdir}/<gear_name>_<gear_version>]"
+            rf"\[Default: {tmpdir}/gear/<gear_name>_<gear_version>]"
         ),
     ),
     rm: bool = Option(True, help="Remove container when done running."),
