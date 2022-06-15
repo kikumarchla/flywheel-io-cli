@@ -19,6 +19,7 @@ from .commands.gear import gear
 from .commands.job import job
 from .commands.login import login, logout
 from .commands.ls import ls
+from .commands.smart_copy import smart_copy
 from .commands.todo import cp, import_
 from .exceptions import Abort, Error, Exit
 from .patch import FWGroup, FWTyper
@@ -157,6 +158,7 @@ fw.add_command(import_, name="import", hidden=True)
 fw.add_command(export)
 fw.add_command(gear)
 fw.add_command(job)
+fw.add_command(smart_copy)
 fw.add_command(admin)
 fw.add_command(logout)
 

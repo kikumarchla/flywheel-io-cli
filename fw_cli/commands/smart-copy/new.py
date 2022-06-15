@@ -1,1 +1,0 @@
-"""Create a new smart copy."""
