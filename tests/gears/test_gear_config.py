@@ -133,6 +133,73 @@ def test_add_valid_input_file_manifest_not_present(default_man, cli):
     assert not (tmp_path / ".input_map.json").exists()
 
 
+@pytest.fixture
+def setup_add_input_from_path(default_man, mocker):
+    tmp_path = default_man()
+    (tmp_path / "test").mkdir()
+    tmpdir = mocker.patch("fw_cli.commands.gear.config.tmpdir")
+    tmpdir.__truediv__.side_effect = lambda val: tmp_path / f"test/{val}"
+    return tmp_path
+
+
+def resolve(api, c_type="file", res=200):
+    api.add_response(
+        "/api/resolve",
+        {
+            "path": [
+                {"container_type": "acquisition", "_id": "test"},
+                {"name": "nifti.nii.gz", "container_type": c_type},
+            ]
+        },
+        method="POST",
+        status=res,
+    )
+
+
+def test_add_input_from_fw_path_success(setup_add_input_from_path, api, cli):
+    tmp_path = setup_add_input_from_path
+    resolve(api)
+    api.add_response("/api/acquisitions/test/files/nifti.nii.gz", {}, status=200)
+    res = cli.run(
+        f"gear config -i dcm2niix_input=fw://g/p/sub/ses/acq/nifti.nii.gz {tmp_path}"
+    )
+    assert res.exit_code == 0
+    assert (tmp_path / ".input_map.json").exists()
+    with open(tmp_path / ".input_map.json", "r") as fp:
+        input_map = json.load(fp)
+        assert input_map["/flywheel/v0/input/dcm2niix_input/nifti.nii.gz"] == str(
+            tmp_path / "test/downloads/nifti.nii.gz"
+        )
+
+
+def test_add_input_from_fw_path_resolve_not_a_file(setup_add_input_from_path, api, cli):
+    tmp_path = setup_add_input_from_path
+    resolve(api, c_type="analysis")
+    res = cli.run(
+        f"gear config -i dcm2niix_input=fw://g/p/sub/ses/acq/nifti.nii.gz {tmp_path}"
+    )
+    assert res.exit_code == 1
+
+
+def test_add_input_from_fw_path_resolve_fails(setup_add_input_from_path, api, cli):
+    tmp_path = setup_add_input_from_path
+    resolve(api, res=3404)
+    res = cli.run(
+        f"gear config -i dcm2niix_input=fw://g/p/sub/ses/acq/nifti.nii.gz {tmp_path}"
+    )
+    assert res.exit_code == 1
+
+
+def test_add_input_from_fw_path_download_fails(setup_add_input_from_path, api, cli):
+    tmp_path = setup_add_input_from_path
+    resolve(api)
+    api.add_response("/api/acquisitions/test/files/nifti.nii.gz", {}, status=404)
+    res = cli.run(
+        f"gear config -i dcm2niix_input=fw://g/p/sub/ses/acq/nifti.nii.gz {tmp_path}"
+    )
+    assert res.exit_code == 1
+
+
 def test_add_config_cant_parse(default_man, cli):
     tmp_path = default_man()
     res = cli.run(f"gear config -c test_input:true {tmp_path}")
@@ -213,3 +280,55 @@ def test_config_validates_and_gets_type_raises(default_man, cli, val, err_str):
     res = cli.run(f"gear config {val} {tmp_path}")
     assert res.exit_code == 1
     assert err_str in res.stderr
+
+
+def test_config_add_destination_from_path(api, cli, default_man):
+    tmp_path = default_man()
+    api.add_response(
+        "/api/resolve",
+        {"path": [{"_id": "test", "container_type": "acquisition"}]},
+        method="POST",
+        status=200,
+    )
+    res = cli.run(f"gear config -d fw://dest {tmp_path}")
+    assert res.exit_code == 0
+    with open(tmp_path / "config.json", "r") as fp:
+        config = json.load(fp)
+        assert config["destination"] == {"id": "test", "type": "acquisition"}
+
+
+def test_config_add_destination_from_path_not_found(api, cli, default_man):
+    tmp_path = default_man()
+    api.add_response(
+        "/api/resolve",
+        {"path": [{"_id": "test", "container_type": "acquisition"}]},
+        method="POST",
+        status=404,
+    )
+    res = cli.run(f"gear config -d fw://dest {tmp_path}")
+    assert res.exit_code == 1
+
+
+def test_config_add_destination_from_id(api, cli, default_man):
+    tmp_path = default_man()
+    api.add_response(
+        "/api/containers/62a37f1c328005456b6c22cb",
+        {"_id": "test", "container_type": "acquisition"},
+        status=200,
+    )
+    res = cli.run(f"gear config -d 62a37f1c328005456b6c22cb {tmp_path}")
+    assert res.exit_code == 0
+    with open(tmp_path / "config.json", "r") as fp:
+        config = json.load(fp)
+        assert config["destination"] == {"id": "test", "type": "acquisition"}
+
+
+def test_config_add_destination_from_id_not_found(api, cli, default_man):
+    tmp_path = default_man()
+    api.add_response(
+        "/api/containers/62a37f1c328005456b6c22cb",
+        {"_id": "test", "container_type": "acquisition"},
+        status=404,
+    )
+    res = cli.run(f"gear config -d 62a37f1c328005456b6c22cb {tmp_path}")
+    assert res.exit_code == 1

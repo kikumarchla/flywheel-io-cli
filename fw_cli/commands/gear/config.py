@@ -3,22 +3,28 @@
 import json
 import logging
 import shutil
+import tempfile
 import textwrap
 import typing as t
 from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config
+from fw_core_client import ClientError, CoreClient, ServerError
+from fw_utils import pluralize
 from rich import print as rprint
 from typer import Argument, Exit, Option
 
 from ...exceptions import Error
+from ...state import get_state
 from ...styles import green, header, red, yellow
-from .utils import validate_config, validate_manifest
+from .utils import ID_REGEX, default_progress_bar, validate_config, validate_manifest
 
 log = logging.getLogger(__name__)
 
+tmpdir = Path(tempfile.gettempdir())
 
-def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protected-access
+
+def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-many-arguments
     path: Path = Argument(
         Path.cwd(),
         help="Path to folder with manifest",
@@ -51,6 +57,12 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         ),
         metavar="<KEY>=<VALUE>",
     ),
+    destination: t.Optional[str] = Option(
+        None,
+        "-d",
+        "--destination",
+        help="Destination for gear run. FW path or ID.",
+    ),
 ) -> None:  # pylint: disable=protected-access
     """Build config.json for local gear running/testing.
 
@@ -69,6 +81,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
     """
     # Gear config create or update
     config = None
+    state = get_state()
     manifest = validate_manifest(path, err=False)
     if create:
         if not manifest:
@@ -100,7 +113,24 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         rprint("Loading config.json")
         config = validate_config(path)
 
+    if destination:
+        # pylint: disable=protected-access
+        if ID_REGEX.match(destination):
+            dest = state.fw.get(f"/api/containers/{destination}")
+        else:
+            dest_path = destination.replace("fw://", "").split("/")
+            try:
+                result = state.fw.post("/resolve", json={"path": dest_path})
+            except (ClientError, ServerError) as e:
+                raise Error("Could not look up destination project") from e
+            dest = result.path[-1]
+        rprint(f"Adding destination id {dest._id} ({dest.container_type})")
+        config.destination = {  # type: ignore
+            "id": dest._id,
+            "type": dest.container_type,
+        }
     if input_items:
+        # pylint: disable=protected-access
         for input_val in input_items:
             try:
                 name, val = input_val.split("=")
@@ -123,6 +153,8 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             if name not in manifest.inputs:
                 rprint(yellow(f"Input '{name}' not in manifest, skipping."))
                 continue
+            if val.startswith("fw://"):
+                val = add_fw_input(state.fw, val)
             rprint(f"Adding input {name} at {str(val)}")
             base = manifest.inputs.get(name, {}).get("base", "file")
             try:
@@ -131,9 +163,10 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
             except ValueError as err:
                 raise Error(str(err))
             populate_input_map(
-                path, val, config.inputs[name]["location"]["path"]  # type: ignore
+                path, str(val), config.inputs[name]["location"]["path"]  # type: ignore
             )
     if config_items:
+        # pylint: disable=protected-access
         conf_update = {}
         for config_val in config_items:
             try:
@@ -166,6 +199,40 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,protect
         write_path = (path / "config.json").resolve()
         config.to_json(write_path)
         rprint(green(f"Config written to {write_path}"))
+
+
+def add_fw_input(client: CoreClient, val: str) -> Path:
+    """Add input from an Fw path.
+
+    Args:
+        client (CoreClient): API client
+        val (str): fw path
+
+    Returns:
+        Path: path to downloaded file
+    """
+    # pylint: disable=protected-access
+    path = val.replace("fw://", "").split("/")
+    result = client.post("/resolve", json={"path": path})
+    file_ = result.path[-1]
+    if file_.container_type != "file":
+        raise Error(f"Path {val} is not a file")
+    parent = result.path[-2]
+    rprint(f"Found Flywheel file {file_.name}")
+    dest_path = tmpdir / "downloads"
+    dest_path.mkdir(exist_ok=True)
+    container = pluralize(parent.container_type)
+    rprint(f"Downloading input to {dest_path / file_.name}")
+    url = f"/{container}/{parent._id}/files/{file_.name}"
+    with default_progress_bar as progress:
+        task_id = progress.add_task(f"Downloading {file_.name}")
+        resp = client.get(url, stream=True)
+        progress.update(task_id, total=int(resp.headers["Content-Length"]))
+        with open(dest_path / file_.name, "wb") as dest_file:
+            for data in resp.iter_content():
+                dest_file.write(data)
+                progress.update(task_id, advance=len(data))
+    return dest_path / file_.name
 
 
 def format_val(name: str, val: t.Dict[str, str]) -> str:
