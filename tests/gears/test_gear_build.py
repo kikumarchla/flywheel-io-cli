@@ -255,3 +255,20 @@ def test_complex_blocklist(default_env, setup_update_env, cli, mocker):
             "FSLDIR": "/usr/share/fsl/5.0",
             "FSLOUTPUTTYPE": "NIFTI_GZ",
         }
+
+
+# Created for bug GEAR-2451
+def test_env_missing_in_manifest(default_env, setup_update_env, cli, mocker):
+    d_patch = mocker.patch.object(docker, "from_env")
+    d_patch.return_value.containers.run.return_value = default_env()
+    tmp_path = setup_update_env()
+    # Before running command, delete environment key from manifest
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        manifest = json.load(fp)
+    del manifest["environment"]
+    with open(tmp_path / "manifest.json", "w", encoding="utf-8") as fp:
+        json.dump(manifest, fp, indent=2)
+    res = cli.run(f"gear build -i PATH -i HOME=no -i PYTHON_VERSION=yes {tmp_path}")
+    # Should still exit with code 0 and success
+    assert res.exit_code == 0
+    assert "Successfully wrote environment" in res.stdout

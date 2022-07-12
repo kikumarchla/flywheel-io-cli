@@ -247,7 +247,7 @@ def handle_env(
             rprint(yellow(f"Could not parse {env}, skipping."))
 
     # If manifest already has some environment keys in it, keep those
-    existing_env = dict(manifest.environment)
+    existing_env = dict(manifest.environment or {})
     existing_env.update(docker_env)
     manifest.manifest["environment"] = existing_env
     if dry_run:
