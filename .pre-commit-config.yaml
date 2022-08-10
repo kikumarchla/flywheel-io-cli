@@ -1,12 +1,20 @@
 repos:
-  - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
-    rev: 9175d35e0bd374113d7643af2494de58a80ed1a7
-    hooks:
-      - id: test:flywheel-lint
-      - id: test:pre-commit:isort
-      - id: test:pre-commit:mypy
-      - id: test:pre-commit:pylint
-      - id: test:pre-commit:pylint-tests
-      - id: test:pre-commit:pytest
-      - id: publish:docker:test
-      - id: publish:pages:test
+- repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
+  rev: FLYW-0-qa-ci-merge
+  hooks:
+  - id: docker_build
+  - id: generate_docs
+    args: [mkdocs, build]
+  - id: markdownlint
+  - id: linkcheck
+  - id: jsonlint
+  - id: yamllint
+  - id: shellcheck
+  - id: hadolint
+  - id: black
+  - id: isort
+  - id: mypy
+  - id: pydocstyle
+  - id: pylint
+  - id: pylint_tests
+  - id: pytest

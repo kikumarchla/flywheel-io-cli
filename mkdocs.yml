@@ -3,39 +3,39 @@ repo_url: https://gitlab.com/flywheel-io/tools/app/cli/
 edit_uri: ""
 site_dir: public
 plugins:
-  - fw-cli-docs
-  - search
-  - minify:
-      minify_html: true
+- fw-cli-docs
+- search
+- minify:
+    minify_html: true
 theme:
   name: material
   favicon: assets/images/trademark.svg
   logo: assets/images/logo.svg
   custom_dir: docs/overrides
   features:
-    - navigation.indexes
-    - content.code.annotate
+  - navigation.indexes
+  - content.code.annotate
   palette:
-    - accent: amber
-      scheme: slate
-      toggle:
-        icon: material/lightbulb-outline
-        name: Switch to light mode
-    - accent: amber
-      scheme: default
-      toggle:
-        icon: material/lightbulb
-        name: Switch to dark mode
+  - accent: amber
+    scheme: slate
+    toggle:
+      icon: material/lightbulb-outline
+      name: Switch to light mode
+  - accent: amber
+    scheme: default
+    toggle:
+      icon: material/lightbulb
+      name: Switch to dark mode
 extra_css:
-  - assets/stylesheets/custom.css
-  - assets/stylesheets/asciinema-player.css
-  - assets/stylesheets/asciinema-theme.css
+- assets/stylesheets/custom.css
+- assets/stylesheets/asciinema-player.css
+- assets/stylesheets/asciinema-theme.css
 extra_javascript:
-  - https://cdn.jsdelivr.net/npm/ansi_up@5.1.0/ansi_up.min.js
-  - assets/javascripts/ansi-renderer.js
-  - assets/javascripts/asciinema-player.js
+- https://cdn.jsdelivr.net/npm/ansi_up@5.1.0/ansi_up.min.js
+- assets/javascripts/ansi-renderer.js
+- assets/javascripts/asciinema-player.js
 markdown_extensions:
-  - pymdownx.highlight
-  - pymdownx.inlinehilite
-  - pymdownx.superfences
-  - pymdownx.snippets
+- pymdownx.highlight
+- pymdownx.inlinehilite
+- pymdownx.superfences
+- pymdownx.snippets

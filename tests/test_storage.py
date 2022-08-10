@@ -16,18 +16,18 @@ STORAGE = {
 }
 
 
-def test_get_storages_empty(cli, api):
+def test_list_storages_empty(cli, api):
     api.add_response("/xfer/storages", {"total": 0, "results": []})
-    result = cli.run("admin storages get")
+    result = cli.run("admin storages list")
     assert result.exit_code == 0
     assert result.stdout == "Nothing to show\n"
 
 
-def test_get_storages(cli, api):
+def test_list_storages(cli, api):
     storage_2 = STORAGE.copy()
     storage_2["label"] = "Storage 2"
     api.add_response("/xfer/storages", {"results": [STORAGE, storage_2]})
-    result = cli.run("admin storages get")
+    result = cli.run("admin storages list")
     assert result.exit_code == 0
     assert result.stdout == (
         "ID                       Type Check   Label     \n"
@@ -36,14 +36,14 @@ def test_get_storages(cli, api):
     )
 
 
-def test_get_storages_pagination(cli, api):
+def test_list_storages_pagination(cli, api):
     def callback():
         if api.request.args.get("after_id") == ID_0:
             return {"results": [STORAGE]}
         return {"results": []}, 200
 
     api.add_callback("/xfer/storages", callback)
-    result = cli.run(f"admin storages get --after-id {ID_0}")
+    result = cli.run(f"admin storages list --after-id {ID_0}")
     assert result.exit_code == 0
     assert result.stdout == (
         "ID                       Type Check   Label   \n"
@@ -51,7 +51,7 @@ def test_get_storages_pagination(cli, api):
     )
 
 
-def test_get_storages_filtering(cli, api):
+def test_list_storages_filtering(cli, api):
     def callback():
         if api.request.args.get("filter") == "config.type==fs,status_check==success":
             return {"results": [STORAGE]}
@@ -59,7 +59,7 @@ def test_get_storages_filtering(cli, api):
 
     api.add_callback("/xfer/storages", callback)
     filters = "--filter config.type==fs --filter status_check==success"
-    result = cli.run(f"admin storages get {filters}")
+    result = cli.run(f"admin storages list {filters}")
     assert result.exit_code == 0
     assert result.stdout == (
         "ID                       Type Check   Label   \n"
@@ -67,14 +67,14 @@ def test_get_storages_filtering(cli, api):
     )
 
 
-def test_get_storages_sorting(cli, api):
+def test_list_storages_sorting(cli, api):
     def callback():
         if api.request.args.get("sort") == "created:desc":
             return {"results": [STORAGE]}
         return {"results": []}, 200
 
     api.add_callback("/xfer/storages", callback)
-    result = cli.run("admin storages get --sort created:desc")
+    result = cli.run("admin storages list --sort created:desc")
     assert result.exit_code == 0
     assert result.stdout == (
         "ID                       Type Check   Label   \n"
@@ -82,18 +82,18 @@ def test_get_storages_sorting(cli, api):
     )
 
 
-def test_get_storages_json_output(cli, api):
+def test_list_storages_json_output(cli, api):
     page = {"count": 1, "total": 2, "after_id": ID_0, "results": [STORAGE]}
     api.add_response("/xfer/storages", page)
-    result = cli.run("admin storages get --output json")
+    result = cli.run("admin storages list --output json")
     assert result.exit_code == 0
     assert_like(page, json.loads(result.stdout))
 
 
-def test_get_storages_yaml_output(cli, api):
+def test_list_storages_yaml_output(cli, api):
     page = {"count": 1, "total": 2, "after_id": ID_0, "results": [STORAGE]}
     api.add_response("/xfer/storages", page)
-    result = cli.run("admin storages get --output yaml")
+    result = cli.run("admin storages list --output yaml")
     assert result.exit_code == 0
     assert_like(page, yaml.safe_load(result.stdout))
 
@@ -116,7 +116,7 @@ def test_get(cli, api):
     )
 
 
-def test_get_sotrage_with_notes(cli, api):
+def test_get_storage_with_notes(cli, api):
     storage = STORAGE.copy()
     storage["notes"] = "some note"
     api.add_response(f"/xfer/storages/{ID_0}", storage)
@@ -131,7 +131,7 @@ def test_get_sotrage_with_notes(cli, api):
     )
 
 
-def test_get_sotrage_with_failed_status_check(cli, api):
+def test_get_storage_with_failed_status_check(cli, api):
     storage = STORAGE.copy()
     storage["status_check"] = "failed"
     storage["status_check_reason"] = "failure reason"

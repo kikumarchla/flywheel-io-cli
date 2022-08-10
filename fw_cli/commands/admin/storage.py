@@ -53,8 +53,8 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     r"""Register a storage for hosted imports and exports.
 
     Examples:
-    fw-beta admin create storage "s3://bucket?access_key_id=...&secret_access_key=..."
-    fw-beta admin create storage "gs://bucket/prefix?service_account_key=~/key.json"
+    fw-beta admin storage create "s3://bucket?access_key_id=...&secret_access_key=..."
+    fw-beta admin storage create "gs://bucket/prefix?service_account_key=~/key.json"
 
     URLs:
     _Type_  _Format_                         _Params_
@@ -98,12 +98,7 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
             live.update(format_storage(storage), refresh=True)
 
 
-def get(  # pylint: disable=too-many-arguments
-    storage_id: t.Optional[str] = Argument(
-        None,
-        metavar="[STORAGE]",
-        help="Storage ID to show the details for",
-    ),
+def list_(
     filters: t.Optional[list[str]] = Option(
         None,
         "--filter",
@@ -127,25 +122,12 @@ def get(  # pylint: disable=too-many-arguments
     ),
     output: OutputFormat = output_arg,
 ) -> None:
-    """List storages or get one by ID.
+    """List storages.
 
     Examples:
-    fw-beta admin get storages --filter status_check=success
-    fw-beta admin get storage <STORAGE>
+    fw-beta admin storages list --filter status_check=success
     """
     fw = get_state().fw
-    if storage_id:
-        try:
-            storage = fw.get(f"/xfer/storages/{storage_id}")
-        except client_errors.NotFound:
-            raise Error("Storage not found") from None
-        if output == OutputFormat.text:
-            rprint(format_storage(storage))
-        elif output == OutputFormat.yaml:
-            autopager(format_yaml(storage))
-        else:
-            autopager(format_json(storage))
-        return
     params: dict = {"limit": limit}
     if filters:
         params["filter"] = ",".join(filters)
@@ -160,6 +142,32 @@ def get(  # pylint: disable=too-many-arguments
         autopager(format_yaml(response))
     else:
         autopager(format_json(response))
+
+
+def get(
+    storage_id: t.Optional[str] = Argument(
+        None,
+        metavar="[STORAGE]",
+        help="Storage ID to show the details for",
+    ),
+    output: OutputFormat = output_arg,
+) -> None:
+    """Get storage by ID.
+
+    Examples:
+    fw-beta admin storage get <STORAGE>
+    """
+    fw = get_state().fw
+    try:
+        storage = fw.get(f"/xfer/storages/{storage_id}")
+    except client_errors.NotFound:
+        raise Error("Storage not found") from None
+    if output == OutputFormat.text:
+        rprint(format_storage(storage))
+    elif output == OutputFormat.yaml:
+        autopager(format_yaml(storage))
+    else:
+        autopager(format_json(storage))
 
 
 def delete(
