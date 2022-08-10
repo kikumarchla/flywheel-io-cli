@@ -7,12 +7,15 @@ from pathlib import Path
 
 import yaml
 from fw_core_client import CoreClient
+from fw_utils import Cached
 from pydantic import BaseModel
 
 from . import __version__
 from .exceptions import Error
 
 log = logging.getLogger(__name__)
+
+RETRY_BACKOFF_FACTOR = 0.1
 
 
 @functools.lru_cache()
@@ -30,7 +33,7 @@ def get_core_client(api_key: str, **kwargs) -> CoreClient:
         client_version=__version__,
         connect_timeout=2.5,
         read_timeout=5.0,
-        retry_backoff_factor=0.1,
+        retry_backoff_factor=RETRY_BACKOFF_FACTOR,
         **kwargs,
     )
 
@@ -51,11 +54,35 @@ class Config(BaseModel):
     profiles: t.List[Profile] = []
 
 
+def get_config(config_file: Path) -> Config:
+    """Return the loaded configuration."""
+    # TODO is_dir, perm, invalid/migrate
+    if not config_file.exists():
+        return Config()
+    with open(config_file, "r", encoding="utf8") as file:
+        return Config(**yaml.safe_load(file))
+
+
+def get_profile(config: Config, profile_name: str) -> Profile:
+    """Return the current profile."""
+    for profile in config.profiles:
+        if profile.name == profile_name:
+            return profile
+    # TODO cover, consider auto-prompting (after adding non-interactive)
+    raise Error("Login required")  # pragma: no cover
+
+
 class State:
     """CLI state."""
 
     profile_name = "default"
     debug = False
+
+    config = Cached(get_config, fork_safe=True)
+    profile = Cached(get_profile, fork_safe=True)
+    user_id = Cached(lambda profile: profile.id, fork_safe=True)
+
+    fw = Cached(lambda profile: get_core_client(api_key=profile.api_key))
 
     def __init__(self):
         """Initialize state."""
@@ -63,15 +90,6 @@ class State:
         self.app_dir = Path(install_dir).expanduser().resolve()
         self.config_file = self.app_dir / "config.yml"
         self.log_file = self.app_dir / "logs/fw.log"
-
-    @functools.cached_property
-    def config(self) -> Config:
-        """Return the loaded configuration."""
-        # TODO is_dir, perm, invalid/migrate
-        if not self.config_file.exists():
-            return Config()
-        with open(self.config_file, "r", encoding="utf8") as file:
-            return Config(**yaml.safe_load(file))
 
     def save_config(self):
         """Save the CLI config to disk."""
@@ -84,23 +102,3 @@ class State:
     def has_profile(self) -> bool:
         """Return True if there is an active profile."""
         return any(prof.name == self.profile_name for prof in self.config.profiles)
-
-    @functools.cached_property
-    def profile(self) -> Profile:
-        """Return the current profile."""
-        for profile in self.config.profiles:
-            if profile.name == self.profile_name:
-                return profile
-        # TODO cover, consider auto-prompting (after adding non-interactive)
-        raise Error("Login required")  # pragma: no cover
-
-    @functools.cached_property
-    def user_id(self) -> str:
-        """Return the current user id."""
-        return self.profile.id
-
-    @functools.cached_property
-    def fw(self) -> CoreClient:
-        """Return Core-API client for the current profile."""
-        # TODO pass in current command context as client_info for usage stats
-        return get_core_client(api_key=self.profile.api_key)

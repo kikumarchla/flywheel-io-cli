@@ -17,7 +17,7 @@ flywheel-gear-toolkit = "^0"
 fw-core-client = "^1.0.0"
 fw-logging = "^1.0.9"
 fw-meta = "^2.0.1"
-fw-utils = "^3.0.0"
+fw-utils = "^4.0.0"
 importlib-metadata = {version = "^4.8.2", python = "<3.8"}
 jinja2 = "^3.0.3"
 memoization = "^0"
@@ -25,7 +25,8 @@ pywin32 = { version="227", platform="win32"}
 pydantic = "^1.6.1"
 pyyaml = "^6.0"
 rich = "^12.2.0"
-typer = {version = "^0", extras = ["all"]}
+# TODO revisit tpyer/click patches and move to typer>=0.6
+typer = {version = "^0, <0.6", extras = ["all"]}
 typing-extensions = "^4.0.0"
 
 [tool.poetry.dev-dependencies]

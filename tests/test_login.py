@@ -1,6 +1,4 @@
 """Test login and logout."""
-from unittest.mock import call
-
 import pytest
 from fw_utils import AttrDict, assert_like
 
@@ -77,8 +75,7 @@ def test_login_with_invalid_api_key_format(cli):
     )
 
 
-def test_login_with_invalid_api_url(cli, mocker):
-    sleep = mocker.patch("time.sleep")
+def test_login_with_invalid_api_url(cli):
     result = cli.run("login --api-key flywheel.test:key")
     assert result.exit_code == 1
     assert result.stderr.endswith(
@@ -88,7 +85,6 @@ def test_login_with_invalid_api_url(cli, mocker):
         "Error: GET https://flywheel.test/api/auth/status - "
         "[Errno 8] nodename nor servname provided, or not known\n"
     )
-    assert sleep.mock_calls == [call(0.2), call(0.4), call(0.8), call(1.6)]
 
 
 def test_login_with_envvar(cli, api):
