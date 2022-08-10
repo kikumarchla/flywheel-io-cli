@@ -2,9 +2,10 @@ repos:
 - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
   rev: FLYW-0-qa-ci-merge
   hooks:
+  - id: poetry_export
   - id: docker_build
   - id: generate_docs
-    args: [mkdocs, build]
+    args: [image_run, mkdocs, build]
   - id: markdownlint
   - id: linkcheck
   - id: jsonlint

@@ -12,18 +12,15 @@ variables:
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
   stage: publish
+  tags: [build-cluster, no-proxy]
   rules:
   - !reference [.rules, publish]
   cache:
   - key: publish
-    paths:
-    - .cache
-    - .venv
+    paths: [.cache]
   - key: $CI_COMMIT_REF_SLUG
-    paths:
-    - dist
+    paths: [dist]
   script:
-  - /qa-ci/scripts/run_job.sh custom publish.sh
+  - /qa-ci/scripts/run_job.sh custom qa_ci_run ./publish.sh
   artifacts:
-    paths:
-    - dist
+    paths: [dist]

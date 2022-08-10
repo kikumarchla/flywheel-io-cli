@@ -81,10 +81,9 @@ $(PYTHON_ARCHIVE):
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
-	poetry export --without-hashes >$(CLI_BUILD_DIR)/requirements.txt
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
-		--platform $(PLATFORM_WHEEL) --requirement $(CLI_BUILD_DIR)/requirements.txt
+		--platform $(PLATFORM_WHEEL) --requirement requirements.txt
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
