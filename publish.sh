@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 test -z "${QA_CI_DEBUG:-}" || set -x
 set -eEuo pipefail
+. /qa-ci/scripts/base.sh
 
 main() {
     make
+    pip show gsutil &>/dev/null || pip install gsutil
     cd dist
     for FILE in $(find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort); do
         FILE_SHA=$FILE.sha256
@@ -13,8 +15,8 @@ main() {
         else
             test -s "/tmp/$FILE_SHA" && ACTION=Overwriting || ACTION=Uploading
             log "$ACTION $FLYWHEEL_DIST_URL/$FILE"
-            gsutil cp "$FILE*" "$FLYWHEEL_DIST"
-            gsutil acl ch -u AllUsers:R "$FLYWHEEL_DIST/$FILE*"
+            gs cp "$FILE*" "$FLYWHEEL_DIST"
+            gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$FILE*"
         fi
     done
     INSTALLERS=${CI_COMMIT_REF_NAME/$CI_DEFAULT_BRANCH/latest}
@@ -26,13 +28,13 @@ main() {
     fi
     for INSTALLER in $INSTALLERS; do
         log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.sh"
-        gsutil cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.sh"
-        gsutil acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.sh"
+        gs cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.sh"
+        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.sh"
     done
 }
 
-gsutil() {
-    poetry run gsutil \
+gs() {
+    gsutil \
       -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS" \
       -h "Cache-Control:no-cache,max-age=0" -m "$@"
 }
