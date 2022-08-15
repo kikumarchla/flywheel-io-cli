@@ -35,7 +35,7 @@ main() {
     PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
     download "python-$PYTHON_VERSION-$PLATFORM.tar.xz"
     create_bin
-    update_profile
+    test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
 }
 
 download() {(
