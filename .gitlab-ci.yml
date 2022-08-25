@@ -1,7 +1,7 @@
 include:
-- project: flywheel-io/tools/etc/qa-ci
-  file: ci/app.yml
-  ref: FLYW-0-qa-ci-merge
+  - project: flywheel-io/tools/etc/qa-ci
+    file: ci/app.yml
+    ref: 279d1e790fab5a70ca4f0035f2b8ee7dcab73dd2
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
@@ -14,13 +14,13 @@ publish:cli:
   stage: publish
   tags: [build-cluster, no-proxy]
   rules:
-  - !reference [.rules, publish]
+    - !reference [.rules, publish]
   cache:
-  - key: publish
-    paths: [.cache]
-  - key: $CI_COMMIT_REF_SLUG
-    paths: [dist]
+    - key: publish
+      paths: [.cache]
+    - key: $CI_COMMIT_REF_SLUG
+      paths: [dist]
   script:
-  - /qa-ci/scripts/run_job.sh custom qa_ci_run ./publish.sh
+    - /qa-ci/scripts/run_job.sh custom qa_ci_run ./publish.sh
   artifacts:
     paths: [dist]
