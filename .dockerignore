@@ -2,5 +2,5 @@
 
 !entrypoint.sh
 !fw_cli
-!poetry.lock
 !pyproject.toml
+!requirements.txt
