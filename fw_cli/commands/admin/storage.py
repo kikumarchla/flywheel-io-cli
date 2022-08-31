@@ -145,9 +145,9 @@ def list_(
 
 
 def get(
-    storage_id: t.Optional[str] = Argument(
-        None,
-        metavar="[STORAGE]",
+    storage_id: str = Argument(
+        ...,
+        metavar="STORAGE",
         help="Storage ID to show the details for",
     ),
     output: OutputFormat = output_arg,

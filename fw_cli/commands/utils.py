@@ -51,10 +51,10 @@ output_arg: OutputFormat = Option(
 
 def format_json(data: dict) -> t.Union[Text, Syntax]:
     """Format dict as json string with colors if terminal."""
-    text = json.dumps(data)
+    text = json.dumps(data, indent=4)
     console = get_console()
     if console.is_terminal:  # pragma: no cover
-        return Syntax(text, "json", theme="ansi_dark", word_wrap=True)
+        return Syntax(text, "json", theme="ansi_dark")
     return Text(text)
 
 
@@ -63,7 +63,7 @@ def format_yaml(data: dict) -> t.Union[Text, Syntax]:
     text = yaml.safe_dump(data)
     console = get_console()
     if console.is_terminal:  # pragma: no cover
-        return Syntax(text, "yaml", theme="ansi_dark", word_wrap=True)
+        return Syntax(text, "yaml", theme="ansi_dark")
     return Text(text)
 
 
