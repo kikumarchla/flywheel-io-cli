@@ -1,7 +1,7 @@
 """Main CLI entrypoint for the top-level fw command."""
 import logging
+import os
 import platform
-import subprocess
 import sys
 import traceback
 
@@ -21,6 +21,7 @@ from .commands.job import job
 from .commands.login import login, logout
 from .commands.ls import ls
 from .commands.todo import cp
+from .commands.update import update
 from .exceptions import Abort, Error, Exit
 from .patch import FWGroup, FWTyper
 from .state import get_state
@@ -36,16 +37,6 @@ def show_version(version_option: bool) -> None:
         return
     rprint(banner)
     raise Exit()
-
-
-# TODO cover after revisiting the installer / updater scripts
-def update_cli(update_option: bool) -> None:  # pragma: no cover
-    """Update the CLI using the install script in a subprocess."""
-    if not update_option:
-        return
-    # TODO switch to stable once new CLI is tagged
-    url = "https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh"
-    raise Exit(subprocess.call(f"curl {url} | bash", shell=True))
 
 
 def global_options(  # pylint: disable=unused-argument, too-many-arguments
@@ -66,15 +57,6 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         show_default=False,
         hidden=True,
         help="Enable logging to stderr",
-    ),
-    update: bool = Option(
-        False,
-        "--update",
-        is_eager=True,
-        callback=update_cli,
-        show_default=False,
-        hidden=True,
-        help="Update the CLI and exit",
     ),
     completion: bool = Option(
         False,
@@ -160,6 +142,8 @@ fw.add_command(export)
 fw.add_command(gear)
 fw.add_command(job)
 fw.add_command(admin)
+# NOTE show the update command only if installed via the install script
+fw.add_command(update, hidden=not bool(os.getenv("FW_CLI_INSTALL_DIR")))
 fw.add_command(logout)
 
 

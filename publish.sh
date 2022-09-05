@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-test -z "${QA_CI_DEBUG:-}" || set -x
 set -eEuo pipefail
-. /qa-ci/scripts/base.sh
+. /qa-ci/scripts/utils.sh
+test -z "${DEBUG:-}" || set -x
 
 main() {
     make
