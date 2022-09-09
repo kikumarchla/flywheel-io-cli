@@ -109,7 +109,10 @@ def lookup_project(path_or_id: str):
 
 def lookup_project_id(proj: str) -> str:
     """Get project ID looking up path if necessary."""
-    resp = lookup_project(proj)
+    try:
+        resp = lookup_project(proj)
+    except ValueError as exc:
+        raise Error(str(exc)) from exc
     if not resp:
         raise Error(
             f"Could not find project with path '{proj}'. "

@@ -57,10 +57,11 @@ omit = ["fw_cli/docs.py", "tests/*"]
 [tool.pytest.ini_options]
 addopts = "--cov-report=term-missing"
 testpaths = ["tests"]
-
-[tool.pylint.similarities]
-ignore-imports = "yes"
-ignore-signatures = "yes"
+filterwarnings = [
+    # TODO fix or ignore current warnings and enable raising on new ones
+    # "error",
+    "ignore:The distutils package is deprecated:DeprecationWarning:docker",
+]
 
 [build-system]
 requires = ["poetry-core>=1.0.8"]

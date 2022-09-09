@@ -1,13 +1,27 @@
 """Import data from a storage to FW."""
 # pylint: disable=unused-argument
+import time
 import typing as t
+from datetime import datetime
+from functools import partial
 
+from fw_utils import AttrDict, hrsize
+from pydantic import BaseModel
+from rich.console import Group
+from rich.live import Live
+from rich.progress_bar import ProgressBar
+from rich.spinner import Spinner
+from rich.table import Table
+from rich.text import Text
 from typer import Argument, Option
 
+from .. import styles
+from ..exceptions import Error
 from ..patch import FWTyper
-from .utils import OutputFormat, output_arg
+from ..state import get_state
+from .utils import ID_RE, OutputFormat, lookup_project_id, output_arg
 
-project_arg: str = Option(
+project_opt: str = Option(
     ...,
     "-p",
     "--project",
@@ -15,7 +29,7 @@ project_arg: str = Option(
     help="Flywheel project to import files to",
 )
 
-storage_arg: str = Option(
+storage_opt: str = Option(
     ...,
     "-s",
     "--storage",
@@ -23,7 +37,7 @@ storage_arg: str = Option(
     help="Storage to import files from",
 )
 
-wait_arg = Option(
+wait_opt = Option(
     False,
     "--wait",
     is_eager=True,
@@ -32,15 +46,45 @@ wait_arg = Option(
 
 
 def run(
-    project: str = project_arg,
-    storage: str = storage_arg,
-    wait: bool = wait_arg,
+    project: str = project_opt,
+    storage: str = storage_opt,
+    label: t.Optional[str] = Option(
+        None,
+        "--label",
+        metavar="TXT",
+        help=r"Label to assign to the import  [default: generated]",
+    ),
+    patterns: t.List[str] = Option(
+        ...,
+        "--meta",
+        metavar="PTRN=TPL",
+        help="Meta extraction pattern",
+    ),
+    wait: bool = wait_opt,
 ) -> None:
-    """Import data from a storage to a project via the connector service.
+    r"""Import data from a storage to a project via the connector service.
 
     Example:
-    fw-beta import run --project fw://group/Project --storage <ID>
+    fw-beta import run --project fw://group/Project --storage <ID> \
+        --meta {sub}/{ses}/{acq}/{file}={filepath}
     """
+    project_id = lookup_project_id(project)
+    if not ID_RE.match(storage):
+        raise Error("Invalid storage id")
+
+    if not label:
+        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        # TODO brainstorm session w/ PO to design default labels
+        label = f"Import - created via CLI at {timestamp}"
+
+    create = ImportCreate(
+        label=label,
+        refs={"project": project_id, "storage": storage},
+        rules=[{"level": "acquisition", "patterns": [p.split("=") for p in patterns]}],
+    )
+    response = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
+    import_id = response["_id"]
+    show_import_progress(import_id, wait=wait)
 
 
 def get(
@@ -49,7 +93,7 @@ def get(
         metavar="IMPORT",
         help="Import ID to show the details for",
     ),
-    wait: bool = wait_arg,
+    wait: bool = wait_opt,
     output: OutputFormat = output_arg,
 ) -> None:
     """Get import by ID.
@@ -74,7 +118,7 @@ def list_(
     limit: int = Option(
         25,
         metavar="INT",
-        help=r"Page limit  \[default: 25]",
+        help=r"Page limit  [default: 25]",
     ),
     output: OutputFormat = output_arg,
 ) -> None:
@@ -91,13 +135,95 @@ def cancel(
         metavar="IMPORT",
         help="Import ID to cancel",
     ),
-    wait: bool = wait_arg,
+    wait: bool = wait_opt,
 ) -> None:
     """Cancel an import by ID.
 
     Examples:
     fw-beta import cancel <ID>
     """
+
+
+# MODELS
+
+
+# TODO move rule related models to fw-meta
+class ImportRule(BaseModel):
+    """Import rule defining what to import and how."""
+
+    level: t.Literal["acquisition"] = "acquisition"
+    patterns: t.List[t.Tuple[str, str]]
+
+
+class Refs(BaseModel):
+    """Import references."""
+
+    project: str
+    storage: str
+
+
+class ImportCreate(BaseModel):
+    """Import create / POST payload schema."""
+
+    label: str
+    refs: Refs
+    rules: t.List[ImportRule]
+
+
+# HELPERS
+
+
+is_final = lambda st: st in {"success", "failed", "canceled"}
+
+
+def show_import_progress(import_id: str, wait: bool = False) -> None:
+    """Display and or wait progress of an import."""
+    get_stats = lambda: get_state().fw.get(f"/xfer/imports/{import_id}")
+    # pylint: disable=duplicate-code
+    def format_lines(stats):
+        yield format_id_line(import_id, stats)
+        yield format_progress_bar_line(stats, wait=wait)
+
+    stats = get_stats()
+    with Live(Group(*format_lines(stats)), refresh_per_second=20) as live:
+        while wait and not is_final(stats.status):  # pragma: no cover
+            time.sleep(1)
+            stats = get_stats()
+            live.update(Group(*format_lines(stats)), refresh=True)
+    if stats.status == "failed":  # pragma: no cover
+        raise Error(stats.status_reason)
+
+
+def format_id_line(import_id: str, stats: AttrDict) -> Text:
+    """Format line with import id."""
+    parts: t.Any = [
+        ("Import", "bold"),
+        (f" {import_id}", "cyan"),
+    ]
+    return Text.assemble(*parts, no_wrap=True)
+
+
+def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
+    """Format line with progress bar."""
+    # pylint: disable=duplicate-code
+    cols: t.Any = []
+    # show spinner if status is not final
+    if wait and not is_final(stats.status):  # pragma: no cover
+        cols.append(Spinner("dots"))
+    # show status
+    cols.append(styles.status(f"{stats.status:<10}"))
+    # TODO implement actual progress bar once the xfer supports it
+    # show progress bar
+    cb, tb = 0, 0
+    pbar = partial(ProgressBar, complete_style="bar.finished")
+    cols.append(pbar(width=40, completed=(cb or 0), total=(tb or 1)))
+    # show completed/total if available
+    if cb is not None and tb is not None:
+        cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
+        cols.append(Text(f"{cb_tb:>10}"))
+    grid = Table.grid(padding=(0, 1))
+    grid.add_row(*cols)
+    return grid
 
 
 import_ = FWTyper(name="import", help=__doc__)
