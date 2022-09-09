@@ -146,7 +146,7 @@ def test_export_raises_with_invalid_filter_filed(cli):
 
 
 def export_post(**kwargs):
-    kwargs.setdefault("label", re.compile(f"Created via CLI at {DT_RE}"))
+    kwargs.setdefault("label", re.compile(f"Export - created via CLI at {DT_RE}"))
     refs = kwargs.setdefault("refs", {})
     refs.setdefault("project", ID_0)
     refs.setdefault("storage", ID_0)

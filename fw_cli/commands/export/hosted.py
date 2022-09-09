@@ -63,7 +63,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         None,
         "--label",
         metavar="TXT",
-        help=r"Label to assign to the export  \[default: generated]",
+        help=r"Label to assign to the export  [default: generated]",
     ),
     level: ExportLevel = args.level_opt,
     include: t.List[str] = args.include_opt,
@@ -128,7 +128,7 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
 
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-        label = f"Created via CLI at {timestamp}"
+        label = f"Export - created via CLI at {timestamp}"
 
     rule = dict(
         level=level,
