@@ -1,6 +1,5 @@
 """Main CLI entrypoint for the top-level fw command."""
 import logging
-import os
 import platform
 import sys
 import traceback
@@ -142,8 +141,7 @@ fw.add_command(export)
 fw.add_command(gear)
 fw.add_command(job)
 fw.add_command(admin)
-# NOTE show the update command only if installed via the install script
-fw.add_command(update, hidden=not bool(os.getenv("FW_CLI_INSTALL_DIR")))
+fw.add_command(update)
 fw.add_command(logout)
 
 

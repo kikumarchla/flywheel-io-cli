@@ -14,7 +14,7 @@ from click import Command, Group
 from fw_utils import inflate_dotdict
 from jinja2 import FileSystemLoader, Template
 
-DIR = Path(__file__).parent
+DIR = Path("docs")
 
 
 class FWCliPlugin(mkdocs.plugins.BasePlugin):
