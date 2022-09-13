@@ -1,6 +1,7 @@
 """Patch Click and Typer for customized help texts."""
 import re
 import webbrowser
+from functools import partial
 from typing import List
 
 import rich
@@ -36,9 +37,11 @@ class FWTyper(typer.Typer):
         kwargs["context_settings"] = {**self.fw_ctx, **ctx}
         if isinstance(cmd, typer.Typer):
             name = kwargs.setdefault("name", cmd.info.name)
-            self.add_typer(cmd, cls=FWGroup, **kwargs)
+            cls = partial(FWGroup, alias_of=kwargs.pop("alias_of", None))
+            self.add_typer(cmd, cls=cls, **kwargs)
         else:
             name = kwargs.setdefault("name", typer.main.get_command_name(cmd.__name__))
+            cls = partial(FWCommand, alias_of=kwargs.pop("alias_of", None))
             self.command(cls=FWCommand, **kwargs)(cmd)
         assert name, f"Cannot get command name for {cmd}"
         self.cmd_names.append(name)
@@ -48,9 +51,11 @@ def open_docs(ctx: Context, _param: Parameter, docs_option: bool) -> None:
     """Callback to open docs link for a specific command."""
     if not docs_option:
         return
-    cmd_path = ctx.command_path.replace(" ", "/")
-    cmd_docs = cmd_path if "/" in cmd_path else ""
-    url = f"{DOCS_URL}/{cmd_docs}"
+    cmd_parts = ctx.command_path.split(" ")
+    alias_of = ctx.command.alias_of  # type: ignore
+    if alias_of:  # pragma: no cover
+        cmd_parts[-1] = alias_of
+    url = f"{DOCS_URL}/{'/'.join(cmd_parts)}"
     rich.print(f"Opening docs in your browser: {url}")
     webbrowser.open(url)
     raise typer.Exit()
@@ -66,8 +71,15 @@ doc_opt = Option(
 )
 
 
-class FWGroup(TyperGroup):
-    """Group with added --docs option."""
+class CommandMixin(Command):
+    """Mixin to add --docs option and alias support."""
+
+    def __init__(self, alias_of: str = None, **kwargs):
+        """Hide the command if an alias."""
+        self.alias_of = alias_of
+        if alias_of:
+            kwargs["hidden"] = True
+        super().__init__(**kwargs)
 
     def get_params(self, ctx: Context) -> List[Parameter]:
         """Add --docs option to commands of this class."""
@@ -75,13 +87,12 @@ class FWGroup(TyperGroup):
         return [*params, doc_opt, help_opt]
 
 
-class FWCommand(TyperCommand):
-    """Command with custom --docs option."""
+class FWGroup(CommandMixin, TyperGroup):
+    """Group with added --docs option and alias support."""
 
-    def get_params(self, ctx: Context) -> List[Parameter]:
-        """Add --docs option to commands of this class."""
-        *params, help_opt = super().get_params(ctx)
-        return [*params, doc_opt, help_opt]
+
+class FWCommand(CommandMixin, TyperCommand):
+    """Command with custom --docs option and alias support."""
 
 
 orig_get_group = typer.main.get_group

@@ -136,7 +136,7 @@ fw.add_command(login)
 fw.add_command(cp, hidden=True)
 fw.add_command(ls)
 fw.add_command(import_, name="import", hidden=True)  # TODO uncomment once ready
-fw.add_command(import_, name="imports", hidden=True)  # alias
+fw.add_command(import_, name="imports", alias_of="import")
 fw.add_command(export)
 fw.add_command(gear)
 fw.add_command(job)

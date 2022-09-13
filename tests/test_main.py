@@ -41,6 +41,7 @@ def test_error_handling(cli, mocker):
 def test_docs(cli, mocker):
     web = mocker.patch("fw_cli.patch.webbrowser")
     res = cli.run("--docs")
-    web.open.assert_called_once_with("https://flywheel-io.gitlab.io/tools/app/cli/")
+    expected = "https://flywheel-io.gitlab.io/tools/app/cli/fw"
+    web.open.assert_called_once_with(expected)
     assert res.exit_code == 0
     assert "Opening docs in your browser" in res.stdout

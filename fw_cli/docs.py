@@ -62,6 +62,9 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
                     md_path.write_text(f"# `{short_cmd_name}`\n\n{{{{usage}}}}\n")
                 # create templated markdowns
                 usages[short_cmd_name] = get_usage(cmd["help"])
+                # exclude from navigation if hidden
+                if cmd["hidden"]:
+                    continue
                 nav_key = cmd["command"].replace(" ", ".")
                 if cmd["type"] == "group":
                     nav_key = f"{nav_key}.{cmd['name']}"
@@ -109,7 +112,7 @@ def get_usage(help_text: str) -> str:
 
 
 def walk_commands(
-    command: Command, ctx: typer.Context = None, prefix: str = ""
+    command: Command, ctx: typer.Context = None, prefix: str = "", hidden: bool = False
 ) -> t.Iterable[dict]:
     """Get all CLI groups/commands."""
     cmd_name = full_cmd_name = t.cast(str, command.name)
@@ -121,9 +124,7 @@ def walk_commands(
         full_cmd_name = f"{prefix} {cmd_name}"
     prefix = full_cmd_name if isinstance(command, Group) else prefix
     path = Path(DIR)
-    # fw-beta is a special case, we want that as our landing page
-    if full_cmd_name != "fw-beta":
-        path = path / Path(*prefix.split())
+    path = path / Path(*prefix.split())
     base_name = "index" if isinstance(command, Group) else cmd_name
     md_path = path / f"{base_name}.md"
 
@@ -132,6 +133,7 @@ def walk_commands(
         name=cmd_name,
         command=full_cmd_name,
         md_path=md_path,
+        hidden=hidden,
         help=command.get_help(ctx),
     )
 
@@ -140,9 +142,11 @@ def walk_commands(
         for sub_cmd_name in group.list_commands(ctx):
             sub_cmd = group.get_command(ctx, sub_cmd_name)
             assert sub_cmd
-            if sub_cmd.hidden:
+            if sub_cmd.alias_of:  # type: ignore
                 continue
-            yield from walk_commands(sub_cmd, ctx=ctx, prefix=full_cmd_name)
+            yield from walk_commands(
+                sub_cmd, ctx=ctx, prefix=full_cmd_name, hidden=hidden or sub_cmd.hidden
+            )
 
 
 def asciinema(path, poster="npt:0:0.1", theme="fw", rows="25", base_url=""):

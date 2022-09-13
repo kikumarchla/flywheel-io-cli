@@ -1,4 +1,4 @@
-:root {
+:root > * {
     --md-primary-fg-color:        #1B68FA;
     --md-primary-fg-color--light: #6f95ff;
     --md-primary-fg-color--dark:  #003fc6;
