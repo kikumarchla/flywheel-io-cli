@@ -11,4 +11,4 @@ storage_cmd.add_command(storage.get)
 storage_cmd.add_command(storage.delete)
 
 admin.add_command(storage_cmd, name="storage")
-admin.add_command(storage_cmd, name="storages", hidden=True)
+admin.add_command(storage_cmd, name="storages", alias_of="storage")

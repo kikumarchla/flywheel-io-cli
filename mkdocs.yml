@@ -7,6 +7,9 @@ plugins:
   - search
   - minify:
       minify_html: true
+  - redirects:
+      redirect_maps:
+        "index.md": "fw-beta/index.md"
 theme:
   name: material
   favicon: assets/images/trademark.svg
