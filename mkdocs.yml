@@ -2,6 +2,7 @@ site_name: CLI (beta)
 repo_url: https://gitlab.com/flywheel-io/tools/app/cli/
 edit_uri: ""
 site_dir: public
+site_url: https://flywheel-io.gitlab.io/tools/app/cli
 plugins:
   - fw-cli-docs
   - search
