@@ -23,7 +23,7 @@ memoization = "^0"
 pydantic = "^1.6.1"
 pyyaml = "^6.0"
 rich = "^12.2.0"
-# TODO revisit tpyer/click patches and move to typer>=0.6
+# TODO revisit typer/click patches and move to typer>=0.6
 typer = {version = "^0, <0.6", extras = ["all"]}
 typing-extensions = "^4.0.0"
 

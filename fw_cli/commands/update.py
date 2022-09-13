@@ -1,16 +1,36 @@
-"""Update the CLI itself."""
+"""Update the CLI."""
+import os
+import re
 import subprocess
 
+from rich import print as rprint
 from typer import Argument
 
-from ..exceptions import Exit
+from ..exceptions import Error, Exit
+
+FW_DIST = "https://storage.googleapis.com/flywheel-dist"
 
 
-# TODO cover with tests
-# TODO enable update if installed via pip
 def update(
     version: str = Argument("stable", metavar="[VERSION]", help="Version to update to"),
 ) -> None:  # pragma: no cover
-    """Update the CLI using the install script in a subprocess."""
-    url = f"https://storage.googleapis.com/flywheel-dist/fw-cli/{version}/install.sh"
-    raise Exit(subprocess.call(f"curl {url} | bash", shell=True))
+    """Update the CLI."""
+    # detect the original installation method and use the same to update
+    if os.getenv("FW_CLI_INSTALL_DIR"):
+        # installed via the recommended script which sets the install dir
+        rprint(f"Updating CLI to {version} using install.sh")
+        install_sh = f"{FW_DIST}/fw-cli/{version}/install.sh"
+        raise Exit(subprocess.call(f"curl {install_sh} | bash", shell=True))
+    # TODO consistently rename and enable pypi publishing (git=pypi=docker=fw-cli)
+    if "/site-packages/" in __file__:
+        # installed via pip from pypi
+        rprint(f"Updating CLI to {version} using pip")
+        if version == "stable":
+            spec = ""
+        elif re.match(r"\d+\.\d+\.\d+", version):
+            spec = f"=={version}"
+        else:
+            raise Error(f"Only SemVer versions supported via pip (got {version})")
+        raise Exit(subprocess.call(f"pip install --update fw-cli{spec}"))
+    # installed via poetry from a local git clone
+    raise Error("Cannot update local poetry install")
