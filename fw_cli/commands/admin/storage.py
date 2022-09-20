@@ -90,9 +90,8 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     fw = get_state().fw
     storage = fw.post("/xfer/storages", json=payload)
     text = format_storage(storage)
-    with Live(text, auto_refresh=False) as live:
-        status_check = storage.status_check
-        while wait and not status_check in {"success", "failed"}:  # pragma: no cover
+    with Live(text, auto_refresh=False) as live:  # pragma: no cover
+        while wait and not storage.status_check in {"success", "failed"}:
             time.sleep(1)
             storage = fw.get(f"/xfer/storages/{storage['_id']}")
             live.update(format_storage(storage), refresh=True)
