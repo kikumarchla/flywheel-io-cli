@@ -37,6 +37,13 @@ storage_opt: str = Option(
     help="Storage to import files from",
 )
 
+dry_run_opt: bool = Option(  # pylint: disable=duplicate-code
+    False,
+    "--dry-run",
+    show_default=False,
+    help="Process files without actually transferring them",
+)
+
 wait_opt = Option(
     False,
     "--wait",
@@ -45,7 +52,7 @@ wait_opt = Option(
 )
 
 
-def run(
+def run(  # pylint: disable=too-many-arguments
     project: str = project_opt,
     storage: str = storage_opt,
     label: t.Optional[str] = Option(
@@ -60,6 +67,7 @@ def run(
         metavar="PTRN=TPL",
         help="Meta extraction pattern",
     ),
+    dry_run: bool = dry_run_opt,
     wait: bool = wait_opt,
 ) -> None:
     r"""Import data from a storage to a project via the connector service.
@@ -81,6 +89,7 @@ def run(
         label=label,
         refs={"project": project_id, "storage": storage},
         rules=[{"level": "acquisition", "patterns": [p.split("=") for p in patterns]}],
+        dry_run=dry_run,
     )
     response = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     import_id = response["_id"]
@@ -168,6 +177,7 @@ class ImportCreate(BaseModel):
     label: str
     refs: Refs
     rules: t.List[ImportRule]
+    dry_run: bool
 
 
 # HELPERS
@@ -200,6 +210,8 @@ def format_id_line(import_id: str, stats: AttrDict) -> Text:
         ("Import", "bold"),
         (f" {import_id}", "cyan"),
     ]
+    if stats.get("stage"):
+        parts.append(f" - {stats.stage.replace('_', ' ')} ...")
     return Text.assemble(*parts, no_wrap=True)
 
 
@@ -214,7 +226,8 @@ def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
     cols.append(styles.status(f"{stats.status:<10}"))
     # TODO implement actual progress bar once the xfer supports it
     # show progress bar
-    cb, tb = 0, 0
+    progress = stats.get("progress", {})
+    cb, tb = progress.get("completed_bytes"), progress.get("total_bytes")
     pbar = partial(ProgressBar, complete_style="bar.finished")
     cols.append(pbar(width=40, completed=(cb or 0), total=(tb or 1)))
     # show completed/total if available

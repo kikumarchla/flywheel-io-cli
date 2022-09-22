@@ -11,7 +11,8 @@ P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000002"
 PRJ = {"_id": P_ID, "label": "Project"}
-IMP = {"_id": I_ID, "label": "Import", "status": "running"}
+PRG = {"completed_bytes": 5, "total_bytes": 10}
+IMP = {"_id": I_ID, "label": "Import", "status": "running", "progress": PRG}
 META = "{sub}/{ses}/{acq}/{file}={filepath}"
 
 
@@ -48,6 +49,14 @@ def test_import_with_defaults(cli, api):
     assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
 
 
+def test_import_with_stage(cli, api):
+    import_ = {"stage": "processing", **IMP}
+    api.add_response(f"/xfer/imports/{I_ID}", import_)
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
+    assert result.exit_code == 0
+    assert result.stdout == f"{expected_output(import_)}"
+
+
 # HELPERS
 
 
@@ -65,7 +74,11 @@ def import_post(**kwargs):
 def expected_output(stats):
     stats = attrify(stats)
     id_line_parts = [f"Import {stats['_id']}"]
-    cb, tb = 0, 0
+    stage = stats.get("stage")
+    if stage:
+        id_line_parts.append(f"- {stage.replace('_', ' ')} ...")
+    progress = stats.get("progress", {})
+    cb, tb = progress.get("completed_bytes"), progress.get("total_bytes")
     c_bar = int((40 / (tb or 1)) * (cb or 0))
     pbar_parts = [f"{stats.status:<10}", f"{'━'*c_bar:<40}"]
     if cb is not None and tb is not None:
