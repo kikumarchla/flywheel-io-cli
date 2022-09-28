@@ -21,29 +21,6 @@ from ..patch import FWTyper
 from ..state import get_state
 from .utils import ID_RE, OutputFormat, lookup_project_id, output_arg
 
-project_opt: str = Option(
-    ...,
-    "-p",
-    "--project",
-    metavar="PRJ",
-    help="Flywheel project to import files to",
-)
-
-storage_opt: str = Option(
-    ...,
-    "-s",
-    "--storage",
-    metavar="ID",
-    help="Storage to import files from",
-)
-
-dry_run_opt: bool = Option(  # pylint: disable=duplicate-code
-    False,
-    "--dry-run",
-    show_default=False,
-    help="Process files without actually transferring them",
-)
-
 wait_opt = Option(
     False,
     "--wait",
@@ -53,8 +30,20 @@ wait_opt = Option(
 
 
 def run(  # pylint: disable=too-many-arguments
-    project: str = project_opt,
-    storage: str = storage_opt,
+    project: str = Option(
+        ...,
+        "-p",
+        "--project",
+        metavar="PRJ",
+        help="Flywheel project to import files to",
+    ),
+    storage: str = Option(
+        ...,
+        "-s",
+        "--storage",
+        metavar="ID",
+        help="Storage to import files from",
+    ),
     label: t.Optional[str] = Option(
         None,
         "--label",
@@ -67,7 +56,18 @@ def run(  # pylint: disable=too-many-arguments
         metavar="PTRN=TPL",
         help="Meta extraction pattern",
     ),
-    dry_run: bool = dry_run_opt,
+    dry_run: bool = Option(
+        False,
+        "--dry-run",
+        show_default=False,
+        help="Process files without actually transferring them",
+    ),
+    limit: t.Optional[int] = Option(
+        None,
+        "--limit",
+        metavar="N",
+        help=f"Process max {styles.cyan('N')} files and skip the rest",
+    ),
     wait: bool = wait_opt,
 ) -> None:
     r"""Import data from a storage to a project via the connector service.
@@ -90,6 +90,7 @@ def run(  # pylint: disable=too-many-arguments
         refs={"project": project_id, "storage": storage},
         rules=[{"level": "acquisition", "patterns": [p.split("=") for p in patterns]}],
         dry_run=dry_run,
+        limit=limit,
     )
     response = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     import_id = response["_id"]
@@ -178,6 +179,7 @@ class ImportCreate(BaseModel):
     refs: Refs
     rules: t.List[ImportRule]
     dry_run: bool
+    limit: t.Optional[int]
 
 
 # HELPERS
