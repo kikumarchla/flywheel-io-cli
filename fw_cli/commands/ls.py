@@ -101,7 +101,7 @@ def resolve(path: t.List[str], exhaustive: bool = False) -> t.List[Node]:
     """Return list of nodes from the resolve response."""
     state = get_state()
     result = state.fw.post(
-        "/resolve", json={"path": path}, params={"exhaustive": exhaustive}
+        "/api/resolve", json={"path": path}, params={"exhaustive": exhaustive}
     )
     project = result.path[1] if len(result.path) > 1 else None
     name_keys = {"group": "_id", "file": "name"}
@@ -150,7 +150,7 @@ def get_rwd_perms(child, perm) -> Permissions:
 @cached
 def get_actions(role_id: str) -> t.Set[str]:
     """Return the set of actions for the given role."""
-    return set(get_state().fw.get(f"/roles/{role_id}").actions)
+    return set(get_state().fw.get(f"/api/roles/{role_id}").actions)
 
 
 # FORMAT

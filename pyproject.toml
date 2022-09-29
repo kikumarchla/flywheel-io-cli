@@ -8,16 +8,15 @@ repository = "https://gitlab.com/flywheel-io/tools/app/cli"
 documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 
 [tool.poetry.dependencies]
-python = "^3.7"
+python = "^3.8"
 
 docker = "^5.0.2"
 dockerpty = "^0"
 flywheel-gear-toolkit = "^0"
-fw-core-client = "^1.0.0"
+fw-client = "^0"
 fw-logging = "^1.0.9"
 fw-meta = "^2.0.1"
 fw-utils = "^4.0.0"
-importlib-metadata = {version = "^4.8.2", python = "<3.8"}
 jinja2 = "^3.0.3"
 memoization = "^0"
 pydantic = "^1.6.1"

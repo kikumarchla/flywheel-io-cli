@@ -5,7 +5,7 @@ from typer import Context, Exit, Option
 
 from .. import ENV_PREFIX
 from ..exceptions import Error
-from ..state import Profile, get_core_client, get_state
+from ..state import Profile, get_fw_client, get_state
 from ..styles import cyan
 
 
@@ -73,11 +73,11 @@ def login(
     state = get_state()
     # TODO 400 500 connection
     try:
-        fw = get_core_client(api_key=api_key)
+        fw = get_fw_client(api_key=api_key)
     except ValidationError as exc:
         raise Error("Invalid API key format - expected <site>:<key>") from exc
-    fw = get_core_client(api_key=api_key)
-    auth_status = fw.get("/auth/status")
+    fw = get_fw_client(api_key=api_key)
+    auth_status = fw.get("/api/auth/status")
     profile = Profile(
         name=state.profile_name,
         api_key=api_key,

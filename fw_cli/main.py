@@ -5,7 +5,7 @@ import sys
 import traceback
 
 from click import ClickException
-from fw_core_client import errors
+from fw_client import errors
 from fw_logging import setup_logging
 from rich import print as rprint
 from typer import Option

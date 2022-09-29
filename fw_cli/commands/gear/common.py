@@ -4,7 +4,7 @@ import typing as t
 from pathlib import Path
 
 import typer
-from fw_core_client import ClientError, ServerError
+from fw_client import ClientError, ServerError
 from rich import print as rprint
 from rich.prompt import Prompt
 

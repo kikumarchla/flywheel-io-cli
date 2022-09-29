@@ -4,7 +4,7 @@ import typing as t
 from pathlib import Path
 
 import docker
-from fw_core_client import ClientError, CoreClient, ServerError
+from fw_client import ClientError, FWClient, ServerError
 from rich import print as rprint
 from typer import Argument, Exit, Option, prompt
 
@@ -67,12 +67,12 @@ def gear_upload(
     add_gear(state.fw, src_image, gear_doc, debug=state.debug)
     # TODO: Add mechanism to upload to multiple sites.
     # for api_key in key:
-    #    fw = get_core_client(api_key)
+    #    fw = get_fw_client(api_key)
     #    add_gear(fw, profile, src_image, gear_doc)
 
 
 def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
-    fw: CoreClient,
+    fw: FWClient,
     src_image: str,
     gear_doc: t.Dict,
     debug: bool = False,
@@ -117,7 +117,7 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
     # 3: Get permission to push
     _print("Getting permission to push image...")
     try:
-        ticket = fw.post("/gears/prepare-add", json=gear_doc)
+        ticket = fw.post("/api/gears/prepare-add", json=gear_doc)
     except (ServerError, ClientError) as exc:
         if exc.response.status_code == 409:
             _print("Gear already exists")
@@ -141,7 +141,7 @@ def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
     # 5: Register gear
     _print("Registering gear on server...")
     res = fw.post(
-        "/gears/save",
+        "/api/gears/save",
         json={
             "ticket": ticket["ticket"],  # type: ignore
             "repo": gear_name,

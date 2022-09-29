@@ -4,7 +4,7 @@ import typing as t
 from datetime import timedelta
 
 from dateutil import parser
-from fw_core_client import CoreClient
+from fw_client import FWClient
 from fw_http_client.errors import ClientError, ServerError
 from rich.console import Console
 from rich.table import Column, Table
@@ -154,7 +154,7 @@ def job_table(jobs: t.List[dict], fields) -> Table:
 
 
 def build_filter(
-    fw: CoreClient,
+    fw: FWClient,
     name: t.List[str],
     user: t.List[str],
     state: t.List[str],
@@ -162,7 +162,7 @@ def build_filter(
 ) -> str:
     """Build filter from user input."""
     if any(len(v) > 1 for v in [name, user, state, project]):
-        major, minor, *_ = fw.api_version.split(".")  # type: ignore
+        major, minor, *_ = fw.core_version.split(".")  # type: ignore
         # Only 16.5 and up supports this
         if (int(major) < 16) or (int(major) == 16 and int(minor) < 5):
             raise Error("Multiple values per filter not supported on Flywheel <16.5.0")

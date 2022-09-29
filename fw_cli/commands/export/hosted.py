@@ -4,7 +4,7 @@ import typing as t
 from datetime import datetime
 from functools import partial
 
-from fw_core_client import errors as client_errors
+from fw_client import errors as client_errors
 from fw_meta.exports import ExportLevel
 from fw_utils import AttrDict, hrsize, hrtime
 from rich import print as rprint
@@ -160,12 +160,16 @@ def hosted(  # pylint: disable=too-many-arguments,unused-argument,too-many-local
         )
 
 
-is_final = lambda st: st in {"success", "failed", "canceled"}
+def is_final(status: str) -> bool:
+    """Return True IFF the given status is terminal."""
+    return status in {"success", "failed", "canceled"}  # pragma: no cover
 
 
 def show_export_progress(export_id: str, wait: bool = False) -> None:
     """Display and or wait progress of an export."""
-    get_stats = lambda: get_state().fw.get(f"/xfer/exports/{export_id}/stats")
+
+    def get_stats():
+        return get_state().fw.get(f"/xfer/exports/{export_id}/stats")
 
     def format_lines(stats):
         yield format_id_line(export_id, stats)

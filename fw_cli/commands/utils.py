@@ -9,7 +9,7 @@ from itertools import chain, islice
 from shutil import get_terminal_size
 
 import yaml
-from fw_core_client import ClientError
+from fw_client import ClientError
 from fw_utils import AttrDict
 from rich import get_console
 from rich import print as rprint
@@ -95,7 +95,7 @@ def lookup_project(path_or_id: str):
     path = split_path(path_or_id)
     if len(path) == 1 and ID_RE.match(path[0]):
         try:
-            response = get_state().fw.get(f"/projects/{path[0]}")
+            response = get_state().fw.get(f"/api/projects/{path[0]}")
         except ClientError as exc:
             if exc.status_code == 404:
                 return None
@@ -127,7 +127,7 @@ def lookup(path: FWPath) -> t.Optional[Node]:
     """Return nodes resolved for the given path."""
     path = split_path(path) if isinstance(path, str) else path  # type: ignore
     try:
-        response = get_state().fw.post("/lookup", json={"path": path})
+        response = get_state().fw.post("/api/lookup", json={"path": path})
     except ClientError as exc:  # pragma: no cover
         if exc.status_code == 404:
             return None
@@ -138,7 +138,7 @@ def lookup(path: FWPath) -> t.Optional[Node]:
 def resolve(path: t.List[str]) -> t.List[Node]:  # pragma: no cover
     """Return list of (child) nodes resolved for the given path."""
     # TODO handle 404 as []?
-    response = get_state().fw.post("/resolve", json={"path": path})
+    response = get_state().fw.post("/api/resolve", json={"path": path})
     return sorted(Node(child) for child in response.children)
 
 

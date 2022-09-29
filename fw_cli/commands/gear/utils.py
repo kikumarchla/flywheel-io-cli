@@ -12,7 +12,7 @@ from docker.errors import ImageLoadError, ImageNotFound
 from docker.models.containers import Container
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
-from fw_core_client import ClientError, CoreClient, ServerError
+from fw_client import ClientError, FWClient, ServerError
 from gears.generator import get_master_schema
 from rich import print as rprint
 from rich.live import Live
@@ -272,7 +272,7 @@ def parse_gear_name_or_id(
 
 
 def gear_dict_from_names_or_ids(
-    names_or_ids: t.List[str], fw: CoreClient, **kwargs
+    names_or_ids: t.List[str], fw: FWClient, **kwargs
 ) -> t.Dict:
     """Helper to get gear dictionary from names or ids."""
     names, ids = parse_gear_name_or_id(names_or_ids)
@@ -283,7 +283,7 @@ def gear_dict_from_names_or_ids(
     return gear_dict
 
 
-def get_gears_by_filter(filter_: str, fw: CoreClient, **kwargs):
+def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
     """Get all gears matching a name and optional version."""
     params: t.Dict[str, t.Any] = dict(
         all_versions=True,
@@ -292,7 +292,7 @@ def get_gears_by_filter(filter_: str, fw: CoreClient, **kwargs):
     params.update(kwargs)
     if filter_:
         params["filter"] = filter_
-    res = fw.get("/gears", params=params)
+    res = fw.get("/api/gears", params=params)
     gear_dict = []
     for g in res:
         enabled = not g.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
@@ -308,9 +308,9 @@ def get_gears_by_filter(filter_: str, fw: CoreClient, **kwargs):
     return gear_dict
 
 
-def get_gear_by_id(id_: str, fw: CoreClient):
+def get_gear_by_id(id_: str, fw: FWClient):
     """Get a single gear by id."""
-    res = fw.get(f"/gears/{id_}")
+    res = fw.get(f"/api/gears/{id_}")
     enabled = not res.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
     return {
         "id": res._id,  # pylint: disable=protected-access
@@ -321,9 +321,7 @@ def get_gear_by_id(id_: str, fw: CoreClient):
     }
 
 
-def gears_dict(
-    names: t.List[str], ids: t.List[str], fw: CoreClient, **kwargs
-) -> t.Dict:
+def gears_dict(names: t.List[str], ids: t.List[str], fw: FWClient, **kwargs) -> t.Dict:
     """Create a list of gear dictionaries from names or ids.
 
     Returns:
