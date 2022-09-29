@@ -5,7 +5,7 @@ import typing as t
 from datetime import datetime
 from pathlib import Path
 
-from fw_core_client import errors as client_errors
+from fw_client import errors as client_errors
 from rich import print as rprint
 from rich.live import Live
 from rich.table import Table

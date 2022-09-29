@@ -9,7 +9,7 @@ import typing as t
 from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config
-from fw_core_client import ClientError, CoreClient, ServerError
+from fw_client import ClientError, FWClient, ServerError
 from fw_utils import pluralize
 from rich import print as rprint
 from typer import Argument, Exit, Option
@@ -120,7 +120,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-man
         else:
             dest_path = destination.replace("fw://", "").split("/")
             try:
-                result = state.fw.post("/resolve", json={"path": dest_path})
+                result = state.fw.post("/api/resolve", json={"path": dest_path})
             except (ClientError, ServerError) as e:
                 raise Error("Could not look up destination project") from e
             dest = result.path[-1]
@@ -201,11 +201,11 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-man
         rprint(green(f"Config written to {write_path}"))
 
 
-def add_fw_input(client: CoreClient, val: str) -> Path:
+def add_fw_input(client: FWClient, val: str) -> Path:
     """Add input from an Fw path.
 
     Args:
-        client (CoreClient): API client
+        client (FWClient): API client
         val (str): fw path
 
     Returns:
@@ -213,7 +213,7 @@ def add_fw_input(client: CoreClient, val: str) -> Path:
     """
     # pylint: disable=protected-access
     path = val.replace("fw://", "").split("/")
-    result = client.post("/resolve", json={"path": path})
+    result = client.post("/api/resolve", json={"path": path})
     file_ = result.path[-1]
     if file_.container_type != "file":
         raise Error(f"Path {val} is not a file")
@@ -223,7 +223,7 @@ def add_fw_input(client: CoreClient, val: str) -> Path:
     dest_path.mkdir(exist_ok=True)
     container = pluralize(parent.container_type)
     rprint(f"Downloading input to {dest_path / file_.name}")
-    url = f"/{container}/{parent._id}/files/{file_.name}"
+    url = f"/api/{container}/{parent._id}/files/{file_.name}"
     with default_progress_bar as progress:
         task_id = progress.add_task(f"Downloading {file_.name}")
         resp = client.get(url, stream=True)

@@ -2,6 +2,7 @@
 import os
 import shlex
 import shutil
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -11,10 +12,10 @@ from typer.testing import CliRunner
 
 import fw_cli.state
 from fw_cli.main import fw
-from fw_cli.state import get_state
+from fw_cli.state import get_fw_client, get_state
 
 pytest_plugins = "fw_http_testserver"
-assets = Path(__file__).parents[0] / "assets"
+assets = Path(__file__).parent / "assets"
 # patch retry backoff to avoid hanging tests
 fw_cli.state.RETRY_BACKOFF_FACTOR = 0
 
@@ -70,6 +71,7 @@ def config(cli, api):
         "is_drone": False,
     }
     cli.set_config({"profiles": [profile]})
+    fw_cli.state.get_fw_client = partial(get_fw_client, xfer_url=api.url)
 
 
 @pytest.fixture

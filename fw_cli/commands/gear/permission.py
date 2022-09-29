@@ -3,7 +3,7 @@ import logging
 import re
 import typing as t
 
-from fw_core_client import ClientError, CoreClient, ServerError
+from fw_client import ClientError, FWClient, ServerError
 from pydantic import BaseModel
 from rich import box
 from rich import print as rprint
@@ -81,7 +81,7 @@ def permission(  # pylint: disable=too-many-arguments,too-many-locals
         raise Error(f"Could not update gear permissions: {repr(e)}") from e
 
 
-def parse_input(type_: str, val: str, fw: CoreClient) -> str:
+def parse_input(type_: str, val: str, fw: FWClient) -> str:
     """Parse a given permission input."""
     if type_ != "projects" or re.match(r"^[0-9a-fA-F]{24}$", val):
         return val
@@ -101,7 +101,7 @@ def parse_input(type_: str, val: str, fw: CoreClient) -> str:
         raise Error(f"Error looking up project: {repr(e)}") from e
 
 
-def render_gear_permissions(name: str, perms: GearPermissions, fw: CoreClient) -> None:
+def render_gear_permissions(name: str, perms: GearPermissions, fw: FWClient) -> None:
     """Render a gear series."""
     main_table = Table(title=f"{name} can run for: ", box=box.SIMPLE)
     # Create a column and sub-table for each permission type

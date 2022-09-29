@@ -17,6 +17,9 @@ completion_init()
 
 DOCS_URL = "https://flywheel-io.gitlab.io/tools/app/cli"
 
+# TODO rework patching (consider more subclassing) after updating typer
+# pylint: disable=unnecessary-lambda-assignment
+
 
 class FWTyper(typer.Typer):
     """Customized Typer with ctx settings and helper methods."""

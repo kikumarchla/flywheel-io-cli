@@ -7,14 +7,14 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import docker
-from fw_core_client import CoreClient
+from fw_client import FWClient
 from rich import print as rprint
 from rich.console import Console
 from rich.prompt import Prompt
 from typer import Argument, Exit, Option
 
 from ...exceptions import Error
-from ...state import State, get_core_client, get_state
+from ...state import State, get_fw_client, get_state
 from .common import parse_to_handle
 from .upload import add_gear
 from .utils import (
@@ -86,7 +86,7 @@ def export_gear(  # pylint: disable=too-many-locals
                 f"Could not find profile {dest}. "
                 f"Please login using `--profile {dest}`"
             )
-        fw = get_core_client(api_key=profile.api_key)
+        fw = get_fw_client(api_key=profile.api_key)
     gear_dict, idx_list, to_handle_export = get_and_render_gears(
         state, names_or_ids, all_versions
     )
@@ -139,7 +139,7 @@ def export_gear(  # pylint: disable=too-many-locals
 
 
 def get_gear(
-    fw: CoreClient,
+    fw: FWClient,
     gear: t.Dict,
     progress: t.Optional[ProgressWithHeader] = None,
     debug: bool = False,
@@ -158,7 +158,7 @@ def get_gear(
         rprint(f"[bold]({gear_tag})[/bold] {msg}")
 
     _print("Downloading manifest")
-    gear_doc = fw.get(f"/gears/{gear['id']}")
+    gear_doc = fw.get(f"/api/gears/{gear['id']}")
     manifest = gear_doc.gear
     d_client = docker.from_env()
     _print("Downloading image")

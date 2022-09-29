@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 import docker
 from flywheel_gear_toolkit.utils.manifest import Manifest
-from fw_core_client import ClientError, CoreClient, ServerError
+from fw_client import ClientError, FWClient, ServerError
 from fw_utils.formatters import pluralize
 from rich import print as rprint
 from rich.progress import Progress, TaskID
@@ -39,7 +39,7 @@ def job_pull(  # pylint: disable=too-many-locals
 
     rprint(f"Getting job {job_id}")
     # Get the job
-    job = state.fw.get(f"/jobs/{job_id}")
+    job = state.fw.get(f"/api/jobs/{job_id}")
 
     # Build the output directories
     gear = job.gear_info  # type: ignore
@@ -100,9 +100,9 @@ def job_pull(  # pylint: disable=too-many-locals
             _ = get_gear(state.fw, gear, debug=state.debug)
 
 
-def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:
+def pull_config(client: FWClient, job: Any, root_dir: Path) -> Manifest:
     """Creates config.json, manifest.json and saves it at `root_dir`."""
-    gear = dict(client.get(f"/gears/{job.gear_id}").gear)  # type: ignore
+    gear = dict(client.get(f"/api/gears/{job.gear_id}").gear)  # type: ignore
     attempt_to_correct_manifest(gear)
 
     # Dump to config file
@@ -116,7 +116,7 @@ def pull_config(client: CoreClient, job: Any, root_dir: Path) -> Manifest:
 
 
 def pull_input(  # pylint: disable=too-many-locals
-    client: CoreClient,
+    client: FWClient,
     i_file: Dict[str, Any],
     dest: Path,
     progress: Progress,
@@ -128,7 +128,7 @@ def pull_input(  # pylint: disable=too-many-locals
     parent_type = i_file["hierarchy"]["type"]
     version = i_file.get("object", {}).get("version")
     container = pluralize(parent_type)
-    url = f"/{container}/{parent_id}/files/{filename}"
+    url = f"/api/{container}/{parent_id}/files/{filename}"
     params = {"version": int(version)} if version else {}
     try:
         resp = client.get(url, params=params, stream=True)

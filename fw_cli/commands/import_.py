@@ -185,12 +185,17 @@ class ImportCreate(BaseModel):
 # HELPERS
 
 
-is_final = lambda st: st in {"success", "failed", "canceled"}
+def is_final(status: str) -> bool:
+    """Return True IFF the given status is terminal."""
+    return status in {"success", "failed", "canceled"}  # pragma: no cover
 
 
 def show_import_progress(import_id: str, wait: bool = False) -> None:
     """Display and or wait progress of an import."""
-    get_stats = lambda: get_state().fw.get(f"/xfer/imports/{import_id}")
+
+    def get_stats():
+        return get_state().fw.get(f"/xfer/imports/{import_id}")
+
     # pylint: disable=duplicate-code
     def format_lines(stats):
         yield format_id_line(import_id, stats)

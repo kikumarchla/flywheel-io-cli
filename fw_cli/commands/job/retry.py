@@ -2,7 +2,7 @@
 import logging
 import typing as t
 
-from fw_core_client import ClientError, ServerError
+from fw_client import ClientError, ServerError
 from rich import print as rprint
 from typer import Argument, Option, confirm
 
@@ -26,7 +26,7 @@ def job_retry(
     """Retry a job, creating a new job if it has already been retried."""
     state = get_state()
     try:
-        j_id = state.fw.post(f"/jobs/{job_id}/retry")
+        j_id = state.fw.post(f"/api/jobs/{job_id}/retry")
         rprint(f"Job {job_id} retried with job id: {j_id.id}")
         return
     except (ClientError, ServerError) as exc:
@@ -41,7 +41,7 @@ def job_retry(
     else:
         proceed = confirm(msg + "create a new job with identical configuration?")
     if proceed:
-        job = state.fw.get(f"/jobs/{job_id}")
+        job = state.fw.get(f"/api/jobs/{job_id}")
         data = {
             "attempt": job.attempt + 1,
             "batch": job.batch,
@@ -60,7 +60,7 @@ def job_retry(
             data["destination"] = find_parent_for_analysis(job)
         else:
             data["destination"] = job.destination
-        resp = state.fw.post("/jobs/add", json=data)
+        resp = state.fw.post("/api/jobs/add", json=data)
         rprint(f"Job successfully retried with id {resp['_id']}")
 
 

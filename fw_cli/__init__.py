@@ -1,8 +1,5 @@
 """Flywheel CLI."""
-try:
-    from importlib.metadata import version
-except ImportError:  # pragma: no cover
-    from importlib_metadata import version  # type: ignore
+from importlib.metadata import version
 
 from . import patch  # pylint: disable=unused-import
 

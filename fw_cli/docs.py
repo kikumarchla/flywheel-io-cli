@@ -20,7 +20,7 @@ DIR = Path("docs")
 class FWCliPlugin(mkdocs.plugins.BasePlugin):
     """Mkdocs plugin to generate and template CLI docs."""
 
-    # pylint: disable=unused-argument
+    # pylint: disable=arguments-differ,unused-argument
 
     def __init__(self, *args, **kwargs):
         """Initialize the plugin."""
@@ -28,7 +28,7 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         self.usages = {}
         self.template_loader = FileSystemLoader(f"{DIR}/templates")
 
-    def on_serve(self, server, config, builder):  # pylint: disable=no-self-use
+    def on_serve(self, server, config, builder):
         """Watch CLI source dir to enable livereload on code changes."""
         # TODO can remove this once new mkdocs released where it can be
         # configured from config file

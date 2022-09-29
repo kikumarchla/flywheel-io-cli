@@ -6,7 +6,7 @@ import typing as t
 from pathlib import Path
 
 import yaml
-from fw_core_client import CoreClient
+from fw_client import FWClient
 from fw_utils import Cached
 from pydantic import BaseModel
 
@@ -24,9 +24,9 @@ def get_state() -> "State":
     return State()
 
 
-def get_core_client(api_key: str, **kwargs) -> CoreClient:
+def get_fw_client(api_key: str, **kwargs) -> FWClient:
     """Return a Core-API client for the given API key."""
-    return CoreClient(
+    return FWClient(
         api_key=api_key,
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
@@ -82,7 +82,7 @@ class State:
     profile = Cached(get_profile, fork_safe=True)
     user_id = Cached(lambda profile: profile.id, fork_safe=True)
 
-    fw = Cached(lambda profile: get_core_client(api_key=profile.api_key))
+    fw = Cached(lambda profile: get_fw_client(api_key=profile.api_key))
 
     def __init__(self):
         """Initialize state."""

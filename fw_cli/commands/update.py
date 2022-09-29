@@ -14,12 +14,20 @@ FW_DIST = "https://storage.googleapis.com/flywheel-dist"
 def update(
     version: str = Argument("stable", metavar="[VERSION]", help="Version to update to"),
 ) -> None:  # pragma: no cover
-    """Update the CLI."""
+    """Update the CLI to the last tagged, stable version.
+
+    Use the VERSION argument to update to a specific version instead of stable.
+
+    - latest   - the bleeding-egde build from the tip of the main branch
+    - <branch> - branch-specific builds for feature testing
+    - <tag>    - tag builds for explicitly using a specific version
+    """
     # detect the original installation method and use the same to update
     if os.getenv("FW_CLI_INSTALL_DIR"):
         # installed via the recommended script which sets the install dir
         rprint(f"Updating CLI to {version} using install.sh")
         install_sh = f"{FW_DIST}/fw-cli/{version}/install.sh"
+        # TODO better error handling of invalid versions here and/or in install.sh
         raise Exit(subprocess.call(f"curl {install_sh} | bash", shell=True))
     # TODO consistently rename and enable pypi publishing (git=pypi=docker=fw-cli)
     if "/site-packages/" in __file__:
