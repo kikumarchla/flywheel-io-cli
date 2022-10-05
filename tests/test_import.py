@@ -2,18 +2,25 @@
 import re
 
 import pytest
-from fw_utils import assert_like, attrify, hrsize
+from fw_utils import assert_like, attrify, hrsize, hrtime
 
 ID_0 = "000000000000000000000000"
 DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
 
 P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
-I_ID = "000000000000000000000002"
+I_ID = "000000000000000000000003"
 PRJ = {"_id": P_ID, "label": "Project"}
-PRG = {"completed_bytes": 5, "total_bytes": 10}
-IMP = {"_id": I_ID, "label": "Import", "status": "running", "progress": PRG}
+IMP = {"_id": I_ID, "label": "Import", "status": "running"}
 META = "{sub}/{ses}/{acq}/{file}={filepath}"
+STATS = {
+    "status": "running",
+    "stage": "processing",
+    "completed_bytes": 5,
+    "total_bytes": 10,
+    "total_time": 10,
+    "bytes_per_sec": 10,
+}
 
 
 @pytest.fixture
@@ -21,6 +28,7 @@ def api(api):
     api.add_response(f"/api/projects/{P_ID}", PRJ)
     api.add_response("/xfer/imports", IMP, method="POST")
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
+    api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
     return api
 
 
@@ -45,7 +53,7 @@ def test_import_with_invalid_storage(cli):
 def test_import_with_defaults(cli, api):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
     assert result.exit_code == 0
-    assert result.stdout == f"{expected_output(IMP)}"
+    assert result.stdout == f"{expected_output(STATS)}"
     assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
 
 
@@ -54,7 +62,15 @@ def test_import_with_stage(cli, api):
     api.add_response(f"/xfer/imports/{I_ID}", import_)
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
     assert result.exit_code == 0
-    assert result.stdout == f"{expected_output(import_)}"
+    assert result.stdout == f"{expected_output(STATS)}"
+
+
+def test_import_with_failure(cli, api):
+    stats = {"status": "failed", "total_time": 20}
+    api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
+    assert result.exit_code == 1
+    assert result.stdout.strip() == expected_output(stats)
 
 
 # HELPERS
@@ -73,15 +89,19 @@ def import_post(**kwargs):
 
 def expected_output(stats):
     stats = attrify(stats)
-    id_line_parts = [f"Import {stats['_id']}"]
+    id_line_parts = [f"Import {I_ID}"]
     stage = stats.get("stage")
     if stage:
         id_line_parts.append(f"- {stage.replace('_', ' ')} ...")
-    progress = stats.get("progress", {})
-    cb, tb = progress.get("completed_bytes"), progress.get("total_bytes")
+    cb, tb = stats.get("completed_bytes"), stats.get("total_bytes")
     c_bar = int((40 / (tb or 1)) * (cb or 0))
     pbar_parts = [f"{stats.status:<10}", f"{'━'*c_bar:<40}"]
+    if stats.total_time is not None:
+        pbar_parts.append(f"{hrtime(stats.total_time):>8}")
     if cb is not None and tb is not None:
         cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
         pbar_parts.append(f"{cb_tb:>10}")
+    if stats.get("bytes_per_sec") is not None:
+        speed = f"{hrsize(stats.bytes_per_sec)}/s"
+        pbar_parts.append(f"{speed:>8}")
     return f"{' '.join(id_line_parts)}\n{' '.join(pbar_parts)}"
