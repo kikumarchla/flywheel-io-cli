@@ -5,7 +5,7 @@ import typing as t
 from datetime import datetime
 from functools import partial
 
-from fw_utils import AttrDict, hrsize
+from fw_utils import AttrDict, hrsize, hrtime
 from pydantic import BaseModel
 from rich.console import Group
 from rich.live import Live
@@ -19,7 +19,7 @@ from .. import styles
 from ..exceptions import Error
 from ..patch import FWTyper
 from ..state import get_state
-from .utils import ID_RE, OutputFormat, lookup_project_id, output_arg
+from . import utils
 
 wait_opt = Option(
     False,
@@ -76,8 +76,8 @@ def run(  # pylint: disable=too-many-arguments
     fw-beta import run --project fw://group/Project --storage <ID> \
         --meta {sub}/{ses}/{acq}/{file}={filepath}
     """
-    project_id = lookup_project_id(project)
-    if not ID_RE.match(storage):
+    project_id = utils.lookup_project_id(project)
+    if not utils.ID_RE.match(storage):
         raise Error("Invalid storage id")
 
     if not label:
@@ -97,6 +97,7 @@ def run(  # pylint: disable=too-many-arguments
     show_import_progress(import_id, wait=wait)
 
 
+# TODO add tests for get
 def get(
     import_id: str = Argument(
         ...,
@@ -104,13 +105,22 @@ def get(
         help="Import ID to show the details for",
     ),
     wait: bool = wait_opt,
-    output: OutputFormat = output_arg,
-) -> None:
+    output: utils.OutputFormat = utils.output_arg,
+) -> None:  # pragma: no cover
     """Get import by ID.
 
     Examples:
     fw-beta import get <IMPORT>
     """
+    assert not wait or output == "text", "--wait can only be used with text output"
+    if output == utils.OutputFormat.text:
+        show_import_progress(import_id, wait=wait)
+        return
+    import_resp = get_state().fw.get(f"/xfer/imports/{import_id}")
+    if output == utils.OutputFormat.yaml:
+        utils.autopager(utils.format_yaml(import_resp))
+    else:
+        utils.autopager(utils.format_json(import_resp))
 
 
 def list_(
@@ -130,7 +140,7 @@ def list_(
         metavar="INT",
         help=r"Page limit  [default: 25]",
     ),
-    output: OutputFormat = output_arg,
+    output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List imports.
 
@@ -194,7 +204,7 @@ def show_import_progress(import_id: str, wait: bool = False) -> None:
     """Display and or wait progress of an import."""
 
     def get_stats():
-        return get_state().fw.get(f"/xfer/imports/{import_id}")
+        return get_state().fw.get(f"/xfer/imports/{import_id}/stats")
 
     # pylint: disable=duplicate-code
     def format_lines(stats):
@@ -207,7 +217,7 @@ def show_import_progress(import_id: str, wait: bool = False) -> None:
             time.sleep(1)
             stats = get_stats()
             live.update(Group(*format_lines(stats)), refresh=True)
-    if stats.status == "failed":  # pragma: no cover
+    if stats.status == "failed":
         raise Error(stats.status_reason)
 
 
@@ -225,22 +235,27 @@ def format_id_line(import_id: str, stats: AttrDict) -> Text:
 def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
     """Format line with progress bar."""
     # pylint: disable=duplicate-code
+    pbar = partial(ProgressBar, complete_style="bar.finished")
     cols: t.Any = []
     # show spinner if status is not final
     if wait and not is_final(stats.status):  # pragma: no cover
         cols.append(Spinner("dots"))
     # show status
     cols.append(styles.status(f"{stats.status:<10}"))
-    # TODO implement actual progress bar once the xfer supports it
     # show progress bar
-    progress = stats.get("progress", {})
-    cb, tb = progress.get("completed_bytes"), progress.get("total_bytes")
-    pbar = partial(ProgressBar, complete_style="bar.finished")
+    cb, tb = stats.get("completed_bytes"), stats.get("total_bytes")
     cols.append(pbar(width=40, completed=(cb or 0), total=(tb or 1)))
+    # show total time if available
+    if stats.total_time:
+        cols.append(Text(f"{hrtime(stats.total_time):>8}"))
     # show completed/total if available
     if cb is not None and tb is not None:
         cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
         cols.append(Text(f"{cb_tb:>10}"))
+    # show speed if available
+    if stats.get("bytes_per_sec") is not None:
+        speed = f"{hrsize(stats.bytes_per_sec)}/s"
+        cols.append(Text(f"{speed:>8}"))
     grid = Table.grid(padding=(0, 1))
     grid.add_row(*cols)
     return grid
