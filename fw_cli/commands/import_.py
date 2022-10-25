@@ -7,7 +7,7 @@ from functools import partial
 
 from fw_utils import AttrDict, hrsize, hrtime
 from pydantic import BaseModel
-from rich.console import Group
+from rich.console import Console, Group
 from rich.live import Live
 from rich.progress_bar import ProgressBar
 from rich.spinner import Spinner
@@ -69,6 +69,7 @@ def run(  # pylint: disable=too-many-arguments
         help=f"Process max {styles.cyan('N')} files and skip the rest",
     ),
     wait: bool = wait_opt,
+    output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     r"""Import data from a storage to a project via the connector service.
 
@@ -93,11 +94,9 @@ def run(  # pylint: disable=too-many-arguments
         limit=limit,
     )
     response = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
-    import_id = response["_id"]
-    show_import_progress(import_id, wait=wait)
+    get(response["_id"], wait=wait, output=output)
 
 
-# TODO add tests for get
 def get(
     import_id: str = Argument(
         ...,
@@ -106,17 +105,20 @@ def get(
     ),
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
-) -> None:  # pragma: no cover
+) -> None:
     """Get import by ID.
 
     Examples:
     fw-beta import get <IMPORT>
     """
-    assert not wait or output == "text", "--wait can only be used with text output"
     if output == utils.OutputFormat.text:
         show_import_progress(import_id, wait=wait)
         return
     import_resp = get_state().fw.get(f"/xfer/imports/{import_id}")
+    if wait and not is_final(import_resp.status):  # pragma: no cover
+        stderr_console = Console(stderr=True)
+        show_import_progress(import_id, wait=wait, console=stderr_console)
+        import_resp = get_state().fw.get(f"/xfer/imports/{import_id}")
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(import_resp))
     else:
@@ -156,12 +158,15 @@ def cancel(
         help="Import ID to cancel",
     ),
     wait: bool = wait_opt,
+    output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Cancel an import by ID.
 
     Examples:
     fw-beta import cancel <ID>
     """
+    get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
+    get(import_id, wait=wait, output=output)
 
 
 # MODELS
@@ -200,23 +205,25 @@ def is_final(status: str) -> bool:
     return status in {"success", "failed", "canceled"}  # pragma: no cover
 
 
-def show_import_progress(import_id: str, wait: bool = False) -> None:
+def show_import_progress(
+    import_id: str, wait: bool = False, console: Console = None
+) -> None:
     """Display and or wait progress of an import."""
 
     def get_stats():
         return get_state().fw.get(f"/xfer/imports/{import_id}/stats")
 
     # pylint: disable=duplicate-code
-    def format_lines(stats):
+    def render(stats):
         yield format_id_line(import_id, stats)
         yield format_progress_bar_line(stats, wait=wait)
 
     stats = get_stats()
-    with Live(Group(*format_lines(stats)), refresh_per_second=20) as live:
+    with Live(Group(*render(stats)), refresh_per_second=20, console=console) as live:
         while wait and not is_final(stats.status):  # pragma: no cover
             time.sleep(1)
             stats = get_stats()
-            live.update(Group(*format_lines(stats)), refresh=True)
+            live.update(Group(*render(stats)), refresh=True)
     if stats.status == "failed":
         raise Error(stats.status_reason)
 
