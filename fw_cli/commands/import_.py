@@ -5,13 +5,14 @@ import typing as t
 from datetime import datetime
 from functools import partial
 
-from fw_utils import AttrDict, hrsize, hrtime
+from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from pydantic import BaseModel
+from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
 from rich.progress_bar import ProgressBar
 from rich.spinner import Spinner
-from rich.table import Table
+from rich.table import Column, Table
 from rich.text import Text
 from typer import Argument, Option
 
@@ -142,6 +143,11 @@ def list_(
         metavar="INT",
         help=r"Page limit  [default: 25]",
     ),
+    ids: bool = Option(
+        False,
+        "--ids",
+        help="Display import operation IDs if text mode",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List imports.
@@ -149,6 +155,19 @@ def list_(
     Examples:
     fw-beta imports list --filter status=running
     """
+    # TODO how to display after_id in text mode
+    params: dict = {"limit": limit, "join": ["project", "storage"]}
+    if filters:  # pragma: no cover
+        params["filter"] = ",".join(filters)
+    if after_id:  # pragma: no cover
+        params["after_id"] = after_id
+    response = get_state().fw.get("/xfer/imports", params=params)
+    if output == utils.OutputFormat.text:
+        rprint(format_page(response, with_ids=ids))
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(response))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(response))
 
 
 def cancel(
@@ -266,6 +285,36 @@ def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
     grid = Table.grid(padding=(0, 1))
     grid.add_row(*cols)
     return grid
+
+
+def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
+    """Format list of imports page as text."""
+    if not page["results"]:
+        return Text("Nothing to show")
+    cols = [
+        Column("Status", max_width=22),
+        Column("Elapsed", max_width=8, justify="right"),
+        Column("Completed", max_width=12, justify="right"),
+        Column("Source", max_width=25, no_wrap=True),
+        Column("Destination", max_width=20, no_wrap=True),
+    ]
+    if with_ids:
+        cols.insert(0, Column("ID"))
+    table = Table(*cols, box=None, padding=(0, 2, 0, 0))
+    for imp in page["results"]:
+        cells = []
+        if with_ids:
+            cells.append(styles.cyan(imp["_id"]))
+        cells.append(styles.status(imp["status"]))
+        cells.append(hrtime(imp["total_time"]))
+        c_ago = None
+        if completed := imp.get("completed"):
+            c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
+        cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
+        cells.append(imp["storage"]["url"])
+        cells.append(imp["project"]["label"])
+        table.add_row(*cells)
+    return table
 
 
 import_ = FWTyper(name="import", help=__doc__)

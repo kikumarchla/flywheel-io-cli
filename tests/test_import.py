@@ -1,7 +1,9 @@
 """Test import."""
 import json
 import re
+from datetime import datetime, timedelta
 
+import fw_utils
 import pytest
 import yaml
 from fw_utils import assert_like, attrify, hrsize, hrtime
@@ -13,7 +15,7 @@ P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
 PRJ = {"_id": P_ID, "label": "Project"}
-IMP = {"_id": I_ID, "label": "Import", "status": "running"}
+IMP = {"_id": I_ID, "label": "Import", "status": "running", "total_time": 10}
 META = "{sub}/{ses}/{acq}/{file}={filepath}"
 STATS = {
     "status": "running",
@@ -111,6 +113,45 @@ def test_cancel_import(cli, api):
     expected = STATS.copy()
     expected.update(status="canceling", stage=None)
     assert result.stdout == f"{expected_output(expected)}"
+
+
+def test_list_imports(cli, api, mocker):
+    now = datetime.now()
+    mocker.patch("fw_utils.get_datetime", now)
+    imp = IMP.copy()
+    imp["project"] = {"label": "prj-label"}
+    imp["storage"] = {"url": "s3://bucket"}
+    imp_2 = imp.copy()
+    imp_2["status"] = "success"
+    imp_2["completed"] = fw_utils.format_datetime(now - timedelta(seconds=10))
+    api.add_response("/xfer/imports", {"results": [imp, imp_2]})
+    result = cli.run("imports list")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "Status   Elapsed  Completed  Source       Destination  \n"
+        "running      10s          -  s3://bucket  prj-label    \n"
+        "success      10s    10s ago  s3://bucket  prj-label    \n"
+    )
+
+
+def test_list_imports_with_ids(cli, api):
+    imp = IMP.copy()
+    imp["project"] = {"label": "prj-label"}
+    imp["storage"] = {"url": "s3://bucket"}
+    api.add_response("/xfer/imports", {"results": [imp]})
+    result = cli.run("imports list --ids")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        f"{'ID':<24}  Status   Elapsed  Completed  Source       Destination  \n"
+        f"{I_ID}  running      10s          -  s3://bucket  prj-label    \n"
+    )
+
+
+def test_list_imports_empty(cli, api):
+    api.add_response("/xfer/imports", {"results": []})
+    result = cli.run("imports list")
+    assert result.exit_code == 0
+    assert result.stdout == "Nothing to show\n"
 
 
 # HELPERS
