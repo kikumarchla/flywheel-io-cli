@@ -1,11 +1,10 @@
 """Xfer storage CRUD commands."""
-import re
 import time
 import typing as t
 from datetime import datetime
-from pathlib import Path
 
 from fw_client import errors as client_errors
+from fw_storage import config
 from rich import print as rprint
 from rich.live import Live
 from rich.table import Table
@@ -50,42 +49,50 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
         help="Wait for the status check to finish before exit",
     ),
 ) -> None:
-    r"""Register a storage for hosted imports and exports.
+    r"""Register a storage for imports and exports.
 
     Examples:
     fw-beta admin storage create "s3://bucket?access_key_id=...&secret_access_key=..."
-    fw-beta admin storage create "gs://bucket/prefix?service_account_key=~/key.json"
+    fw-beta admin storage create "gs://bucket?application_credentials=..."
+    fw-beta admin storage create "az://account/container?access_key=..."
 
     URLs:
-    _Type_  _Format_                         _Params_
-    Amazon  s3://bucket\[/prefix]             access_key_id, secret_access_key
-    Google  gs://bucket\[/prefix]             service_account_key
-    Azure   az://account/container\[/prefix]  access_key
-    Local   fs:///path                       uid, gid
+    _Type_  _Format_               _Params_
+    Amazon  s3://bkt\[/pfx]         access_key_id, secret_access_key
+    Google  gs://bkt\[/pfx]         application_credentials
+    Azure   az://acct/cont\[/pfx]   access_key
 
-    Credentials can be provided explicitly as part of the URL or implicitly
-    by configuring the connector to have read/write access to the storage.
+    Creds:
+    Credentials may be provided explicitly with query-params as in the examples
+    above or can be inferred from environment variables listed below.
+
+    AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
+    GOOGLE_APPLICATION_CREDENTIALS  (may be a filepath)
+    AZURE_ACCESS_KEY
     """
     if not label:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         label = f"Created via CLI at {timestamp}"
 
+    # TODO implement proper factory in fw-storage
+    CONFIG_CLASSES = {
+        "fs": config.FSConfig,
+        "s3": config.S3Config,
+        "gs": config.GSConfig,
+        "az": config.AZConfig,
+    }
+    config_cls = CONFIG_CLASSES.get(url[:2])
+    # cls.from_url handles env loading & validation
+    storage_cfg = config_cls.from_url(url)  # type: ignore
     payload = {
-        "url": url,
         "label": label,
+        "url": storage_cfg.full_url,
         "refs": {
             "group": group,
             "project": project,
             "connector": connector,
         },
     }
-
-    match = re.match(r"gs://.*\?.*(service_account_key=([^&]+))", url)
-    if match:
-        path = Path(match.groups()[1]).expanduser().resolve()
-        value = path.read_text(encoding="utf8") if path.exists() else match.groups()[1]
-        payload["url"] = url.replace(match.groups()[0], "").rstrip("? ")
-        payload["env"] = {"GS_SERVICE_ACCOUNT_KEY": value}
 
     fw = get_state().fw
     storage = fw.post("/xfer/storages", json=payload)
