@@ -6,7 +6,7 @@ from datetime import datetime
 from functools import partial
 
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
-from pydantic import BaseModel
+from pydantic import BaseModel, validator
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -15,6 +15,7 @@ from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
 from typer import Argument, Option
+from yaml import safe_load
 
 from .. import styles
 from ..exceptions import Error
@@ -30,7 +31,7 @@ wait_opt = Option(
 )
 
 
-def run(  # pylint: disable=too-many-arguments
+def run(  # pylint: disable=too-many-arguments,too-many-locals
     project: str = Option(
         ...,
         "-p",
@@ -51,11 +52,41 @@ def run(  # pylint: disable=too-many-arguments
         metavar="TXT",
         help=r"Label to assign to the import  [default: generated]",
     ),
+    include: t.List[str] = Option(
+        [],
+        "-i",
+        "--include",
+        metavar="FILT",
+        show_default=False,
+        help=(
+            f"Include only files matching filter {styles.cyan('FILT')}  "
+            r"\[multi allowed]"
+        ),
+    ),
+    exclude: t.List[str] = Option(
+        [],
+        "-e",
+        "--exclude",
+        metavar="FILT",
+        show_default=False,
+        help=(
+            f"Exclude any files matching filter {styles.cyan('FILT')}  "
+            r"\[multi allowed]"
+        ),
+    ),
     patterns: t.List[str] = Option(
         ...,
-        "--meta",
+        "--pattern",
         metavar="PTRN=TPL",
         help="Meta extraction pattern",
+    ),
+    rules: t.List[str] = Option(
+        [],
+        "-r",
+        "--rule",
+        metavar="RULE",
+        show_default=False,
+        help=r"Additional import rule  \[inline YAML, multi allowed]",
     ),
     dry_run: bool = Option(
         False,
@@ -86,11 +117,13 @@ def run(  # pylint: disable=too-many-arguments
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Import - created via CLI at {timestamp}"
-
+    rule = dict(
+        include=include, exclude=exclude, patterns=[p.split("=") for p in patterns]
+    )
     create = ImportCreate(
         label=label,
         refs={"project": project_id, "storage": storage},
-        rules=[{"level": "acquisition", "patterns": [p.split("=") for p in patterns]}],
+        rules=[rule, *rules],
         dry_run=dry_run,
         limit=limit,
     )
@@ -197,6 +230,8 @@ class ImportRule(BaseModel):
 
     level: t.Literal["acquisition"] = "acquisition"
     patterns: t.List[t.Tuple[str, str]]
+    include: t.List[str] | None
+    exclude: t.List[str] | None
 
 
 class Refs(BaseModel):
@@ -214,6 +249,12 @@ class ImportCreate(BaseModel):
     rules: t.List[ImportRule]
     dry_run: bool
     limit: t.Optional[int]
+
+    @validator("rules", pre=True)
+    @classmethod
+    def validate_rules(cls, val) -> t.List[ImportRule]:
+        """Load additional rules from inline YAML syntax."""
+        return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
 
 
 # HELPERS
