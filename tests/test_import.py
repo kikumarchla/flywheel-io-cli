@@ -37,25 +37,25 @@ def api(api):
 
 
 def test_run_import_with_invalid_project(cli):
-    result = cli.run(f"import run -p prj -s {S_ID} --meta {META}")
+    result = cli.run(f"import run -p prj -s {S_ID} --pattern {META}")
     assert result.exit_code == 1
     assert "Error: Invalid project path/id" in result.stderr
 
 
 def test_run_import_with_invalid_project_not_exists(cli):
-    result = cli.run(f"import run -p {ID_0} -s {S_ID} --meta {META}")
+    result = cli.run(f"import run -p {ID_0} -s {S_ID} --pattern {META}")
     assert result.exit_code == 1
     assert "Error: Could not find project" in result.stderr
 
 
 def test_run_import_with_invalid_storage(cli):
-    result = cli.run(f"import run -p {P_ID} -s foo --meta {META}")
+    result = cli.run(f"import run -p {P_ID} -s foo --pattern {META}")
     assert result.exit_code == 1
     assert "Error: Invalid storage id" in result.stderr
 
 
 def test_run_import_with_defaults(cli, api):
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
     assert result.exit_code == 0
     assert result.stdout == f"{expected_output(STATS)}"
     assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
@@ -64,7 +64,7 @@ def test_run_import_with_defaults(cli, api):
 def test_run_import_with_stage(cli, api):
     import_ = {"stage": "processing", **IMP}
     api.add_response(f"/xfer/imports/{I_ID}", import_)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
     assert result.exit_code == 0
     assert result.stdout == f"{expected_output(STATS)}"
 
@@ -72,7 +72,7 @@ def test_run_import_with_stage(cli, api):
 def test_run_import_with_failure(cli, api):
     stats = {"status": "failed", "total_time": 20}
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --meta {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
     assert result.exit_code == 1
     assert result.stdout.strip() == expected_output(stats)
 
