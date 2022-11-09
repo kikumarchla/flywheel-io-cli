@@ -1,16 +1,20 @@
 """Import data from a storage to FW."""
 # pylint: disable=unused-argument
+import json
+import math
 import time
 import typing as t
 from datetime import datetime
 from functools import partial
+from threading import Lock, Thread
 
-from fw_utils import AttrDict, get_datetime, hrsize, hrtime
+from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime, quantify
 from pydantic import BaseModel, validator
 from rich import print as rprint
-from rich.console import Console, Group
+from rich.console import Console, ConsoleOptions, Group, RenderResult
 from rich.live import Live
 from rich.progress_bar import ProgressBar
+from rich.segment import Segment
 from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
@@ -107,7 +111,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
 
     Example:
     fw-beta import run --project fw://group/Project --storage <ID> \
-        --meta {sub}/{ses}/{acq}/{file}={filepath}
+        --pattern {sub}/{ses}/{acq}/{file}={path}
     """
     project_id = utils.lookup_project_id(project)
     if not utils.ID_RE.match(storage):
@@ -127,8 +131,8 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         dry_run=dry_run,
         limit=limit,
     )
-    response = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
-    get(response["_id"], wait=wait, output=output)
+    imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
+    get(imp["_id"], wait=wait, output=output)
 
 
 def get(
@@ -145,18 +149,19 @@ def get(
     Examples:
     fw-beta import get <IMPORT>
     """
+    show = partial(show_import_progress, import_id, wait=wait)
     if output == utils.OutputFormat.text:
-        show_import_progress(import_id, wait=wait)
+        show()
         return
-    import_resp = get_state().fw.get(f"/xfer/imports/{import_id}")
-    if wait and not is_final(import_resp.status):  # pragma: no cover
+    imp = get_state().fw.get(f"/xfer/imports/{import_id}")
+    if wait and not is_final(imp.status):  # pragma: no cover
         stderr_console = Console(stderr=True)
-        show_import_progress(import_id, wait=wait, console=stderr_console)
-        import_resp = get_state().fw.get(f"/xfer/imports/{import_id}")
+        show(console=stderr_console)
+        imp = get_state().fw.get(f"/xfer/imports/{import_id}")
     if output == utils.OutputFormat.yaml:
-        utils.autopager(utils.format_yaml(import_resp))
+        utils.autopager(utils.format_yaml(imp))
     else:
-        utils.autopager(utils.format_json(import_resp))
+        utils.autopager(utils.format_json(imp))
 
 
 def list_(
@@ -194,13 +199,13 @@ def list_(
         params["filter"] = ",".join(filters)
     if after_id:  # pragma: no cover
         params["after_id"] = after_id
-    response = get_state().fw.get("/xfer/imports", params=params)
+    imports = get_state().fw.get("/xfer/imports", params=params)
     if output == utils.OutputFormat.text:
-        rprint(format_page(response, with_ids=ids))
+        rprint(format_page(imports, with_ids=ids))
     elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(response))
+        utils.autopager(utils.format_yaml(imports))
     else:  # pragma: no cover
-        utils.autopager(utils.format_json(response))
+        utils.autopager(utils.format_json(imports))
 
 
 def cancel(
@@ -230,8 +235,8 @@ class ImportRule(BaseModel):
 
     level: t.Literal["acquisition"] = "acquisition"
     patterns: t.List[t.Tuple[str, str]]
-    include: t.List[str] | None
-    exclude: t.List[str] | None
+    include: t.Optional[t.List[str]]
+    exclude: t.Optional[t.List[str]]
 
 
 class Refs(BaseModel):
@@ -266,66 +271,154 @@ def is_final(status: str) -> bool:
 
 
 def show_import_progress(
-    import_id: str, wait: bool = False, console: Console = None
+    import_id: str,
+    wait: bool = False,
+    console: Console = None,
 ) -> None:
-    """Display and or wait progress of an import."""
+    """Display import progress and optionally wait and live-update until completion."""
+    log_stream = LogStream(import_id, wait)
+    log_stream.start()
+    stats, logs = log_stream.read()
 
-    def get_stats():
-        return get_state().fw.get(f"/xfer/imports/{import_id}/stats")
+    def render(stats, logs):
+        yield format_status(import_id, stats, wait)
+        yield from format_progress(stats)
+        if logs_tail := format_logs(logs):  # pragma: no cover
+            yield Text()
+            yield logs_tail
 
-    # pylint: disable=duplicate-code
-    def render(stats):
-        yield format_id_line(import_id, stats)
-        yield format_progress_bar_line(stats, wait=wait)
-
-    stats = get_stats()
-    with Live(Group(*render(stats)), refresh_per_second=20, console=console) as live:
+    group = Group(*render(stats, logs))
+    with Live(group, refresh_per_second=20, console=console) as live:
         while wait and not is_final(stats.status):  # pragma: no cover
             time.sleep(1)
-            stats = get_stats()
-            live.update(Group(*render(stats)), refresh=True)
+            stats, logs_ = log_stream.read()
+            logs.extend(logs_)
+            live.update(Group(*render(stats, logs)), refresh=True)
+        log_stream.join()
+        stats, logs_ = log_stream.read()
+        logs.extend(logs_)
+        live.update(Group(*render(stats, logs)), refresh=True)
     if stats.status == "failed":
         raise Error(stats.status_reason)
 
 
-def format_id_line(import_id: str, stats: AttrDict) -> Text:
-    """Format line with import id."""
-    parts: t.Any = [
-        ("Import", "bold"),
-        (f" {import_id}", "cyan"),
+def format_status(import_id: str, stats: AttrDict, wait: bool) -> Table:
+    """Format status line."""
+    cols: t.Any = [
+        Text.assemble(
+            ("Import", "bold"),
+            (f" {import_id}", "cyan"),
+        )
     ]
-    if stats.get("stage"):
-        parts.append(f" - {stats.stage.replace('_', ' ')} ...")
-    return Text.assemble(*parts, no_wrap=True)
-
-
-def format_progress_bar_line(stats: AttrDict, wait: bool) -> Table:
-    """Format line with progress bar."""
-    # pylint: disable=duplicate-code
-    pbar = partial(ProgressBar, complete_style="bar.finished")
-    cols: t.Any = []
     # show spinner if status is not final
     if wait and not is_final(stats.status):  # pragma: no cover
         cols.append(Spinner("dots"))
+    else:
+        cols.append(" ")
     # show status
-    cols.append(styles.status(f"{stats.status:<10}"))
-    # show progress bar
-    cb, tb = stats.get("completed_bytes"), stats.get("total_bytes")
-    cols.append(pbar(width=40, completed=(cb or 0), total=(tb or 1)))
-    # show total time if available
-    if stats.total_time:
-        cols.append(Text(f"{hrtime(stats.total_time):>8}"))
-    # show completed/total if available
-    if cb is not None and tb is not None:
-        cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
-        cols.append(Text(f"{cb_tb:>10}"))
-    # show speed if available
-    if stats.get("bytes_per_sec") is not None:
-        speed = f"{hrsize(stats.bytes_per_sec)}/s"
-        cols.append(Text(f"{speed:>8}"))
+    cols.append(styles.status(stats.status))
+    if stats.get("stage"):
+        cols.append(f"- {stats.stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
     grid.add_row(*cols)
     return grid
+
+
+def format_progress(stats: AttrDict) -> t.Iterable[Table]:
+    """Format progress information."""
+    cols: t.Any = []
+    tf, tb = stats.get("total_files"), stats.get("total_bytes")
+    pf, pb = stats.get("processed_files"), stats.get("processed_bytes")
+    cf, cb = stats.get("completed_files"), stats.get("completed_bytes")
+    sf, sb = stats.get("skipped_files"), stats.get("skipped_bytes")
+    ff, fb = stats.get("failed_files"), stats.get("failed_bytes")
+    # show progress bar
+    pbar = MultiColorProgressBar(
+        width=50,
+        completed=(cb or 0),
+        skipped=(sb or 0),
+        failed=(fb or 0),
+        total=(tb or 1),
+    )
+    cols.append(pbar)
+    # show percentage
+    percentage = f"{math.ceil(pf / tf * 100) if pf and tb else 0}%"
+    cols.append(f"{percentage:>4}")
+    # show total time if available
+    if stats.total_time:
+        cols.append(f"{hrtime(stats.total_time):>8}")
+    # show speed if available
+    if stats.get("bytes_per_sec") is not None:
+        cols.append(f"{hrsize(stats.bytes_per_sec)}/s")
+    grid = Table.grid(padding=(0, 1))
+    grid.add_row(*cols)
+    yield grid
+    # progress stats
+    cols.clear()
+    grid = Table.grid(padding=(0, 1))
+    if tf is not None and tb is not None:
+        grid.add_row(
+            styles.bold("Total"), f"{quantify(tf, 'file'):>15}", f"{hrsize(tb):>10}"
+        )
+    if pf is not None and pb is not None:
+        grid.add_row(
+            styles.bold("Processed"), f"{quantify(pf, 'file'):>15}", f"{hrsize(pb):>10}"
+        )
+    if cf and cb:
+        grid.add_row(
+            styles.green("Completed"),
+            f"{quantify(cf, 'file'):>15}",
+            f"{hrsize(cb):>10}",
+        )
+    if sf and sb:
+        grid.add_row(
+            styles.yellow("Skipped"), f"{quantify(sf, 'file'):>15}", f"{hrsize(sb):>10}"
+        )
+    if ff and fb:
+        grid.add_row(
+            styles.red("Failed"), f"{quantify(ff, 'file'):>15}", f"{hrsize(fb):>10}"
+        )
+    yield grid
+
+
+def format_logs(
+    logs: list[AttrDict], lines: int = 20
+) -> t.Optional[Table]:  # pragma: no cover
+    """Format log tail."""
+    files, tail = {}, []
+    for log in reversed(logs):
+        src_path, dst_stat = log.get("src_path"), log.get("dst_stat")
+        if src_path in files:
+            continue
+        if dst_stat:
+            # TODO support files at levels above acq
+            dst_path = dst_stat.subject.label
+            dst_path += f"/{dst_stat.session.label}"
+            dst_path += f"/{dst_stat.acquisition.label}"
+            dst_path += f"/{dst_stat.file.name}"
+            files[src_path] = AttrDict(status=log.status, dst_path=dst_path)
+        elif message := log.get("message"):
+            files[src_path] = AttrDict(status=log.status, message=message)
+        else:
+            continue
+        tail.append(log)
+        if len(files) >= lines:
+            break
+    logs[:] = reversed(tail)
+    if not files:
+        return None
+    # TODO rich table, header, columns, truncation
+    Col = partial(Column, no_wrap=True)
+    cols = [
+        Col(styles.bold("Status"), min_width=10, max_width=10),
+        Col(styles.bold("Source"), max_width=50),
+        Col(styles.bold(f"Destination/{styles.dim('Message')}"), max_width=50),
+    ]
+    table = Table(*cols, box=None, padding=(0, 2, 0, 0), header_style=None)
+    for src, info in sorted(files.items()):
+        dst_or_msg = info.get("dst_path") or styles.dim(info.get("message"))
+        table.add_row(styles.status(info.status), src, dst_or_msg)
+    return table
 
 
 def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
@@ -356,6 +449,97 @@ def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
         cells.append(imp["project"]["label"])
         table.add_row(*cells)
     return table
+
+
+class LogStream(Thread):  # pragma: no cover
+    """Thread to read import logs from a stream asynchronously."""
+
+    def __init__(self, import_id: str, wait: bool):
+        """Init with an empty log buffer."""
+        super().__init__(daemon=True)
+        self.lock = Lock()
+        self.logs: t.List[AttrDict] = []
+        self.fw = get_state().fw
+        self.url = f"/xfer/imports/{import_id}"
+        self.wait = wait
+
+    def run(self):
+        """Stream GET /logs and append events to the log buffer."""
+        with self.fw.get(f"{self.url}/logs?wait={self.wait}", stream=True) as resp:
+            for event in resp.iter_events():
+                if event.type != "log":
+                    continue
+                with self.lock:
+                    self.logs.append(attrify(json.loads(event.data)))
+
+    def read(self) -> tuple[AttrDict, list[AttrDict]]:
+        """Return stats and any /logs buffered since the last read call."""
+        # TODO get updates on the sse endpoint when available (instead of stats)
+        stats = self.fw.get(f"{self.url}/stats")
+        with self.lock:
+            logs = self.logs.copy()
+            self.logs.clear()
+        return stats, logs
+
+
+class MultiColorProgressBar(ProgressBar):
+    """Custom progress bar to display skipped/failed with different colors."""
+
+    def __init__(self, *args, skipped=0, failed=0, **kwargs):
+        """Initialize progress bar with extra skipped and failed values."""
+        self.skipped = skipped
+        self.failed = failed
+        super().__init__(*args, **kwargs)
+
+    def __rich_console__(  # pylint: disable=too-many-locals
+        self, console: Console, options: ConsoleOptions
+    ) -> RenderResult:
+        """Return progress bar's renderable segments."""
+        width = min(self.width or options.max_width, options.max_width)
+        is_ascii = options.legacy_windows or options.ascii_only
+        bar = "-" if is_ascii else "━"  # pylint: disable=disallowed-name
+        half_bar_right = " " if is_ascii else "╸"
+        half_bar_left = " " if is_ascii else "╺"
+
+        style = console.get_style(self.style)
+        complete_style = console.get_style("green")
+        skipped_style = console.get_style("yellow")
+        failed_style = console.get_style("red")
+
+        total = self.total or 0
+        completed = min(total, max(0, self.completed))
+        skipped = min(total, max(0, self.skipped))
+        failed = min(total, max(0, self.failed))
+
+        complete_halves = int(width * 2 * completed / total) if total else width * 2
+        complete_bar_count = complete_halves // 2 + complete_halves % 2
+        skipped_halves = int(width * 2 * skipped / total) if total else width * 2
+        skipped_bar_count = skipped_halves // 2 + skipped_halves % 2
+        failed_halves = int(width * 2 * failed / total) if total else width * 2
+        failed_bar_count = failed_halves // 2
+        failed_half_bar_count = failed_halves % 2
+
+        if complete_bar_count:
+            yield Segment(bar * (complete_bar_count - 1), complete_style)
+            yield Segment(half_bar_right, complete_style)
+        if skipped_bar_count:
+            yield Segment(bar * (skipped_bar_count - 1), skipped_style)
+            yield Segment(half_bar_right, skipped_style)
+        if failed_bar_count:
+            yield Segment(bar * failed_bar_count, failed_style)
+        if failed_half_bar_count:
+            yield Segment(half_bar_right * failed_half_bar_count, failed_style)
+
+        if console.no_color:  # pragma: no cover
+            return
+
+        remaining_bars = width - complete_bar_count - 1
+        if remaining_bars and console.color_system is not None:  # pragma: no cover
+            if complete_bar_count:
+                yield Segment(half_bar_left, style)
+                remaining_bars -= 1
+            if remaining_bars:
+                yield Segment(bar * remaining_bars, style)
 
 
 import_ = FWTyper(name="import", help=__doc__)

@@ -31,6 +31,7 @@ magenta = ansi_fn("magenta")
 cyan = ansi_fn("cyan")
 
 bold = ansi_fn("bold")
+dim = ansi_fn("dim")
 underline = ansi_fn("underline")
 
 
