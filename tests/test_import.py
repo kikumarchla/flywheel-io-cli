@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import fw_utils
 import pytest
 import yaml
-from fw_utils import assert_like, attrify, hrsize, hrtime
+from fw_utils import assert_like
 
 ID_0 = "000000000000000000000000"
 DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
@@ -20,11 +20,16 @@ META = "{sub}/{ses}/{acq}/{file}={filepath}"
 STATS = {
     "status": "running",
     "stage": "processing",
-    "completed_bytes": 5,
-    "total_bytes": 10,
+    "total_files": 4,
+    "total_bytes": 20,
+    "processed_files": 2,
+    "processed_bytes": 10,
+    "completed_files": 2,
+    "completed_bytes": 10,
     "total_time": 10,
     "bytes_per_sec": 10,
 }
+SSE_HEADERS = {"content-type": "text/event-stream"}
 
 
 @pytest.fixture
@@ -33,6 +38,7 @@ def api(api):
     api.add_response("/xfer/imports", IMP, method="POST")
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
     api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
+    api.add_response(f"/xfer/imports/{I_ID}/logs", "", headers=SSE_HEADERS)
     return api
 
 
@@ -57,7 +63,42 @@ def test_run_import_with_invalid_storage(cli):
 def test_run_import_with_defaults(cli, api):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
     assert result.exit_code == 0
-    assert result.stdout == f"{expected_output(STATS)}"
+    assert result.stdout == (
+        "Import 000000000000000000000003   running - processing ...\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
+        "Total             4 files        20B\n"
+        "Processed         2 files        10B\n"
+        "Completed         2 files        10B"
+    )
+    assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
+
+
+def test_run_import_with_full_stats(cli, api):
+    stats = STATS.copy()
+    stats.update(
+        total_files=4,
+        total_bytes=20,
+        processed_files=4,
+        processed_bytes=20,
+        completed_files=2,
+        completed_bytes=10,
+        skipped_files=1,
+        skipped_bytes=5,
+        failed_files=1,
+        failed_bytes=5,
+    )
+    api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "Import 000000000000000000000003   running - processing ...\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%      10s 10B/s\n"
+        "Total             4 files        20B\n"
+        "Processed         4 files        20B\n"
+        "Completed         2 files        10B\n"
+        "Skipped            1 file         5B\n"
+        "Failed             1 file         5B"
+    )
     assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
 
 
@@ -66,7 +107,13 @@ def test_run_import_with_stage(cli, api):
     api.add_response(f"/xfer/imports/{I_ID}", import_)
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
     assert result.exit_code == 0
-    assert result.stdout == f"{expected_output(STATS)}"
+    assert result.stdout == (
+        "Import 000000000000000000000003   running - processing ...\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
+        "Total             4 files        20B\n"
+        "Processed         2 files        10B\n"
+        "Completed         2 files        10B"
+    )
 
 
 def test_run_import_with_failure(cli, api):
@@ -74,13 +121,22 @@ def test_run_import_with_failure(cli, api):
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
     assert result.exit_code == 1
-    assert result.stdout.strip() == expected_output(stats)
+    assert result.stdout == (
+        "Import 000000000000000000000003   failed\n"
+        "                                                     0%      20s\n"
+    )
 
 
 def test_get_import_text(cli):
     result = cli.run(f"import get {I_ID}")
     assert result.exit_code == 0
-    assert result.stdout == f"{expected_output(STATS)}"
+    assert result.stdout == (
+        "Import 000000000000000000000003   running - processing ...\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
+        "Total             4 files        20B\n"
+        "Processed         2 files        10B\n"
+        "Completed         2 files        10B"
+    )
 
 
 def test_get_import_json(cli):
@@ -112,7 +168,13 @@ def test_cancel_import(cli, api):
     assert result.exit_code == 0
     expected = STATS.copy()
     expected.update(status="canceling", stage=None)
-    assert result.stdout == f"{expected_output(expected)}"
+    assert result.stdout == (
+        "Import 000000000000000000000003   canceling\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
+        "Total             4 files        20B\n"
+        "Processed         2 files        10B\n"
+        "Completed         2 files        10B"
+    )
 
 
 def test_list_imports(cli, api, mocker):
@@ -166,23 +228,3 @@ def import_post(**kwargs):
     root_rule.setdefault("level", "acquisition")
     root_rule.setdefault("patterns", [["{sub}/{ses}/{acq}/{file}", "{filepath}"]])
     return kwargs
-
-
-def expected_output(stats):
-    stats = attrify(stats)
-    id_line_parts = [f"Import {I_ID}"]
-    stage = stats.get("stage")
-    if stage:
-        id_line_parts.append(f"- {stage.replace('_', ' ')} ...")
-    cb, tb = stats.get("completed_bytes"), stats.get("total_bytes")
-    c_bar = int((40 / (tb or 1)) * (cb or 0))
-    pbar_parts = [f"{stats.status:<10}", f"{'━'*c_bar:<40}"]
-    if stats.total_time is not None:
-        pbar_parts.append(f"{hrtime(stats.total_time):>8}")
-    if cb is not None and tb is not None:
-        cb_tb = f"{hrsize(cb)}/{hrsize(tb)}"
-        pbar_parts.append(f"{cb_tb:>10}")
-    if stats.get("bytes_per_sec") is not None:
-        speed = f"{hrsize(stats.bytes_per_sec)}/s"
-        pbar_parts.append(f"{speed:>8}")
-    return f"{' '.join(id_line_parts)}\n{' '.join(pbar_parts)}"
