@@ -14,9 +14,10 @@ DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
 P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
-PRJ = {"_id": P_ID, "label": "Project"}
+PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 IMP = {"_id": I_ID, "label": "Import", "status": "running", "total_time": 10}
-META = "{sub}/{ses}/{acq}/{file}={filepath}"
+IMP["refs"] = {"project": P_ID}
+META = "{path}={sub}/{ses}/{acq}/{file}"
 STATS = {
     "status": "running",
     "stage": "processing",
@@ -43,25 +44,25 @@ def api(api):
 
 
 def test_run_import_with_invalid_project(cli):
-    result = cli.run(f"import run -p prj -s {S_ID} --pattern {META}")
+    result = cli.run(f"import run -p prj -s {S_ID} -m {META}")
     assert result.exit_code == 1
     assert "Error: Invalid project path/id" in result.stderr
 
 
 def test_run_import_with_invalid_project_not_exists(cli):
-    result = cli.run(f"import run -p {ID_0} -s {S_ID} --pattern {META}")
+    result = cli.run(f"import run -p {ID_0} -s {S_ID} -m {META}")
     assert result.exit_code == 1
     assert "Error: Could not find project" in result.stderr
 
 
 def test_run_import_with_invalid_storage(cli):
-    result = cli.run(f"import run -p {P_ID} -s foo --pattern {META}")
+    result = cli.run(f"import run -p {P_ID} -s foo -m {META}")
     assert result.exit_code == 1
     assert "Error: Invalid storage id" in result.stderr
 
 
 def test_run_import_with_defaults(cli, api):
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
@@ -88,7 +89,7 @@ def test_run_import_with_full_stats(cli, api):
         failed_bytes=5,
     )
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
@@ -105,7 +106,7 @@ def test_run_import_with_full_stats(cli, api):
 def test_run_import_with_stage(cli, api):
     import_ = {"stage": "processing", **IMP}
     api.add_response(f"/xfer/imports/{I_ID}", import_)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
@@ -119,7 +120,7 @@ def test_run_import_with_stage(cli, api):
 def test_run_import_with_failure(cli, api):
     stats = {"status": "failed", "total_time": 20}
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --pattern {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 1
     assert result.stdout == (
         "Import 000000000000000000000003   failed\n"
@@ -226,5 +227,5 @@ def import_post(**kwargs):
     refs.setdefault("storage", S_ID)
     root_rule = kwargs.setdefault("rules", [{}])[0]
     root_rule.setdefault("level", "acquisition")
-    root_rule.setdefault("patterns", [["{sub}/{ses}/{acq}/{file}", "{filepath}"]])
+    root_rule.setdefault("patterns", [["{sub}/{ses}/{acq}/{file}", "{path}"]])
     return kwargs

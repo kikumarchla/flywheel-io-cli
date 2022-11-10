@@ -90,6 +90,10 @@ class Node:
         return self.sort_key < other.sort_key
 
 
+# TODO flexible/generic id <-> path lookup/conversion
+# TODO lazy tree traversal w/ new/efficient xfer endpoints
+
+
 def lookup_project(path_or_id: str):
     """Resolve project by path or id."""
     path = split_path(path_or_id)

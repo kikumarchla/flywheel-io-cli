@@ -8,24 +8,34 @@ from datetime import datetime
 from functools import partial
 from threading import Lock, Thread
 
-from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime, quantify
+from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
+from fw_utils import quantify as q
 from pydantic import BaseModel, validator
 from rich import print as rprint
 from rich.console import Console, ConsoleOptions, Group, RenderResult
 from rich.live import Live
+from rich.markup import escape
 from rich.progress_bar import ProgressBar
 from rich.segment import Segment
 from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
+from rich.tree import Tree
 from typer import Argument, Option
 from yaml import safe_load
 
-from .. import styles
+from .. import styles as s
 from ..exceptions import Error
 from ..patch import FWTyper
 from ..state import get_state
 from . import utils
+
+tree_opt = Option(
+    False,
+    "--tree",
+    is_eager=True,
+    help="Display last import items in a hierarchy",
+)
 
 wait_opt = Option(
     False,
@@ -33,6 +43,8 @@ wait_opt = Option(
     is_eager=True,
     help="Wait for the import to finish before exit",
 )
+
+filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
 def run(  # pylint: disable=too-many-arguments,too-many-locals
@@ -56,16 +68,14 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         metavar="TXT",
         help=r"Label to assign to the import  [default: generated]",
     ),
+    # TODO -c --container - rename level in xfer
     include: t.List[str] = Option(
         [],
         "-i",
         "--include",
         metavar="FILT",
         show_default=False,
-        help=(
-            f"Include only files matching filter {styles.cyan('FILT')}  "
-            r"\[multi allowed]"
-        ),
+        help=f"Include only {filt_str}",
     ),
     exclude: t.List[str] = Option(
         [],
@@ -73,16 +83,26 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         "--exclude",
         metavar="FILT",
         show_default=False,
-        help=(
-            f"Exclude any files matching filter {styles.cyan('FILT')}  "
-            r"\[multi allowed]"
-        ),
+        help=f"Exclude any {filt_str}",
     ),
-    patterns: t.List[str] = Option(
-        ...,
-        "--pattern",
-        metavar="PTRN=TPL",
-        help="Meta extraction pattern",
+    mappings: t.List[str] = Option(
+        [],
+        "-m",
+        "--mapping",
+        metavar="SRC=DST",
+        help=r"Metadata mapping patterns  \[multi allowed]",
+    ),
+    defaults: t.List[str] = Option(
+        None,
+        "--default",
+        metavar="DST=VAL",
+        help=r"Metadata fallback defaults  \[multi allowed]",
+    ),
+    overrides: t.List[str] = Option(
+        None,
+        "--override",
+        metavar="DST=VAL",
+        help=r"Metadata manual overrides  \[multi allowed]",
     ),
     rules: t.List[str] = Option(
         [],
@@ -90,7 +110,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         "--rule",
         metavar="RULE",
         show_default=False,
-        help=r"Additional import rule  \[inline YAML, multi allowed]",
+        help=r"Additional import rules  \[inline YAML, multi allowed]",
     ),
     dry_run: bool = Option(
         False,
@@ -102,27 +122,37 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         None,
         "--limit",
         metavar="N",
-        help=f"Process max {styles.cyan('N')} files and skip the rest",
+        help=f"Process max {s.cyan('N')} files and skip the rest",
     ),
+    tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     r"""Import data from a storage to a project via the connector service.
 
     Example:
-    fw-beta import run --project fw://group/Project --storage <ID> \
-        --pattern {sub}/{ses}/{acq}/{file}={path}
+    fw-beta import run \
+        --project fw://group/Project \
+        --storage d34db33fd34db33fd34db33f \
+        --exclude 'path=~.DS_Store' \
+        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/{file.name}'
     """
     project_id = utils.lookup_project_id(project)
     if not utils.ID_RE.match(storage):
         raise Error("Invalid storage id")
-
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Import - created via CLI at {timestamp}"
+    mappings = mappings or ["path={sub}/{ses}/{acq}/{file}"]
     rule = dict(
-        include=include, exclude=exclude, patterns=[p.split("=") for p in patterns]
+        include=include,
+        exclude=exclude,
+        # TODO finalize w/ PO and and rename in the whole stack...
+        # TODO rule2... patterns are right now reversed..
+        patterns=[list(reversed(p.split("="))) for p in mappings],
+        defaults=defaults,
+        overrides=overrides,
     )
     create = ImportCreate(
         label=label,
@@ -132,7 +162,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         limit=limit,
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
-    get(imp["_id"], wait=wait, output=output)
+    get(imp["_id"], tree=tree, wait=wait, output=output)
 
 
 def get(
@@ -141,6 +171,7 @@ def get(
         metavar="IMPORT",
         help="Import ID to show the details for",
     ),
+    tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
@@ -149,7 +180,7 @@ def get(
     Examples:
     fw-beta import get <IMPORT>
     """
-    show = partial(show_import_progress, import_id, wait=wait)
+    show = partial(show_import_progress, import_id, tree=tree, wait=wait)
     if output == utils.OutputFormat.text:
         show()
         return
@@ -265,17 +296,23 @@ class ImportCreate(BaseModel):
 # HELPERS
 
 
-def is_final(status: str) -> bool:
+def is_final(status: t.Optional[str]) -> bool:
     """Return True IFF the given status is terminal."""
     return status in {"success", "failed", "canceled"}  # pragma: no cover
 
 
 def show_import_progress(
     import_id: str,
+    tree: bool = False,
     wait: bool = False,
     console: Console = None,
 ) -> None:
     """Display import progress and optionally wait and live-update until completion."""
+    fw = get_state().fw
+    imp = fw.get(f"/xfer/imports/{import_id}")
+    prj = fw.get(f"/api/projects/{imp.refs.project}")
+    prj_str = f"fw://{prj.parents.group}/{prj.label}"
+
     log_stream = LogStream(import_id, wait)
     log_stream.start()
     stats, logs = log_stream.read()
@@ -283,9 +320,10 @@ def show_import_progress(
     def render(stats, logs):
         yield format_status(import_id, stats, wait)
         yield from format_progress(stats)
-        if logs_tail := format_logs(logs):  # pragma: no cover
+        tail = format_tree(prj_str, logs) if tree else format_logs(logs)
+        if tail:  # pragma: no cover
             yield Text()
-            yield logs_tail
+            yield tail
 
     group = Group(*render(stats, logs))
     with Live(group, refresh_per_second=20, console=console) as live:
@@ -304,19 +342,15 @@ def show_import_progress(
 
 def format_status(import_id: str, stats: AttrDict, wait: bool) -> Table:
     """Format status line."""
-    cols: t.Any = [
-        Text.assemble(
-            ("Import", "bold"),
-            (f" {import_id}", "cyan"),
-        )
-    ]
+    id_line = Text.assemble(("Import", "bold"), (f" {import_id}", "cyan"))
+    cols: t.Any = [id_line]
     # show spinner if status is not final
     if wait and not is_final(stats.status):  # pragma: no cover
         cols.append(Spinner("dots"))
     else:
         cols.append(" ")
     # show status
-    cols.append(styles.status(stats.status))
+    cols.append(s.status(stats.status))
     if stats.get("stage"):
         cols.append(f"- {stats.stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
@@ -357,34 +391,22 @@ def format_progress(stats: AttrDict) -> t.Iterable[Table]:
     cols.clear()
     grid = Table.grid(padding=(0, 1))
     if tf is not None and tb is not None:
-        grid.add_row(
-            styles.bold("Total"), f"{quantify(tf, 'file'):>15}", f"{hrsize(tb):>10}"
-        )
+        grid.add_row(s.bold("Total"), f"{q(tf, 'file'):>15}", f"{hrsize(tb):>10}")
     if pf is not None and pb is not None:
-        grid.add_row(
-            styles.bold("Processed"), f"{quantify(pf, 'file'):>15}", f"{hrsize(pb):>10}"
-        )
+        grid.add_row(s.bold("Processed"), f"{q(pf, 'file'):>15}", f"{hrsize(pb):>10}")
     if cf and cb:
-        grid.add_row(
-            styles.green("Completed"),
-            f"{quantify(cf, 'file'):>15}",
-            f"{hrsize(cb):>10}",
-        )
+        grid.add_row(s.green("Completed"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
     if sf and sb:
-        grid.add_row(
-            styles.yellow("Skipped"), f"{quantify(sf, 'file'):>15}", f"{hrsize(sb):>10}"
-        )
+        grid.add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
     if ff and fb:
-        grid.add_row(
-            styles.red("Failed"), f"{quantify(ff, 'file'):>15}", f"{hrsize(fb):>10}"
-        )
+        grid.add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     yield grid
 
 
 def format_logs(
     logs: list[AttrDict], lines: int = 20
 ) -> t.Optional[Table]:  # pragma: no cover
-    """Format log tail."""
+    """Format import log tail as a table of src/dst items."""
     files, tail = {}, []
     for log in reversed(logs):
         src_path, dst_stat = log.get("src_path"), log.get("dst_stat")
@@ -410,15 +432,42 @@ def format_logs(
     # TODO rich table, header, columns, truncation
     Col = partial(Column, no_wrap=True)
     cols = [
-        Col(styles.bold("Status"), min_width=10, max_width=10),
-        Col(styles.bold("Source"), max_width=50),
-        Col(styles.bold(f"Destination/{styles.dim('Message')}"), max_width=50),
+        Col(s.bold("Status"), min_width=10, max_width=10),
+        Col(s.bold("Source"), max_width=50),
+        Col(s.bold(f"Destination/{s.dim('Message')}"), max_width=50),
     ]
     table = Table(*cols, box=None, padding=(0, 2, 0, 0), header_style=None)
     for src, info in sorted(files.items()):
-        dst_or_msg = info.get("dst_path") or styles.dim(info.get("message"))
-        table.add_row(styles.status(info.status), src, dst_or_msg)
+        dst_or_msg = info.get("dst_path") or s.dim(info.get("message"))
+        table.add_row(s.status(info.status), src, dst_or_msg)
     return table
+
+
+def format_tree(
+    proj: str, logs: list[AttrDict], lines: int = 20
+) -> t.Optional[Tree]:  # pragma: no cover
+    """Format import log tail in the fw tree hierarchy."""
+    tail = []
+    root = Node(name=proj)
+    for log in reversed(logs):
+        status, dst_stat = log.get("status"), log.get("dst_stat")
+        if not is_final(status) or not dst_stat:
+            continue
+        node = root
+        if sub := dst_stat.get("subject"):
+            node = node.add(sub)
+            if ses := dst_stat.get("session"):
+                node = node.add(ses)
+                if acq := dst_stat.get("acquisition"):
+                    node = node.add(acq)
+        node.add(dst_stat.file)
+        tail.append(log)
+        if root.count() >= lines:
+            break
+    logs[:] = reversed(tail)
+    if not root:
+        return None
+    return root.tree()
 
 
 def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
@@ -438,8 +487,8 @@ def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
     for imp in page["results"]:
         cells = []
         if with_ids:
-            cells.append(styles.cyan(imp["_id"]))
-        cells.append(styles.status(imp["status"]))
+            cells.append(s.cyan(imp["_id"]))
+        cells.append(s.status(imp["status"]))
         cells.append(hrtime(imp["total_time"]))
         c_ago = None
         if completed := imp.get("completed"):
@@ -540,6 +589,44 @@ class MultiColorProgressBar(ProgressBar):
                 remaining_bars -= 1
             if remaining_bars:
                 yield Segment(bar * remaining_bars, style)
+
+
+class Node(dict):  # pragma: no cover
+    """Minimal fw hierarchy node for drawing rich trees."""
+
+    upsert_colors = dict(create="green", skip="yellow", update="magenta")
+
+    def __init__(self, stat: dict = None, **kwargs):
+        """Init node from an import log dst_stat or kwargs."""
+        stat = stat or {}
+        stat |= kwargs
+        self.name = stat.get("label") or stat.get("name") or ""
+        self.upsert = stat.get("upsert")
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        node_str = escape(self.name)
+        node_str = node_str if not self else f"[bold blue]{node_str}[/bold blue]"
+        if self.upsert:
+            color = self.upsert_colors[self.upsert]
+            node_str += f" ([{color}]{self.upsert}[/{color}])"
+        return node_str
+
+    def add(self, stat: dict) -> "Node":
+        """Add the given dst_stat dict as a sub-node."""
+        node = type(self)(stat)
+        return self.setdefault(node.name, node)
+
+    def count(self) -> int:
+        """Return the total (recursive) count of nodes in the tree."""
+        return 1 + sum(sub.count() for sub in self.values())
+
+    def tree(self, parent=None) -> Tree:
+        """Return the tree as a rich Tree instance for display."""
+        node = parent.add(str(self)) if parent else Tree(str(self))
+        for _, value in sorted(self.items()):
+            value.tree(node)
+        return node
 
 
 import_ = FWTyper(name="import", help=__doc__)
