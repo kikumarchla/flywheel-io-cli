@@ -39,7 +39,7 @@ def api(api):
     api.add_response("/xfer/imports", IMP, method="POST")
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
     api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
-    api.add_response(f"/xfer/imports/{I_ID}/logs", "", headers=SSE_HEADERS)
+    api.add_response(f"/xfer/imports/{I_ID}/events", "", headers=SSE_HEADERS)
     return api
 
 
@@ -62,14 +62,14 @@ def test_run_import_with_invalid_storage(cli):
 
 
 def test_run_import_with_defaults(cli, api):
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
-        "Total             4 files        20B\n"
-        "Processed         2 files        10B\n"
-        "Completed         2 files        10B"
+        "Total               4 files        20B\n"
+        "Processed           2 files        10B\n"
+        "Transferred         2 files        10B"
     )
     assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
 
@@ -89,16 +89,16 @@ def test_run_import_with_full_stats(cli, api):
         failed_bytes=5,
     )
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%      10s 10B/s\n"
-        "Total             4 files        20B\n"
-        "Processed         4 files        20B\n"
-        "Completed         2 files        10B\n"
-        "Skipped            1 file         5B\n"
-        "Failed             1 file         5B"
+        "Total               4 files        20B\n"
+        "Processed           4 files        20B\n"
+        "Transferred         2 files        10B\n"
+        "Skipped              1 file         5B\n"
+        "Failed               1 file         5B"
     )
     assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
 
@@ -106,14 +106,14 @@ def test_run_import_with_full_stats(cli, api):
 def test_run_import_with_stage(cli, api):
     import_ = {"stage": "processing", **IMP}
     api.add_response(f"/xfer/imports/{I_ID}", import_)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
-        "Total             4 files        20B\n"
-        "Processed         2 files        10B\n"
-        "Completed         2 files        10B"
+        "Total               4 files        20B\n"
+        "Processed           2 files        10B\n"
+        "Transferred         2 files        10B"
     )
 
 
@@ -134,9 +134,9 @@ def test_get_import_text(cli):
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
-        "Total             4 files        20B\n"
-        "Processed         2 files        10B\n"
-        "Completed         2 files        10B"
+        "Total               4 files        20B\n"
+        "Processed           2 files        10B\n"
+        "Transferred         2 files        10B"
     )
 
 
@@ -165,16 +165,16 @@ def test_cancel_import(cli, api):
         return imp
 
     api.add_callback(f"/xfer/imports/{I_ID}/cancel", cancel_cb, methods=["POST"])
-    result = cli.run(f"import cancel {I_ID}")
+    result = cli.run(f"import cancel {I_ID} --no-wait")
     assert result.exit_code == 0
     expected = STATS.copy()
     expected.update(status="canceling", stage=None)
     assert result.stdout == (
         "Import 000000000000000000000003   canceling\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
-        "Total             4 files        20B\n"
-        "Processed         2 files        10B\n"
-        "Completed         2 files        10B"
+        "Total               4 files        20B\n"
+        "Processed           2 files        10B\n"
+        "Transferred         2 files        10B"
     )
 
 
