@@ -1,7 +1,9 @@
 """Import data from a storage to FW."""
 # pylint: disable=unused-argument
+import gzip
 import json
 import math
+import shutil
 import time
 import typing as t
 from datetime import datetime
@@ -38,8 +40,8 @@ tree_opt = Option(
 )
 
 wait_opt = Option(
-    False,
-    "--wait",
+    None,
+    "--wait/--no-wait",
     is_eager=True,
     help="Wait for the import to finish before exit",
 )
@@ -137,6 +139,10 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         --exclude 'path=~.DS_Store' \
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/{file.name}'
     """
+    if limit is not None and limit <= 0:
+        # TODO consider requiring>0/ignoring=0 via model (if given)
+        raise Error("Positive integer expected for --limit")  # pragma: no cover
+    wait = True if wait is None else wait  # default wait on run
     project_id = utils.lookup_project_id(project)
     if not utils.ID_RE.match(storage):
         raise Error("Invalid storage id")
@@ -148,9 +154,8 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
     rule = dict(
         include=include,
         exclude=exclude,
-        # TODO finalize w/ PO and and rename in the whole stack...
-        # TODO rule2... patterns are right now reversed..
-        patterns=[list(reversed(p.split("="))) for p in mappings],
+        # TODO finalize w/ PO and and rename in the whole stack to mappings...
+        patterns=mappings,
         defaults=defaults,
         overrides=overrides,
     )
@@ -162,7 +167,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         limit=limit,
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
-    get(imp["_id"], tree=tree, wait=wait, output=output)
+    get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
 
 
 def get(
@@ -173,6 +178,12 @@ def get(
     ),
     tree: bool = tree_opt,
     wait: bool = wait_opt,
+    logs: t.Optional[str] = Option(
+        None,
+        "--logs",
+        metavar="FILE",
+        help="Download finished import logs to a file",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get import by ID.
@@ -180,15 +191,29 @@ def get(
     Examples:
     fw-beta import get <IMPORT>
     """
+    fw = get_state().fw
+    finished = is_final(fw.get(f"/xfer/imports/{import_id}").status)
+    if logs:  # pragma: no cover
+        if finished:
+            url = fw.get(f"/xfer/imports/{import_id}/logs").url
+            response = fw.get(url, stream=True)
+            logs = "/dev/stdout" if logs == "-" else logs
+            with gzip.open(response.raw) as rf, open(logs, "wb") as wf:
+                shutil.copyfileobj(rf, wf)
+            rprint(f"Import logs dowloaded to {logs}")
+        else:
+            # TODO consider server-side handling
+            rprint("Import logs only avaiable after completion")
+        return
+    wait = False if wait is None else wait  # default no-wait on get
     show = partial(show_import_progress, import_id, tree=tree, wait=wait)
     if output == utils.OutputFormat.text:
         show()
         return
-    imp = get_state().fw.get(f"/xfer/imports/{import_id}")
-    if wait and not is_final(imp.status):  # pragma: no cover
+    if wait and not finished:  # pragma: no cover
         stderr_console = Console(stderr=True)
         show(console=stderr_console)
-        imp = get_state().fw.get(f"/xfer/imports/{import_id}")
+    imp = fw.get(f"/xfer/imports/{import_id}")
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(imp))
     else:
@@ -253,8 +278,9 @@ def cancel(
     Examples:
     fw-beta import cancel <ID>
     """
+    wait = True if wait is None else wait  # default wait on cancel
     get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
-    get(import_id, wait=wait, output=output)
+    get(import_id, wait=wait, logs=None, output=output)
 
 
 # MODELS
@@ -265,9 +291,11 @@ class ImportRule(BaseModel):
     """Import rule defining what to import and how."""
 
     level: t.Literal["acquisition"] = "acquisition"
-    patterns: t.List[t.Tuple[str, str]]
     include: t.Optional[t.List[str]]
     exclude: t.Optional[t.List[str]]
+    patterns: t.List[t.Tuple[str, str]]
+    defaults: t.Dict[str, str]
+    overrides: t.Dict[str, str]
 
 
 class Refs(BaseModel):
@@ -282,15 +310,25 @@ class ImportCreate(BaseModel):
 
     label: str
     refs: Refs
-    rules: t.List[ImportRule]
     dry_run: bool
     limit: t.Optional[int]
+    rules: t.List[ImportRule]
 
     @validator("rules", pre=True)
     @classmethod
     def validate_rules(cls, val) -> t.List[ImportRule]:
         """Load additional rules from inline YAML syntax."""
-        return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
+        val = [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
+        # TODO remove this after swapping pattern k=v order in the whole stack
+        # TODO provide read flexibility in the shared models (dict/tuple/k=v)
+        for rule in val:
+            patterns = rule.get("patterns") or []
+            rule["patterns"] = [list(reversed(p.split("="))) for p in patterns]
+            defaults = rule.get("defaults") or []
+            rule["defaults"] = dict(d.split("=") for d in defaults)
+            overrides = rule.get("overrides") or []
+            rule["overrides"] = dict(o.split("=") for o in overrides)
+        return val
 
 
 # HELPERS
@@ -298,7 +336,7 @@ class ImportCreate(BaseModel):
 
 def is_final(status: t.Optional[str]) -> bool:
     """Return True IFF the given status is terminal."""
-    return status in {"success", "failed", "canceled"}  # pragma: no cover
+    return status in {"success", "skipped", "failed", "canceled"}  # pragma: no cover
 
 
 def show_import_progress(
@@ -313,29 +351,29 @@ def show_import_progress(
     prj = fw.get(f"/api/projects/{imp.refs.project}")
     prj_str = f"fw://{prj.parents.group}/{prj.label}"
 
-    log_stream = LogStream(import_id, wait)
-    log_stream.start()
-    stats, logs = log_stream.read()
+    event_stream = EventStream(import_id, wait)
+    event_stream.start()
+    stats, events = event_stream.read()
 
-    def render(stats, logs):
+    def render(stats, events):
         yield format_status(import_id, stats, wait)
         yield from format_progress(stats)
-        tail = format_tree(prj_str, logs) if tree else format_logs(logs)
+        tail = format_tree(prj_str, events) if tree else format_events(events)
         if tail:  # pragma: no cover
             yield Text()
             yield tail
 
-    group = Group(*render(stats, logs))
+    group = Group(*render(stats, events))
     with Live(group, refresh_per_second=20, console=console) as live:
         while wait and not is_final(stats.status):  # pragma: no cover
             time.sleep(1)
-            stats, logs_ = log_stream.read()
-            logs.extend(logs_)
-            live.update(Group(*render(stats, logs)), refresh=True)
-        log_stream.join()
-        stats, logs_ = log_stream.read()
-        logs.extend(logs_)
-        live.update(Group(*render(stats, logs)), refresh=True)
+            stats, events_ = event_stream.read()
+            events.extend(events_)
+            live.update(Group(*render(stats, events)), refresh=True)
+        event_stream.join()
+        stats, events_ = event_stream.read()
+        events.extend(events_)
+        live.update(Group(*render(stats, events)), refresh=True)
     if stats.status == "failed":
         raise Error(stats.status_reason)
 
@@ -358,7 +396,9 @@ def format_status(import_id: str, stats: AttrDict, wait: bool) -> Table:
     return grid
 
 
-def format_progress(stats: AttrDict) -> t.Iterable[Table]:
+def format_progress(  # pylint: disable=too-many-locals
+    stats: AttrDict,
+) -> t.Iterable[Table]:
     """Format progress information."""
     cols: t.Any = []
     tf, tb = stats.get("total_files"), stats.get("total_bytes")
@@ -390,43 +430,40 @@ def format_progress(stats: AttrDict) -> t.Iterable[Table]:
     # progress stats
     cols.clear()
     grid = Table.grid(padding=(0, 1))
+    add_row = grid.add_row
     if tf is not None and tb is not None:
-        grid.add_row(s.bold("Total"), f"{q(tf, 'file'):>15}", f"{hrsize(tb):>10}")
+        add_row(s.bold("Total"), f"{q(tf, 'file'):>15}", f"{hrsize(tb):>10}")
     if pf is not None and pb is not None:
-        grid.add_row(s.bold("Processed"), f"{q(pf, 'file'):>15}", f"{hrsize(pb):>10}")
+        add_row(s.bold("Processed"), f"{q(pf, 'file'):>15}", f"{hrsize(pb):>10}")
     if cf and cb:
-        grid.add_row(s.green("Completed"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
+        add_row(s.green("Transferred"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
     if sf and sb:
-        grid.add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
+        add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
     if ff and fb:
-        grid.add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
+        add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     yield grid
 
 
-def format_logs(
-    logs: list[AttrDict], lines: int = 20
+def format_events(
+    events: list[AttrDict], lines: int = 20
 ) -> t.Optional[Table]:  # pragma: no cover
-    """Format import log tail as a table of src/dst items."""
+    """Format import event tail as a table of src/dst items."""
     files, tail = {}, []
-    for log in reversed(logs):
-        src_path, dst_stat = log.get("src_path"), log.get("dst_stat")
+    for event in reversed(events):
+        src_path = event.get("src_path")
         if src_path in files:
             continue
-        if dst_stat:
-            # TODO support files at levels above acq
-            dst_path = dst_stat.subject.label
-            dst_path += f"/{dst_stat.session.label}"
-            dst_path += f"/{dst_stat.acquisition.label}"
-            dst_path += f"/{dst_stat.file.name}"
-            files[src_path] = AttrDict(status=log.status, dst_path=dst_path)
-        elif message := log.get("message"):
-            files[src_path] = AttrDict(status=log.status, message=message)
+        if dst_path := event.get("dst_path"):
+            files[src_path] = AttrDict(status=event.status, dst_path=dst_path)
+        elif reason := event.get("reason"):
+            files[src_path] = AttrDict(status=event.status, reason=reason)
         else:
-            continue
-        tail.append(log)
+            # NOTE pending w/o dst_stat
+            files[src_path] = AttrDict(status=event.status, reason="unknown")
+        tail.append(event)
         if len(files) >= lines:
             break
-    logs[:] = reversed(tail)
+    events[:] = reversed(tail)
     if not files:
         return None
     # TODO rich table, header, columns, truncation
@@ -434,23 +471,23 @@ def format_logs(
     cols = [
         Col(s.bold("Status"), min_width=10, max_width=10),
         Col(s.bold("Source"), max_width=50),
-        Col(s.bold(f"Destination/{s.dim('Message')}"), max_width=50),
+        Col(s.bold(f"Destination/{s.dim('Reason')}"), max_width=50),
     ]
     table = Table(*cols, box=None, padding=(0, 2, 0, 0), header_style=None)
     for src, info in sorted(files.items()):
-        dst_or_msg = info.get("dst_path") or s.dim(info.get("message"))
+        dst_or_msg = info.get("dst_path") or s.dim(info.get("reason"))
         table.add_row(s.status(info.status), src, dst_or_msg)
     return table
 
 
 def format_tree(
-    proj: str, logs: list[AttrDict], lines: int = 20
+    proj: str, events: list[AttrDict], lines: int = 20
 ) -> t.Optional[Tree]:  # pragma: no cover
-    """Format import log tail in the fw tree hierarchy."""
+    """Format import event tail in the fw tree hierarchy."""
     tail = []
     root = Node(name=proj)
-    for log in reversed(logs):
-        status, dst_stat = log.get("status"), log.get("dst_stat")
+    for event in reversed(events):
+        status, dst_stat = event.get("status"), event.get("dst_stat")
         if not is_final(status) or not dst_stat:
             continue
         node = root
@@ -461,10 +498,10 @@ def format_tree(
                 if acq := dst_stat.get("acquisition"):
                     node = node.add(acq)
         node.add(dst_stat.file)
-        tail.append(log)
+        tail.append(event)
         if root.count() >= lines:
             break
-    logs[:] = reversed(tail)
+    events[:] = reversed(tail)
     if not root:
         return None
     return root.tree()
@@ -500,35 +537,35 @@ def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
     return table
 
 
-class LogStream(Thread):  # pragma: no cover
-    """Thread to read import logs from a stream asynchronously."""
+class EventStream(Thread):  # pragma: no cover
+    """Thread to read import events from a stream asynchronously."""
 
     def __init__(self, import_id: str, wait: bool):
-        """Init with an empty log buffer."""
+        """Init with an empty event buffer."""
         super().__init__(daemon=True)
         self.lock = Lock()
-        self.logs: t.List[AttrDict] = []
+        self.events: t.List[AttrDict] = []
         self.fw = get_state().fw
         self.url = f"/xfer/imports/{import_id}"
         self.wait = wait
 
     def run(self):
-        """Stream GET /logs and append events to the log buffer."""
-        with self.fw.get(f"{self.url}/logs?wait={self.wait}", stream=True) as resp:
+        """Stream GET /events and append events to the event buffer."""
+        with self.fw.get(f"{self.url}/events?wait={self.wait}", stream=True) as resp:
             for event in resp.iter_events():
-                if event.type != "log":
+                if event.type != "item":
                     continue
                 with self.lock:
-                    self.logs.append(attrify(json.loads(event.data)))
+                    self.events.append(attrify(json.loads(event.data)))
 
     def read(self) -> tuple[AttrDict, list[AttrDict]]:
-        """Return stats and any /logs buffered since the last read call."""
+        """Return stats and any /events buffered since the last read call."""
         # TODO get updates on the sse endpoint when available (instead of stats)
         stats = self.fw.get(f"{self.url}/stats")
         with self.lock:
-            logs = self.logs.copy()
-            self.logs.clear()
-        return stats, logs
+            events = self.events.copy()
+            self.events.clear()
+        return stats, events
 
 
 class MultiColorProgressBar(ProgressBar):
@@ -597,7 +634,7 @@ class Node(dict):  # pragma: no cover
     upsert_colors = dict(create="green", skip="yellow", update="magenta")
 
     def __init__(self, stat: dict = None, **kwargs):
-        """Init node from an import log dst_stat or kwargs."""
+        """Init node from an import event dst_stat or kwargs."""
         stat = stat or {}
         stat |= kwargs
         self.name = stat.get("label") or stat.get("name") or ""
@@ -608,6 +645,8 @@ class Node(dict):  # pragma: no cover
         node_str = escape(self.name)
         node_str = node_str if not self else f"[bold blue]{node_str}[/bold blue]"
         if self.upsert:
+            # TODO consider using a more neutral color for skip - white?
+            # TODO use redis to cache lookup results per operation
             color = self.upsert_colors[self.upsert]
             node_str += f" ([{color}]{self.upsert}[/{color}])"
         return node_str
