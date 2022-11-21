@@ -181,32 +181,22 @@ def test_cancel_import(cli, api):
 def test_list_imports(cli, api, mocker):
     now = datetime.now()
     mocker.patch("fw_utils.get_datetime", now)
-    imp = IMP.copy()
-    imp["project"] = {"label": "prj-label"}
-    imp["storage"] = {"url": "s3://bucket"}
-    imp_2 = imp.copy()
+    id_0 = f"{'ID':<24}"  # header
+    imp_1 = IMP.copy()
+    imp_1["_id"] = id_1 = f"{0:024d}"
+    imp_1["project"] = {"parents": {"group": "grp"}, "label": "prj"}
+    imp_1["storage"] = {"url": "s3://bucket"}
+    imp_2 = imp_1.copy()
+    imp_2["_id"] = id_2 = f"{1:024d}"
     imp_2["status"] = "success"
     imp_2["completed"] = fw_utils.format_datetime(now - timedelta(seconds=10))
-    api.add_response("/xfer/imports", {"results": [imp, imp_2]})
+    api.add_response("/xfer/imports", {"results": [imp_1, imp_2]})
     result = cli.run("imports list")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Status   Elapsed  Completed  Source       Destination  \n"
-        "running      10s          -  s3://bucket  prj-label    \n"
-        "success      10s    10s ago  s3://bucket  prj-label    \n"
-    )
-
-
-def test_list_imports_with_ids(cli, api):
-    imp = IMP.copy()
-    imp["project"] = {"label": "prj-label"}
-    imp["storage"] = {"url": "s3://bucket"}
-    api.add_response("/xfer/imports", {"results": [imp]})
-    result = cli.run("imports list --ids")
-    assert result.exit_code == 0
-    assert result.stdout == (
-        f"{'ID':<24}  Status   Elapsed  Completed  Source       Destination  \n"
-        f"{I_ID}  running      10s          -  s3://bucket  prj-label    \n"
+        f"{id_0}  Status   Elapsed  Completed  Source       Destination   \n"
+        f"{id_1}  running  10s      -          s3://bucket  fw://grp/prj  \n"
+        f"{id_2}  success  10s      10s ago    s3://bucket  fw://grp/prj  \n"
     )
 
 
