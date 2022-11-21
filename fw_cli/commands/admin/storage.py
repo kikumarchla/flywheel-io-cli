@@ -40,12 +40,11 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     connector: t.Optional[str] = Option(
         None,
         metavar="ID",
-        hidden=True,
         help="Connector to attach the storage to",
     ),
     wait: bool = Option(
-        False,
-        "--wait",
+        True,
+        "--wait/--no-wait",
         help="Wait for the status check to finish before exit",
     ),
 ) -> None:

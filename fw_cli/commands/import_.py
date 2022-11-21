@@ -200,10 +200,10 @@ def get(
             logs = "/dev/stdout" if logs == "-" else logs
             with gzip.open(response.raw) as rf, open(logs, "wb") as wf:
                 shutil.copyfileobj(rf, wf)
-            rprint(f"Import logs dowloaded to {logs}")
+            rprint(f"Import logs downloaded to {logs}")
         else:
             # TODO consider server-side handling
-            rprint("Import logs only avaiable after completion")
+            rprint("Import logs only available after completion")
         return
     wait = False if wait is None else wait  # default no-wait on get
     show = partial(show_import_progress, import_id, tree=tree, wait=wait)
@@ -237,11 +237,6 @@ def list_(
         metavar="INT",
         help=r"Page limit  [default: 25]",
     ),
-    ids: bool = Option(
-        False,
-        "--ids",
-        help="Display import operation IDs if text mode",
-    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List imports.
@@ -257,7 +252,7 @@ def list_(
         params["after_id"] = after_id
     imports = get_state().fw.get("/xfer/imports", params=params)
     if output == utils.OutputFormat.text:
-        rprint(format_page(imports, with_ids=ids))
+        rprint(format_page(imports))
     elif output == utils.OutputFormat.yaml:  # pragma: no cover
         utils.autopager(utils.format_yaml(imports))
     else:  # pragma: no cover
@@ -280,7 +275,7 @@ def cancel(
     """
     wait = True if wait is None else wait  # default wait on cancel
     get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
-    get(import_id, wait=wait, logs=None, output=output)
+    get(import_id, tree=False, wait=wait, logs=None, output=output)
 
 
 # MODELS
@@ -453,13 +448,11 @@ def format_events(
         src_path = event.get("src_path")
         if src_path in files:
             continue
-        if dst_path := event.get("dst_path"):
-            files[src_path] = AttrDict(status=event.status, dst_path=dst_path)
-        elif reason := event.get("reason"):
-            files[src_path] = AttrDict(status=event.status, reason=reason)
-        else:
-            # NOTE pending w/o dst_stat
-            files[src_path] = AttrDict(status=event.status, reason="unknown")
+
+        files[src_path] = info = AttrDict(status=event.status)
+        info["size"] = hrsize(event.src_stat.size) if event.get("src_stat") else ""
+        info["reason"] = event.get("reason") or ""
+        info["dst_path"] = event.get("dst_path")
         tail.append(event)
         if len(files) >= lines:
             break
@@ -467,16 +460,17 @@ def format_events(
     if not files:
         return None
     # TODO rich table, header, columns, truncation
-    Col = partial(Column, no_wrap=True)
+    col = partial(Column, no_wrap=True)
     cols = [
-        Col(s.bold("Status"), min_width=10, max_width=10),
-        Col(s.bold("Source"), max_width=50),
-        Col(s.bold(f"Destination/{s.dim('Reason')}"), max_width=50),
+        col(s.bold("Status"), min_width=10, max_width=10),
+        col(s.bold("Size"), min_width=6),
+        col(s.bold("Source"), max_width=50),
+        col(s.bold(f"Destination{s.dim('/Reason')}"), max_width=50),
     ]
     table = Table(*cols, box=None, padding=(0, 2, 0, 0), header_style=None)
     for src, info in sorted(files.items()):
-        dst_or_msg = info.get("dst_path") or s.dim(info.get("reason"))
-        table.add_row(s.status(info.status), src, dst_or_msg)
+        msg = s.dim(info.reason) if info.reason else info.dst_path
+        table.add_row(s.status(info.status), info.size, src, msg)
     return table
 
 
@@ -507,24 +501,22 @@ def format_tree(
     return root.tree()
 
 
-def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
+def format_page(page: dict) -> t.Union[Text, Table]:
     """Format list of imports page as text."""
     if not page["results"]:
         return Text("Nothing to show")
     cols = [
+        Column("ID"),
         Column("Status", max_width=22),
-        Column("Elapsed", max_width=8, justify="right"),
-        Column("Completed", max_width=12, justify="right"),
+        Column("Elapsed", max_width=8),
+        Column("Completed", max_width=12),
         Column("Source", max_width=25, no_wrap=True),
         Column("Destination", max_width=20, no_wrap=True),
     ]
-    if with_ids:
-        cols.insert(0, Column("ID"))
     table = Table(*cols, box=None, padding=(0, 2, 0, 0))
     for imp in page["results"]:
         cells = []
-        if with_ids:
-            cells.append(s.cyan(imp["_id"]))
+        cells.append(s.cyan(imp["_id"]))
         cells.append(s.status(imp["status"]))
         cells.append(hrtime(imp["total_time"]))
         c_ago = None
@@ -532,7 +524,8 @@ def format_page(page: dict, with_ids: bool = False) -> t.Union[Text, Table]:
             c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
         cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
         cells.append(imp["storage"]["url"])
-        cells.append(imp["project"]["label"])
+        prj = imp["project"]
+        cells.append(f"fw://{prj['parents']['group']}/{prj['label']}")
         table.add_row(*cells)
     return table
 
