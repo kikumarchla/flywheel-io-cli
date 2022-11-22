@@ -16,7 +16,7 @@ S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 IMP = {"_id": I_ID, "label": "Import", "status": "running", "total_time": 10}
-IMP["refs"] = {"project": P_ID}
+IMP["refs"] = {"project": P_ID, "storage": S_ID}
 META = "{path}={sub}/{ses}/{acq}/{file}"
 STATS = {
     "status": "running",
@@ -36,6 +36,7 @@ SSE_HEADERS = {"content-type": "text/event-stream"}
 @pytest.fixture
 def api(api):
     api.add_response(f"/api/projects/{P_ID}", PRJ)
+    api.add_response(f"/xfer/storages/{S_ID}", {"url": "s3://bucket"})
     api.add_response("/xfer/imports", IMP, method="POST")
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
     api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
@@ -66,6 +67,8 @@ def test_run_import_with_defaults(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
@@ -93,6 +96,8 @@ def test_run_import_with_full_stats(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           4 files        20B\n"
@@ -110,6 +115,8 @@ def test_run_import_with_stage(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
@@ -124,6 +131,8 @@ def test_run_import_with_failure(cli, api):
     assert result.exit_code == 1
     assert result.stdout == (
         "Import 000000000000000000000003   failed\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
         "                                                     0%      20s\n"
     )
 
@@ -133,6 +142,8 @@ def test_get_import_text(cli):
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   running - processing ...\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
@@ -171,6 +182,8 @@ def test_cancel_import(cli, api):
     expected.update(status="canceling", stage=None)
     assert result.stdout == (
         "Import 000000000000000000000003   canceling\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"

@@ -334,7 +334,7 @@ def is_final(status: t.Optional[str]) -> bool:
     return status in {"success", "skipped", "failed", "canceled"}  # pragma: no cover
 
 
-def show_import_progress(
+def show_import_progress(  # pylint: disable=too-many-locals
     import_id: str,
     tree: bool = False,
     wait: bool = False,
@@ -344,16 +344,17 @@ def show_import_progress(
     fw = get_state().fw
     imp = fw.get(f"/xfer/imports/{import_id}")
     prj = fw.get(f"/api/projects/{imp.refs.project}")
-    prj_str = f"fw://{prj.parents.group}/{prj.label}"
+    dst = f"fw://{prj.parents.group}/{prj.label}"
+    src = fw.get(f"/xfer/storages/{imp.refs.storage}").url
 
     event_stream = EventStream(import_id, wait)
     event_stream.start()
     stats, events = event_stream.read()
 
     def render(stats, events):
-        yield format_status(import_id, stats, wait)
+        yield format_status(import_id, src, dst, stats, wait)
         yield from format_progress(stats)
-        tail = format_tree(prj_str, events) if tree else format_events(events)
+        tail = format_tree(dst, events) if tree else format_events(events)
         if tail:  # pragma: no cover
             yield Text()
             yield tail
@@ -373,8 +374,10 @@ def show_import_progress(
         raise Error(stats.status_reason)
 
 
-def format_status(import_id: str, stats: AttrDict, wait: bool) -> Table:
-    """Format status line."""
+def format_status(
+    import_id: str, src: str, dst: str, stats: AttrDict, wait: bool
+) -> Group:
+    """Format status and source/destination lines."""
     id_line = Text.assemble(("Import", "bold"), (f" {import_id}", "cyan"))
     cols: t.Any = [id_line]
     # show spinner if status is not final
@@ -388,7 +391,11 @@ def format_status(import_id: str, stats: AttrDict, wait: bool) -> Table:
         cols.append(f"- {stats.stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
     grid.add_row(*cols)
-    return grid
+    return Group(
+        grid,
+        Text.assemble(("Storage", "bold"), f" {src}"),
+        Text.assemble(("Project", "bold"), f" {dst}"),
+    )
 
 
 def format_progress(  # pylint: disable=too-many-locals
@@ -459,7 +466,6 @@ def format_events(
     events[:] = reversed(tail)
     if not files:
         return None
-    # TODO rich table, header, columns, truncation
     col = partial(Column, no_wrap=True)
     cols = [
         col(s.bold("Status"), min_width=10, max_width=10),
@@ -506,12 +512,12 @@ def format_page(page: dict) -> t.Union[Text, Table]:
     if not page["results"]:
         return Text("Nothing to show")
     cols = [
-        Column("ID"),
+        Column("ID", max_width=24),
         Column("Status", max_width=22),
         Column("Elapsed", max_width=8),
         Column("Completed", max_width=12),
-        Column("Source", max_width=25, no_wrap=True),
-        Column("Destination", max_width=20, no_wrap=True),
+        Column("Source", max_width=35, no_wrap=True),
+        Column("Destination", max_width=35, no_wrap=True),
     ]
     table = Table(*cols, box=None, padding=(0, 2, 0, 0))
     for imp in page["results"]:
