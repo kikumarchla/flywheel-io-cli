@@ -35,7 +35,7 @@ def test_error_handling(cli, mocker):
     mocker.patch("fw_cli.commands.login.get_fw_client", side_effect=Exception("test"))
     result = cli.run("login", env={"FW_CLI_API_KEY": "foo"})
     assert result.exit_code == 1
-    assert result.stderr.endswith("Error: Exception: test\n")
+    assert "Error: Unhandled Exception: test" in result.stderr
 
 
 def test_docs(cli, mocker):

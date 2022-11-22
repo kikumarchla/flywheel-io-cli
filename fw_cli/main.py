@@ -118,8 +118,10 @@ class FWRoot(FWGroup):
             raise Error(msg) from None
         # log unhandled errors with trace and re-raise for display
         except Exception as exc:
-            msg = "".join(traceback.format_exception_only(type(exc), exc)).strip()
-            log.error(f"Unhandled {msg}", exc_info=True)
+            *trace, exc_str = traceback.format_exception(exc, limit=-1)
+            trace_str = "".join(trace).strip().replace("call last", "call")
+            msg = f"Unhandled {exc_str}{trace_str}"
+            log.error(msg, exc_info=True)
             # TODO show trace when verbose?
             # TODO offer uploading last run log.tar.gz?
             raise Error(msg) from None
