@@ -66,10 +66,9 @@ def test_run_import_with_defaults(cli, api):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   running - processing ...\n"
+        "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
         "Transferred         2 files        10B"
@@ -95,10 +94,9 @@ def test_run_import_with_full_stats(cli, api):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   running - processing ...\n"
+        "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           4 files        20B\n"
         "Transferred         2 files        10B\n"
@@ -114,10 +112,9 @@ def test_run_import_with_stage(cli, api):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   running - processing ...\n"
+        "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
         "Transferred         2 files        10B"
@@ -125,15 +122,33 @@ def test_run_import_with_stage(cli, api):
 
 
 def test_run_import_with_failure(cli, api):
-    stats = {"status": "failed", "total_time": 20}
+    stats = dict(
+        status="failed",
+        total_time=20,
+        total_files=4,
+        total_bytes=20,
+        processed_files=4,
+        processed_bytes=20,
+        completed_files=2,
+        completed_bytes=10,
+        skipped_files=1,
+        skipped_bytes=5,
+        failed_files=1,
+        failed_bytes=5,
+    )
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 1
     assert result.stdout == (
-        "Import 000000000000000000000003   failed\n"
+        "Import 000000000000000000000003   failed  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "                                                     0%      20s\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
+        "Total               4 files        20B\n"
+        "Processed           4 files        20B\n"
+        "Transferred         2 files        10B\n"
+        "Skipped              1 file         5B\n"
+        "Failed               1 file         5B"
     )
 
 
@@ -141,10 +156,9 @@ def test_get_import_text(cli):
     result = cli.run(f"import get {I_ID}")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   running - processing ...\n"
+        "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
         "Transferred         2 files        10B"
@@ -181,10 +195,9 @@ def test_cancel_import(cli, api):
     expected = STATS.copy()
     expected.update(status="canceling", stage=None)
     assert result.stdout == (
-        "Import 000000000000000000000003   canceling\n"
+        "Import 000000000000000000000003   canceling  10s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50%      10s 10B/s\n"
         "Total               4 files        20B\n"
         "Processed           2 files        10B\n"
         "Transferred         2 files        10B"
