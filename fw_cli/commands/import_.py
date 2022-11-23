@@ -353,11 +353,11 @@ def show_import_progress(  # pylint: disable=too-many-locals
 
     def render(stats, events):
         yield format_status(import_id, src, dst, stats, wait)
-        yield from format_progress(stats)
-        tail = format_tree(dst, events) if tree else format_events(events)
-        if tail:  # pragma: no cover
-            yield Text()
-            yield tail
+        yield from format_progress(stats, show_pbar=wait)
+        if tree:  # pragma: no cover
+            yield from format_tree(dst, events)
+        elif wait:
+            yield from format_events(events)
 
     group = Group(*render(stats, events))
     with Live(group, refresh_per_second=20, console=console) as live:
@@ -387,6 +387,8 @@ def format_status(
         cols.append(" ")
     # show status
     cols.append(s.status(stats.status))
+    if stats.get("total_time"):
+        cols.append(f" {hrtime(stats.total_time)}")
     if stats.get("stage"):
         cols.append(f"- {stats.stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
@@ -400,6 +402,7 @@ def format_status(
 
 def format_progress(  # pylint: disable=too-many-locals
     stats: AttrDict,
+    show_pbar: bool = False,
 ) -> t.Iterable[Table]:
     """Format progress information."""
     cols: t.Any = []
@@ -409,26 +412,24 @@ def format_progress(  # pylint: disable=too-many-locals
     sf, sb = stats.get("skipped_files"), stats.get("skipped_bytes")
     ff, fb = stats.get("failed_files"), stats.get("failed_bytes")
     # show progress bar
-    pbar = MultiColorProgressBar(
-        width=50,
-        completed=(cb or 0),
-        skipped=(sb or 0),
-        failed=(fb or 0),
-        total=(tb or 1),
-    )
-    cols.append(pbar)
-    # show percentage
-    percentage = f"{math.ceil(pf / tf * 100) if pf and tb else 0}%"
-    cols.append(f"{percentage:>4}")
-    # show total time if available
-    if stats.total_time:
-        cols.append(f"{hrtime(stats.total_time):>8}")
-    # show speed if available
-    if stats.get("bytes_per_sec") is not None:
-        cols.append(f"{hrsize(stats.bytes_per_sec)}/s")
-    grid = Table.grid(padding=(0, 1))
-    grid.add_row(*cols)
-    yield grid
+    if show_pbar:
+        pbar = MultiColorProgressBar(
+            width=50,
+            completed=(cb or 0),
+            skipped=(sb or 0),
+            failed=(fb or 0),
+            total=(tb or 1),
+        )
+        cols.append(pbar)
+        # show percentage
+        percentage = f"{math.ceil(pf / tf * 100) if pf and tb else 0}%"
+        cols.append(f"{percentage:>4}")
+        # show speed if available
+        if stats.get("bytes_per_sec") is not None:  # pragma: no cover
+            cols.append(f"{hrsize(stats.bytes_per_sec)}/s")
+        grid = Table.grid(padding=(0, 1))
+        grid.add_row(*cols)
+        yield grid
     # progress stats
     cols.clear()
     grid = Table.grid(padding=(0, 1))
@@ -443,12 +444,13 @@ def format_progress(  # pylint: disable=too-many-locals
         add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
     if ff and fb:
         add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
-    yield grid
+    if grid.rows:
+        yield grid
 
 
 def format_events(
     events: list[AttrDict], lines: int = 20
-) -> t.Optional[Table]:  # pragma: no cover
+) -> t.Iterable[Table]:  # pragma: no cover
     """Format import event tail as a table of src/dst items."""
     files, tail = {}, []
     for event in reversed(events):
@@ -465,7 +467,7 @@ def format_events(
             break
     events[:] = reversed(tail)
     if not files:
-        return None
+        return
     col = partial(Column, no_wrap=True)
     cols = [
         col(s.bold("Status"), min_width=10, max_width=10),
@@ -477,12 +479,12 @@ def format_events(
     for src, info in sorted(files.items()):
         msg = s.dim(info.reason) if info.reason else info.dst_path
         table.add_row(s.status(info.status), info.size, src, msg)
-    return table
+    yield table
 
 
 def format_tree(
     proj: str, events: list[AttrDict], lines: int = 20
-) -> t.Optional[Tree]:  # pragma: no cover
+) -> t.Iterable[Tree]:  # pragma: no cover
     """Format import event tail in the fw tree hierarchy."""
     tail = []
     root = Node(name=proj)
@@ -502,9 +504,8 @@ def format_tree(
         if root.count() >= lines:
             break
     events[:] = reversed(tail)
-    if not root:
-        return None
-    return root.tree()
+    if root:
+        yield root.tree()
 
 
 def format_page(page: dict) -> t.Union[Text, Table]:
