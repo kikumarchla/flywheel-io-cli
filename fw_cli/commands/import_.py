@@ -3,6 +3,7 @@
 import gzip
 import json
 import math
+import re
 import shutil
 import time
 import typing as t
@@ -10,6 +11,7 @@ from datetime import datetime
 from functools import partial
 from threading import Lock, Thread
 
+from fw_client import ClientError
 from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
 from pydantic import BaseModel, validator
@@ -124,7 +126,13 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         None,
         "--limit",
         metavar="N",
-        help=f"Process max {s.cyan('N')} files and skip the rest",
+        help="Stop processing after reaching a given file limit",
+    ),
+    fail_fast: t.Optional[str] = Option(
+        None,
+        "--fail-fast",
+        metavar="N[%]",
+        help="Stop processing after reaching a failure threshold",
     ),
     tree: bool = tree_opt,
     wait: bool = wait_opt,
@@ -142,6 +150,8 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
     if limit is not None and limit <= 0:
         # TODO consider requiring>0/ignoring=0 via model (if given)
         raise Error("Positive integer expected for --limit")  # pragma: no cover
+    if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
+        raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     wait = True if wait is None else wait  # default wait on run
     project_id = utils.lookup_project_id(project)
     if not utils.ID_RE.match(storage):
@@ -165,6 +175,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         rules=[rule, *rules],
         dry_run=dry_run,
         limit=limit,
+        fail_fast=fail_fast,
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
@@ -274,7 +285,14 @@ def cancel(
     fw-beta import cancel <ID>
     """
     wait = True if wait is None else wait  # default wait on cancel
-    get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
+    try:
+        get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
+    except ClientError as exc:  # pragma: no cover
+        msg = "Cannot cancel finished imports"
+        # TODO consider loading error api responses and proxying attrs on exc
+        if exc.response.json()["message"] == msg:
+            raise Error(msg) from None
+        raise
     get(import_id, tree=False, wait=wait, logs=None, output=output)
 
 
@@ -307,6 +325,7 @@ class ImportCreate(BaseModel):
     refs: Refs
     dry_run: bool
     limit: t.Optional[int]
+    fail_fast: t.Optional[str]
     rules: t.List[ImportRule]
 
     @validator("rules", pre=True)
@@ -316,8 +335,9 @@ class ImportCreate(BaseModel):
         val = [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
         # TODO remove this after swapping pattern k=v order in the whole stack
         # TODO provide read flexibility in the shared models (dict/tuple/k=v)
+        # TODO consider allowing mapping expressions in reverse order
         for rule in val:
-            patterns = rule.get("patterns") or []
+            patterns = rule.get("mappings") or rule.get("patterns") or []
             rule["patterns"] = [list(reversed(p.split("="))) for p in patterns]
             defaults = rule.get("defaults") or []
             rule["defaults"] = dict(d.split("=") for d in defaults)
