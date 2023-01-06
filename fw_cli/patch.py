@@ -146,7 +146,7 @@ def write_heading(self, heading):
 
 def write_dl(self, rows, col_max=30, col_spacing=2):
     """Write definition lines (cmd/arg/opt) with the left col colorized."""
-    rows = [(cyan(arg.replace(",", "")), text.rstrip(".")) for arg, text in rows]
+    rows = [(cyan(arg), text.rstrip(".")) for arg, text in rows]
     return orig_write_dl(self, rows, col_max, col_spacing)
 
 
