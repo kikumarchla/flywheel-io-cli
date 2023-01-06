@@ -12,9 +12,10 @@ from functools import partial
 from threading import Lock, Thread
 
 from fw_client import ClientError
+from fw_meta.imports import ImportRule
 from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, validator
+from pydantic import BaseModel
 from rich import print as rprint
 from rich.console import Console, ConsoleOptions, Group, RenderResult
 from rich.live import Live
@@ -26,7 +27,6 @@ from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, Option
-from yaml import safe_load
 
 from .. import styles as s
 from ..exceptions import Error
@@ -165,7 +165,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         include=include,
         exclude=exclude,
         # TODO finalize w/ PO and and rename in the whole stack to mappings...
-        patterns=mappings,
+        mappings=mappings,
         defaults=defaults,
         overrides=overrides,
     )
@@ -299,18 +299,6 @@ def cancel(
 # MODELS
 
 
-# TODO move rule related models to fw-meta
-class ImportRule(BaseModel):
-    """Import rule defining what to import and how."""
-
-    level: t.Literal["acquisition"] = "acquisition"
-    include: t.Optional[t.List[str]]
-    exclude: t.Optional[t.List[str]]
-    patterns: t.List[t.Tuple[str, str]]
-    defaults: t.Dict[str, str]
-    overrides: t.Dict[str, str]
-
-
 class Refs(BaseModel):
     """Import references."""
 
@@ -327,23 +315,6 @@ class ImportCreate(BaseModel):
     limit: t.Optional[int]
     fail_fast: t.Optional[str]
     rules: t.List[ImportRule]
-
-    @validator("rules", pre=True)
-    @classmethod
-    def validate_rules(cls, val) -> t.List[ImportRule]:
-        """Load additional rules from inline YAML syntax."""
-        val = [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
-        # TODO remove this after swapping pattern k=v order in the whole stack
-        # TODO provide read flexibility in the shared models (dict/tuple/k=v)
-        # TODO consider allowing mapping expressions in reverse order
-        for rule in val:
-            patterns = rule.get("mappings") or rule.get("patterns") or []
-            rule["patterns"] = [list(reversed(p.split("="))) for p in patterns]
-            defaults = rule.get("defaults") or []
-            rule["defaults"] = dict(d.split("=") for d in defaults)
-            overrides = rule.get("overrides") or []
-            rule["overrides"] = dict(o.split("=") for o in overrides)
-        return val
 
 
 # HELPERS

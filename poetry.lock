@@ -334,15 +334,15 @@ requests = ">=2.27.1,<3.0.0"
 
 [[package]]
 name = "fw-file"
-version = "1.4.2"
+version = "2.0.0"
 description = "Unified data-file interface"
 category = "main"
 optional = false
 python-versions = ">=3.8,<4.0"
 
 [package.dependencies]
-dicom-validator = ">=0.3.4,<0.4.0"
-fw-meta = ">=2.0.7,<3.0.0"
+dicom-validator = ">=0,<1"
+fw-meta = ">=3.0.0,<4.0.0"
 fw-utils = ">=3,<5"
 memoization = ">=0,<1"
 natsort = ">=8.0.0,<9.0.0"
@@ -401,7 +401,7 @@ striprtf = ">=0,<1"
 
 [[package]]
 name = "fw-meta"
-version = "2.1.1"
+version = "3.0.1"
 description = "Flywheel metadata extraction."
 category = "main"
 optional = false
@@ -1283,7 +1283,7 @@ testing = ["flake8 (<5)", "func-timeout", "jaraco.functools", "jaraco.itertools"
 [metadata]
 lock-version = "1.1"
 python-versions = "^3.8"
-content-hash = "9d97003053129b907e2d1a2bd5ec1570ec1698e9d1ccc51e15adaccaec5f857f"
+content-hash = "a6fecee6ac745874c2249a6d40728a37eb17c1d81160ba09666438afb2986926"
 
 [metadata.files]
 appdirs = [
@@ -1452,7 +1452,7 @@ fw-client = [
     {file = "fw_client-0.4.0-py3-none-any.whl", hash = "sha256:ece22c8cf76ec7f4b5a263550d67f382d831c366d88c830111837e1238901699"},
 ]
 fw-file = [
-    {file = "fw_file-1.4.2-py3-none-any.whl", hash = "sha256:6eda197e306120a1910df4541009c47d9d1302f5e028dbe8800cff005655cc7b"},
+    {file = "fw_file-2.0.0-py3-none-any.whl", hash = "sha256:f1a1e789362760d71655d449f7d13dbe4e273931ff35300bf0e630bafc4d5a33"},
 ]
 fw-http-client = [
     {file = "fw_http_client-1.3.2-py3-none-any.whl", hash = "sha256:b3683f171dfe6de241ffd8c781864b1a81698f641b3d80b3807d29f6c61e5719"},
@@ -1464,7 +1464,7 @@ fw-logging = [
     {file = "fw_logging-1.1.1-py3-none-any.whl", hash = "sha256:4b3749fdd7e50753a3be9fa95d060e9c95f71634bf10242172c186cb66d89581"},
 ]
 fw-meta = [
-    {file = "fw_meta-2.1.1-py3-none-any.whl", hash = "sha256:2e4ffe284ea52a936a67fc581ff397bcdc0ea63273112b7ba6aa7ec7220f1017"},
+    {file = "fw_meta-3.0.1-py3-none-any.whl", hash = "sha256:3cfd744d73db882d87c68d175f5b63c8ad6b3a7092ad4d7ce0183635ab20cddd"},
 ]
 fw-storage = [
     {file = "fw_storage-1.5.8-py3-none-any.whl", hash = "sha256:e0a7cb49228df223c2ca85d6f4db4fe8059f3ee17f342216291ee5b452e562c6"},

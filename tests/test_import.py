@@ -235,6 +235,8 @@ def test_list_imports_empty(cli, api):
 
 # HELPERS
 
+TMPLT = "{subject.label}/{session.label}/{acquisition.label}/{file.name}"
+
 
 def import_post(**kwargs):
     kwargs.setdefault("label", re.compile(f"Import - created via CLI at {DT_RE}"))
@@ -243,5 +245,5 @@ def import_post(**kwargs):
     refs.setdefault("storage", S_ID)
     root_rule = kwargs.setdefault("rules", [{}])[0]
     root_rule.setdefault("level", "acquisition")
-    root_rule.setdefault("patterns", [["{sub}/{ses}/{acq}/{file}", "{path}"]])
+    root_rule.setdefault("mappings", [["{path}", TMPLT]])
     return kwargs
