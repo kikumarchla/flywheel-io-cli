@@ -19,6 +19,7 @@ theme:
   features:
     - navigation.indexes
     - content.code.annotate
+    - content.code.copy
   palette:
     - accent: amber
       scheme: slate
