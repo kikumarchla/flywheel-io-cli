@@ -22,19 +22,19 @@ jinja2 = "^3.0.3"
 memoization = "^0"
 pydantic = "^1.6.1"
 pyyaml = "^6.0"
-rich = "^12.2.0"
+rich = ">=12.2.0, <14"
 # TODO revisit typer/click patches and move to typer>=0.6
 typer = {version = "^0, <0.6", extras = ["all"]}
 typing-extensions = "^4.0.0"
 
-[tool.poetry.dev-dependencies]
+[tool.poetry.group.dev.dependencies]
 asciinema = "^2.1.0"
 flywheel-sdk = "*"  # indirect dep - gear toolkit testing
 fw-http-testserver = "^1.1.0"
 isort = "^5.7.0"
 jinja2 = "^3.0.3"
 mkdocs = "^1.2.3"
-mkdocs-material = "^8.0.1"
+mkdocs-material = "^9.0.2"
 mkdocs-minify-plugin = "^0"
 mkdocs-redirects = "^1.1.0"
 mypy = "^0"
