@@ -1,5 +1,6 @@
 """Patch Click and Typer for customized help texts."""
 import re
+import subprocess
 import webbrowser
 from functools import partial
 from typing import List
@@ -60,6 +61,9 @@ def open_docs(ctx: Context, _param: Parameter, docs_option: bool) -> None:
         cmd_parts[-1] = alias_of
     url = f"{DOCS_URL}/{'/'.join(cmd_parts)}"
     rich.print(f"Opening docs in your browser: {url}")
+    # kinda hack to hide browser logs in the terminal after cli exited
+    popen, devnull = subprocess.Popen, subprocess.DEVNULL
+    subprocess.Popen = partial(popen, stdout=devnull, stderr=devnull)  # type: ignore
     webbrowser.open(url)
     raise typer.Exit()
 
