@@ -163,7 +163,7 @@ def test_get_yaml_output(cli, api):
 
 def test_create_with_defaults(cli, api):
     api.add_response("/xfer/storages", STORAGE, method="POST")
-    result = cli.run(f"admin storage create {STORAGE['url']}")
+    result = cli.run(f"admin storage create --url {STORAGE['url']}")
     assert result.exit_code == 0
     assert result.stdout == (
         "   ID 000000000000000000000000 \n"
@@ -181,7 +181,7 @@ def test_create_with_defaults(cli, api):
 
 def test_create_with_options(cli, api):
     api.add_response("/xfer/storages", STORAGE, method="POST")
-    cmd = "admin storage create fs:///tmp --label label"
+    cmd = "admin storage create --url fs:///tmp --label label"
     cmd = f"{cmd} --connector {ID_0} --group {ID_0} --project {ID_0}"
     result = cli.run(cmd)
     assert result.exit_code == 0
@@ -196,7 +196,7 @@ def test_create_with_options(cli, api):
 def test_create_gs_key_json(cli, api):
     api.add_response("/xfer/storages", STORAGE, method="POST")
     cmd = (
-        "admin storage create --label label gs://bucket/prefix?"
+        "admin storage create --label label --url gs://bucket/prefix?"
         'application_credentials={\'"type":"service_account"\'}'
     )
     cmd = f"{cmd} --connector {ID_0} --group {ID_0} --project {ID_0}"
@@ -215,7 +215,7 @@ def test_create_gs_key_file(cli, api, tmp_path):
     key_json.write_text('{"type":"service_account"}')
     api.add_response("/xfer/storages", STORAGE, method="POST")
     cmd = (
-        "admin storage create --label label gs://bucket/prefix?"
+        "admin storage create --label label --url gs://bucket/prefix?"
         f"application_credentials={key_json}"
     )
     cmd = f"{cmd} --connector {ID_0} --group {ID_0} --project {ID_0}"
@@ -227,6 +227,36 @@ def test_create_gs_key_file(cli, api, tmp_path):
         "url": 'gs://bucket/prefix?application_credentials={"type":"service_account"}',
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
     }
+
+
+def test_create_from_provider(cli, api):
+    storage = STORAGE.copy()
+    storage["provider"] = ID_0
+    api.add_response("/xfer/storages", storage, method="POST")
+    result = cli.run(f"admin storage create --provider {ID_0}")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "       ID 000000000000000000000000 \n"
+        "      URL fs:///tmp                \n"
+        "    Label Storage                  \n"
+        "Reference True                     \n"
+        "    Check success                  "
+    )
+    request = api.pop_first()
+    expected = {
+        "label": re.compile(f"Created via CLI at {DT_RE}"),
+        "provider": ID_0,
+    }
+    assert_like(expected, request.json)
+
+
+def test_create_raises_when_wrong_params_provided(cli):
+    # none of url/provider
+    result = cli.run("admin storage create")
+    assert result.exit_code == 1
+    # both url and provider
+    result = cli.run(f"admin storage create --provider {ID_0} --url fs:///tmp")
+    assert result.exit_code == 1
 
 
 def test_delete_storage(cli, api):

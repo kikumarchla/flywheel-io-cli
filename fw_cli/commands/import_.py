@@ -164,7 +164,6 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
     rule = dict(
         include=include,
         exclude=exclude,
-        # TODO finalize w/ PO and and rename in the whole stack to mappings...
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
