@@ -18,9 +18,15 @@ from ..utils import OutputFormat, autopager, format_json, format_yaml, output_ar
 
 
 def create(  # pylint: disable=too-many-arguments, too-many-locals
-    url: str = Argument(
-        ...,
+    url: str = Option(
+        None,
+        metavar="URL",
         help="Storage connection URL",
+    ),
+    provider: str = Option(
+        None,
+        metavar="PRVD",
+        help="Create storage from existing core-api storage provider",
     ),
     label: t.Optional[str] = Option(
         None,
@@ -69,29 +75,38 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     GOOGLE_APPLICATION_CREDENTIALS  (may be a filepath)
     AZURE_ACCESS_KEY
     """
+    if url and provider:
+        raise Error("Cannot specify both --url and --provider")
+    if not (url or provider):
+        raise Error("Either --url or --provider required")
+
     if not label:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         label = f"Created via CLI at {timestamp}"
 
-    # TODO implement proper factory in fw-storage
-    CONFIG_CLASSES = {
-        "fs": config.FSConfig,
-        "s3": config.S3Config,
-        "gs": config.GSConfig,
-        "az": config.AZConfig,
-    }
-    config_cls = CONFIG_CLASSES.get(url[:2])
-    # cls.from_url handles env loading & validation
-    storage_cfg = config_cls.from_url(url)  # type: ignore
     payload = {
         "label": label,
-        "url": storage_cfg.full_url,
         "refs": {
             "group": group,
             "project": project,
             "connector": connector,
         },
     }
+
+    if url:
+        # TODO implement proper factory in fw-storage
+        CONFIG_CLASSES = {
+            "fs": config.FSConfig,
+            "s3": config.S3Config,
+            "gs": config.GSConfig,
+            "az": config.AZConfig,
+        }
+        config_cls = CONFIG_CLASSES.get(url[:2])
+        # cls.from_url handles env loading & validation
+        storage_cfg = config_cls.from_url(url)  # type: ignore
+        payload["url"] = storage_cfg.full_url
+    else:
+        payload["provider"] = provider
 
     fw = get_state().fw
     storage = fw.post("/xfer/storages", json=payload)
@@ -197,6 +212,8 @@ def format_storage(storage: dict) -> Table:
     table.add_row("ID", cyan(storage["_id"]))
     table.add_row("URL", storage["url"])
     table.add_row("Label", storage["label"])
+    if storage.get("provider"):
+        table.add_row("Reference", "True")
     table.add_row("Check", status(storage["status_check"]))
     if storage.get("status_check_reason"):
         table.add_row("Reason", storage["status_check_reason"])
