@@ -21,7 +21,7 @@ def test_retry_raises(cli, api):
     api.add_response("/api/jobs/test/retry", status=422, method="POST")
     res = cli.run("job retry test")
     assert res.exit_code == 1
-    assert "Unhandled fw_http_client.errors.ClientError" in res.stderr
+    assert "fw_http_client.errors.ClientError" in res.stderr
     assert "422" in res.stderr
 
 

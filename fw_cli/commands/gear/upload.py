@@ -1,22 +1,14 @@
 """Gear Upload module."""
 import logging
-import typing as t
 from pathlib import Path
+from typing import cast
 
-import docker
-from fw_client import ClientError, FWClient, ServerError
-from rich import print as rprint
-from typer import Argument, Exit, Option, prompt
+from typer import Argument, Option, prompt
 
+from ...containers import get_container_client
 from ...exceptions import Error
 from ...state import get_state
-from .utils import (
-    GearCategory,
-    ProgressWithHeader,
-    get_docker_auth,
-    render_docker_stream,
-    validate_manifest,
-)
+from .utils import GearCategory, upload_gear, validate_manifest
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +33,7 @@ def gear_upload(
     """
     state = get_state()
     manifest = validate_manifest(path)
+    assert manifest
 
     # GearDoc
     gear_category = manifest.get_value(  # type:ignore
@@ -61,103 +54,12 @@ def gear_upload(
     }
 
     # gear-doc.custom.gear-builder.image
-    src_image = manifest.get_docker_image_name_tag()  # type: ignore
+    src_image = cast(str, manifest.get_docker_image_name_tag())
     if not src_image:
         raise Error("Could not find docker image in manifest")
-    add_gear(state.fw, src_image, gear_doc, debug=state.debug)
+    client = get_container_client()
+    upload_gear(state.fw, client, src_image, gear_doc)
     # TODO: Add mechanism to upload to multiple sites.
     # for api_key in key:
     #    fw = get_fw_client(api_key)
     #    add_gear(fw, profile, src_image, gear_doc)
-
-
-def add_gear(  # pylint: disable=too-many-arguments,too-many-locals
-    fw: FWClient,
-    src_image: str,
-    gear_doc: t.Dict,
-    debug: bool = False,
-    progress: t.Optional[ProgressWithHeader] = None,
-) -> None:
-    """Handle adding gear to server.
-
-    1. Prepare gear image
-    2. Prepare gear doc
-    3. Call `/api/gears/prepare-add` to get ticket to push to docker repo.
-    4. Log into docker
-    5. Push image to registry and write output to console
-    6. Confirm gear uploaded via `/api/gears/save`
-    """
-    if progress:
-        progress.reset_tasks()  # pragma: no cover
-    # 1: Prepare image
-    domain = fw.config.baseurl.split("://")[1]
-    d_client = docker.from_env()
-    gear_name = gear_doc["gear"]["name"]
-    version = gear_doc["gear"]["version"]
-    dst_gear = f"{domain}/{gear_name}"
-    gear_tag = f"{dst_gear}:{version}"
-
-    def _print(msg):
-        # Don't log to debug if we're already printing to stdout
-        rprint(f"[bold]({gear_tag})[/bold] {msg}")
-
-    _print(f"Tagging image locally as {gear_tag}")
-    image = d_client.images.get(src_image)
-    image.tag(dst_gear, tag=version)
-    image.reload()
-    # 2: Prepare gear doc
-    gear_doc.update(
-        {
-            "exchange": {
-                "rootfs-url": f"docker://{dst_gear}:{version}",
-                "rootfs-hash": image.id,
-            }
-        }
-    )
-    # 3: Get permission to push
-    _print("Getting permission to push image...")
-    try:
-        ticket = fw.post("/api/gears/prepare-add", json=gear_doc)
-    except (ServerError, ClientError) as exc:
-        if exc.response.status_code == 409:
-            _print("Gear already exists")
-            raise Exit(0)  # pylint: disable=raise-missing-from
-        raise Error(f"Unhandled error: {exc}") from exc
-    # 4: Push image
-    _print("Uploading to Docker registry...")
-    stream = d_client.images.push(
-        dst_gear, tag=version, stream=True, decode=True, auth_config=get_docker_auth()
-    )
-    digest = None
-    # If we're in debug, simply print the stream instead of rendering it.
-    if debug:
-        for msg in stream:
-            log.debug(msg)
-            digest = msg.get("aux", {}).get("Digest") or digest
-    else:
-        digest = render_docker_stream(stream, progress_bar=progress, report=True)
-    if not digest:
-        raise Error("Could not get Digest from docker push.")
-    # 5: Register gear
-    _print("Registering gear on server...")
-    res = fw.post(
-        "/api/gears/save",
-        json={
-            "ticket": ticket["ticket"],  # type: ignore
-            "repo": gear_name,
-            "pointer": digest,
-        },
-    )
-    gear_id = None
-    gear_id = getattr(res, "_id", None)
-    if not gear_id:
-        gear_id = getattr(res, "gear", None)
-    if not gear_id:
-        log.debug(f"Could not find gear ID in response {res}")
-        gear_id = "Not Found"
-    msg = (
-        f"Uploaded gear with id {gear_id} "
-        "You should now see your gear in "
-        "the Flywheel web interface or find it with `gear list`"
-    )
-    _print(msg)

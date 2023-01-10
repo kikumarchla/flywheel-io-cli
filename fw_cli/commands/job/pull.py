@@ -3,9 +3,8 @@ import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, cast
 
-import docker
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from fw_client import ClientError, FWClient, ServerError
 from fw_utils.formatters import pluralize
@@ -13,15 +12,14 @@ from rich import print as rprint
 from rich.progress import Progress, TaskID
 from typer import Argument, Option
 
+from ...containers import get_container_client
 from ...exceptions import Error
 from ...state import get_state
 from ...styles import yellow
-from ..gear.export import get_gear
 from ..gear.utils import (
     attempt_to_correct_manifest,
     default_progress_bar,
-    mount_dirs,
-    write_run_sh,
+    download_gear,
 )
 
 log = logging.getLogger(__name__)
@@ -80,24 +78,15 @@ def job_pull(  # pylint: disable=too-many-locals
 
     with open(input_map_f, "w", encoding="utf-8") as fp:
         json.dump(input_map, fp)
-    rprint("Writing run.sh script for docker command")
-    write_run_sh(
-        root_dir,
-        manifest.get_docker_image_name_tag(),
-        mount_dirs(root_dir, []),
-        entrypoint=manifest.manifest.get("command", ""),
-        environment=manifest.environment,
-    )
     if image:
-        d_client = docker.from_env()
-        im_tag = manifest.get_docker_image_name_tag()
+        client = get_container_client()
+        im_tag = cast(str, manifest.get_docker_image_name_tag() or "")
         if not im_tag:
             rprint(yellow("No image tag found, can't locally tag image"))
-        try:
-            _ = d_client.images.get(im_tag)
-        except docker.errors.ImageNotFound:
+        im = client.inspect(im_tag)
+        if not im:
             rprint(f"Pulling image {im_tag}")
-            _ = get_gear(state.fw, gear, debug=state.debug)
+            download_gear(state.fw, client, gear)
 
 
 def pull_config(client: FWClient, job: Any, root_dir: Path) -> Manifest:

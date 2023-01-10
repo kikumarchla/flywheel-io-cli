@@ -6,24 +6,16 @@ import tempfile
 import typing as t
 from pathlib import Path
 
-import docker
-import dockerpty
-from docker.errors import APIError
 from flywheel_gear_toolkit.utils.config import Config
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
-from rich.markup import escape
 from typer import Argument, Option
 
+from ...containers import get_container_client
 from ...exceptions import Error
 from ...styles import green, red, yellow
-from .utils import (
-    get_docker_container,
-    mount_dirs,
-    validate_config,
-    validate_manifest,
-    write_run_sh,
-)
+from ..utils import collapse_path
+from .utils import mount_dirs, validate_config, validate_manifest, write_run_sh
 
 log = logging.getLogger(__name__)
 
@@ -96,42 +88,21 @@ def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
         gear_dir = location
     assert manifest is not None
     assert config is not None
-    command = entrypoint if entrypoint else manifest.manifest.get("command", "")
+    command: str = entrypoint if entrypoint else manifest.manifest.get("command", "")
     image = manifest.get_docker_image_name_tag()
     vols = mount_dirs(gear_dir, volumes)
-    env = manifest.environment
+    env = manifest.environment or None
     populate_inputs(location, config, manifest, gear_dir)
     if prepare:
         rprint(green(f"Success! Prepared gear structure in {gear_dir}"))
         return
-    rprint("Dumping run command in run.sh")
-    write_run_sh(gear_dir, image, vols, rm, interactive, command, env)
     rprint(f"Creating container from {image}")
-    client = docker.from_env()
-    container = get_docker_container(image, interactive, command, vols, env)
-    try:
-        if interactive:
-            rprint(green("Starting container in interactive mode."))
-            dockerpty.start(client.api, container.id)
-            rprint("Exited container")
-        else:
-            rprint(green("Running container."))
-            container.start()
-            rprint(f"{'-'*10} Docker output {'-'*10}")
-            for line in container.logs(stream=True):
-                # Replace unicode decode errors with U+FFFD
-                #   https://docs.python.org/3/library/codecs.html#error-handlers
-                rprint(escape(line.decode(errors="replace").strip("\r\n")))
-            rprint(f"{'-'*10} End docker output {'-'*10}")
-            container.stop()
-        if rm:
-            rprint("Removing container")
-            container.remove()
-    except APIError as exc:
-        log.debug("Unhandled docker exception", exc_info=True)
-        # TODO: change to str(exc) when fw-http-client is patched
-        #   to accesc exx.request.method instead of exc.method
-        raise Error(f"Could not run docker container {exc.explanation}") from exc
+    client = get_container_client()
+    res = client.run(
+        image, entrypoint=command, rm=rm, interactive=interactive, volumes=vols, env=env
+    )
+    rprint("Dumping run command in run.sh")
+    write_run_sh(" ".join(res.args), gear_dir, image)
 
 
 def populate_target(
@@ -191,9 +162,11 @@ def populate_inputs(  # pylint: disable=too-many-locals
             if docker_path in input_map:
                 source = Path(input_map[docker_path]).expanduser().resolve()
                 dest = target / f"input/{key}/{file_name}"
+                if source == dest:
+                    continue
                 msg = (
-                    f"Found file input with source path: {source}, "
-                    f"copying to destination: {dest}"
+                    f"* Found file input with source path: {collapse_path(source)}, "
+                    f"\n\tcopying to destination: {collapse_path(dest)}\n"
                 )
                 rprint(green(msg))
                 try:
@@ -203,14 +176,14 @@ def populate_inputs(  # pylint: disable=too-many-locals
                     pass
                 except:  # pylint: disable=bare-except
                     msg = (
-                        f"Couldn't copy input {key}: {file_name}"
-                        " please ensure it exists."
+                        f"* Couldn't copy input {key}: {file_name}"
+                        " please ensure it exists.\n"
                     )
                     rprint(red(msg))
                     log.debug(msg, exc_info=True)
             else:
                 msg = (
-                    f"Local path for input {key} not found. "
-                    f"Try adding with `gear config --{key} <path>"
+                    f"* Local path for input {key} not found. "
+                    f"Try adding with `gear config --{key} <path>\n"
                 )
                 rprint(yellow(msg))

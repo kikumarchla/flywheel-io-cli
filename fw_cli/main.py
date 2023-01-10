@@ -3,6 +3,7 @@ import logging
 import platform
 import sys
 import traceback
+from typing import Optional
 
 from click import ClickException
 from fw_client import errors
@@ -57,6 +58,13 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
         hidden=True,
         help="Enable logging to stderr",
     ),
+    container_client: Optional[str] = Option(
+        None,
+        "-c",
+        "--container-client",
+        envvar=f"{ENV_PREFIX}_CONTAINER_CLIENT",
+        help="Override default container client.",
+    ),
     completion: bool = Option(
         False,
         "--completion",
@@ -80,6 +88,8 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
     state = get_state()
     state.profile_name = profile
     state.debug = debug
+    if container_client:
+        state.container_client = container_client
     if debug:
         setup_logging(level="DEBUG", handler="stderr")
     else:
@@ -90,6 +100,7 @@ def global_options(  # pylint: disable=unused-argument, too-many-arguments
                 handler.doRollover()  # type: ignore
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     log.info(f"Command: {sys.argv}")
+    log.debug(f"Using container client {state.container_client}")
 
 
 class FWRoot(FWGroup):

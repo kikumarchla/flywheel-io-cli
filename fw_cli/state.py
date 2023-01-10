@@ -77,6 +77,7 @@ class State:
 
     profile_name = "default"
     debug = False
+    container_client: str = "docker"
 
     config = Cached(get_config, fork_safe=True)
     profile = Cached(get_profile, fork_safe=True)

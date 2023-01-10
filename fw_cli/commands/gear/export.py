@@ -3,29 +3,26 @@ import json
 import logging
 import tempfile
 import typing as t
-from contextlib import ExitStack
 from pathlib import Path
 
-import docker
-from fw_client import FWClient
+from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
 from rich.console import Console
 from rich.prompt import Prompt
 from typer import Argument, Exit, Option
 
+from fw_cli.containers import get_container_client
+
 from ...exceptions import Error
 from ...state import State, get_fw_client, get_state
 from .common import parse_to_handle
-from .upload import add_gear
 from .utils import (
-    ProgressWithHeader,
     attempt_to_correct_manifest,
+    download_gear,
     gear_dict_from_names_or_ids,
-    gear_download_renderable,
     gear_table,
-    get_docker_auth,
-    render_docker_stream,
     split_gear_dict,
+    upload_gear,
 )
 
 log = logging.getLogger(__name__)
@@ -96,90 +93,40 @@ def export_gear(  # pylint: disable=too-many-locals
         if to_handle_export:
             msg = f" Could not parse user input: {to_handle_export}"
         raise Error(msg)
-    with ExitStack() as stack:
-        rprint(f"Exporting {num_gears} gears")
-        total_p, gear_p, total = gear_download_renderable(state, stack, num_gears)
-        for export_idx in idx_list:
-            if not state.debug:
-                gear_p.reset_tasks()  # type: ignore
-            g = gear_dict.get(export_idx)
-            assert g, f"Could not get gear at idx {export_idx}"
-            gear_name = f"{g['name']}:{g['version']}"
-            rprint(f"[bold]{gear_name}[/]: Exporting")
-            gear_doc = get_gear(state.fw, g, progress=gear_p, debug=state.debug)
-            attempt_to_correct_manifest(gear_doc["gear"])
-            if export:
-                assert profile and fw, "Could not get destination profile."
-                rprint(
-                    f"[bold]({gear_name})[/] Uploading to {profile.name} "
-                    f"({fw.config.baseurl})"
-                )
-                add_gear(
-                    fw,
-                    gear_doc["gear"]["custom"]["gear-builder"]["image"],
-                    gear_doc,
-                    debug=state.debug,
-                    progress=gear_p,
-                )
-            else:
-                gear = gear_doc["gear"]
-                gear_unique = f"{gear['name']}_{gear['version']}"
-                gear_dir = path / gear_unique
-                gear_dir.mkdir(parents=True, exist_ok=True)
-                with open(gear_dir / "manifest.json", "w", encoding="utf-8") as fp:
-                    json.dump(gear_doc["gear"], fp, indent=2)  # type: ignore
-                gear_tag = f"{g['name']}:{g['version']}"
-                rprint(
-                    f"[bold]{gear_tag}[/]: Gear downloaded to "
-                    f"{gear_dir / 'manifest.json'}"
-                )
-            if not state.debug:
-                total_p.update(total, advance=1)  # type: ignore
-        return
+    client = get_container_client()
+    rprint(f"Exporting {num_gears} gears")
+    for export_idx in idx_list:
+        g = gear_dict.get(export_idx)
+        assert g, f"Could not get gear at idx {export_idx}"
+        gear_name = f"{g['name']}:{g['version']}"
+        rprint(f"\n[underline][bold]{gear_name}[/bold]: Exporting[/underline]")
+        gear_doc = download_gear(state.fw, client, g)
+        attempt_to_correct_manifest(gear_doc["gear"])
+        manifest = Manifest(gear_doc["gear"])
+        if export:
+            assert profile and fw, "Could not get destination profile."
+            rprint(
+                f"[bold]({gear_name})[/] Uploading to {profile.name} "
+                f"({fw.config.baseurl})"
+            )
+            upload_gear(
+                fw,
+                client,
+                t.cast(str, manifest.get_docker_image_name_tag()),
+                gear_doc,
+            )
+            return
 
-
-def get_gear(
-    fw: FWClient,
-    gear: t.Dict,
-    progress: t.Optional[ProgressWithHeader] = None,
-    debug: bool = False,
-) -> dict:
-    """Download a gear doc and image from Flywheel site.
-
-    This function doesn't handle any FW api exceptions, or any docker
-    exceptions.
-    """
-    if progress:
-        progress.reset_tasks()
-    domain = fw.config.baseurl.split("://")[1]  # type: ignore
-    gear_tag = f"{domain}/{gear['name']}:{gear['version']}"
-
-    def _print(msg):
-        rprint(f"[bold]({gear_tag})[/bold] {msg}")
-
-    _print("Downloading manifest")
-    gear_doc = fw.get(f"/api/gears/{gear['id']}")
-    manifest = gear_doc.gear
-    d_client = docker.from_env()
-    _print("Downloading image")
-    pull_stream = d_client.api.pull(
-        gear_tag, stream=True, decode=True, auth_config=get_docker_auth()
-    )
-    if debug:
-        for msg in pull_stream:
-            log.debug(msg)
-    else:
-        render_docker_stream(
-            pull_stream, progress_bar=progress, image_version=gear["version"]
+        gear = gear_doc["gear"]
+        gear_unique = f"{gear['name']}_{gear['version']}"
+        gear_dir = path / gear_unique
+        gear_dir.mkdir(parents=True, exist_ok=True)
+        with open(gear_dir / "manifest.json", "w", encoding="utf-8") as fp:
+            json.dump(gear_doc["gear"], fp, indent=2)  # type: ignore
+        gear_tag = f"{g['name']}:{g['version']}"
+        rprint(
+            f"[bold]{gear_tag}[/]: Gear downloaded to " f"{gear_dir / 'manifest.json'}"
         )
-    # Attempt to apply tag from manifest to local image.
-    im_tag = manifest.get("custom", {}).get("gear-builder", {}).get("image")
-    im = d_client.images.get(gear_tag)
-    if im_tag:
-        im.tag(im_tag)  # type: ignore
-        im.reload()
-    _print(f"Local image tagged as {im.tags}")  # type: ignore
-    return dict(gear_doc)
 
 
 def get_and_render_gears(

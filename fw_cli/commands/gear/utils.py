@@ -2,27 +2,20 @@
 import enum
 import logging
 import re
-import time
+import textwrap
 import typing as t
-from contextlib import ExitStack
 from pathlib import Path
 
-import docker
-from docker.errors import ImageLoadError, ImageNotFound
-from docker.models.containers import Container
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
 from fw_client import ClientError, FWClient, ServerError
 from gears.generator import get_master_schema
 from rich import print as rprint
-from rich.live import Live
-from rich.panel import Panel
 from rich.progress import (
     BarColumn,
     DownloadColumn,
     Progress,
     Task,
-    TaskID,
     TextColumn,
     TimeElapsedColumn,
     TimeRemainingColumn,
@@ -30,8 +23,8 @@ from rich.progress import (
 )
 from rich.table import Column, Table
 
-from ...exceptions import Error
-from ...state import State, get_state
+from ...containers import ContainerClient
+from ...exceptions import Error, Exit
 from ...styles import yellow
 
 log = logging.getLogger(__name__)
@@ -56,13 +49,6 @@ class GearCategory(StrEnum):
     utility = "utility"
     classifier = "classifier"
     qa = "qa"
-
-
-def get_docker_auth():
-    """Get cached docker auth from state."""
-    # State is already cached
-    state = get_state()
-    return {"username": state.profile.id, "password": state.profile.api_key}
 
 
 def get_manifest(path: Path) -> t.Optional[Manifest]:
@@ -131,48 +117,6 @@ def attempt_to_correct_manifest(gear: t.Dict):
                 gear[k] = ""
 
 
-def get_docker_container(
-    image: str,
-    interactive: bool,
-    entrypoint: t.Optional[str] = None,
-    vols: t.Optional[t.List[str]] = None,
-    environment: t.Dict[str, t.Any] = None,
-) -> Container:
-    """Helper to build a docker container."""
-    rprint("Building docker container")
-    client = docker.from_env()
-    # Handle bind mounts
-    binds = {}
-    if vols:
-        for vol in vols:
-            conf = vol.split(":")
-            try:
-                host = conf[0]
-                bind = conf[1]
-                binds[host] = {"bind": bind, "mode": "rw"}
-                if len(conf) > 2:
-                    mode = conf[2]
-                    binds[host]["mode"] = mode
-            except IndexError as e:
-                raise Error(f"Volume not in proper format: {vol}") from e
-    kwargs = {
-        "image": image,
-        "stdin_open": interactive,
-        "tty": interactive,
-        "volumes": binds,
-    }
-    if entrypoint:
-        kwargs["entrypoint"] = entrypoint
-    if environment:
-        kwargs["environment"] = environment
-    try:
-        container = client.containers.create(**kwargs)
-        return container  # type: ignore
-    except (ImageNotFound, ImageLoadError) as e:
-        log.debug("Couldn't find or load image", exc_info=True)
-        raise Error(f"Could not find image {image}") from e
-
-
 def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
     """Return list of directories to mount in docker format."""
     dirs = []
@@ -189,71 +133,143 @@ def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
             continue
         dirs.append(f"{local_p}:{docker_p}")
     if volumes:
+        for vol in volumes:
+            conf = vol.split(":")
+            if len(conf) < 2 or not all(conf):
+                raise Error(f"Volume not in proper format: {vol}")
         dirs.extend(volumes)
     return dirs
 
 
-def get_docker_command(
-    volumes: t.Optional[t.List[str]] = None,
-    rm: bool = False,
-    interactive: bool = False,
-    entrypoint: str = "",
-    environment: t.Dict[str, t.Any] = None,
-) -> str:
-    """Return docker command with mount volumes and image.
+def download_gear(
+    fw: FWClient,
+    client: ContainerClient,
+    gear: t.Dict,
+) -> t.Dict:
+    """Download gear from a FW site.
 
     Args:
-        volumes (list): List of volumes to mount
-        mount_cwd (bool): Where or not to mount the current working directory
-        rm (bool): If True, remove container when done. Default True
-        interactive (bool): If True, run the container interactively.
-            Default False,
-        entrypoint (str, None): If present, override the default entrypoint.
+        fw: FW API Client
+        client: Container Client
+        gear: gear manifest
 
     Returns:
-        (str): The docker command
+        Downloaded gear document.
     """
-    cmdline = (
-        "docker run "
-        + ("--rm " if rm else "")
-        + ("-it " if interactive else "")
-        + (f"--entrypoint='{entrypoint}'\\\n" if entrypoint else "\\\n")
+    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    gear_tag = f"{domain}/{gear['name']}:{gear['version']}"
+
+    def print_gear(msg):
+        rprint(f"[bold]({gear_tag})[/bold] {msg}")
+
+    print_gear("Downloading manifest")
+    gear_doc = fw.get(f"/api/gears/{gear['id']}")
+    manifest = Manifest(gear_doc.gear)
+    print_gear("Downloading image")
+    # Pull the image based on the domain, gear name and version
+    # TODO: Inspect rootfs-url on gear doc
+    client.pull(gear_tag)
+    # Attempt to apply tag from manifest to local image.
+    im_tag = manifest.get_docker_image_name_tag()
+    if im_tag:
+        im = client.tag(gear_tag, im_tag)
+    im = client.inspect(gear_tag)
+    print_gear(f"Local image tagged as: \n\t{im.get('RepoTags','')}")  # type: ignore
+    return dict(gear_doc)
+
+
+def upload_gear(  # pylint: disable=too-many-locals
+    fw: FWClient,
+    client: ContainerClient,
+    src_image: str,
+    gear_doc: t.Dict,
+):
+    """Upload a gear to a FW site.
+
+    Args:
+        fw: FW API Client
+        client: Container Client
+        src_image: Local gear image name
+        gear_doc (t.Dict): Gear document.
+    """
+    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    gear_name = gear_doc["gear"]["name"]
+    version = gear_doc["gear"]["version"]
+    dst_gear = f"{domain}/{gear_name}"
+    gear_tag = f"{dst_gear}:{version}"
+
+    def print_gear(msg):
+        rprint(f"[bold]({gear_tag})[/bold] {msg}")
+
+    print_gear(f"Tagging image locally as {gear_tag}")
+    im = client.tag(src_image, gear_tag)
+    if not im:
+        raise RuntimeError(f"Could not find image {src_image}")
+    gear_doc.update(
+        {
+            "exchange": {
+                "rootfs-url": f"docker://{dst_gear}:{version}",
+                "rootfs-hash": im.get("Id"),
+            }
+        }
     )
-    if environment:
-        for key, val in environment.items():
-            cmdline += f"\t-e {key}={val}\\\n"
-    if volumes:
-        for vol in volumes:
-            cmdline += f"\t-v {vol}\\\n"
-    cmdline = cmdline + "\t$IMAGE"
-    return cmdline
+    print_gear("Getting permission to push image...")
+    try:
+        ticket = fw.post("/api/gears/prepare-add", json=gear_doc)
+    except (ServerError, ClientError) as exc:
+        if exc.response.status_code == 409:
+            print_gear("Gear already exists")
+            raise Exit(0)  # pylint: disable=raise-missing-from
+        raise Error(f"Unhandled error: {exc}") from exc
+    # 4: Push image
+    print_gear("Uploading to Docker registry...")
+    digest = client.push(gear_tag)
+    if not digest:
+        raise RuntimeError("Could not get digest from image push.")
+    print_gear("Registering gear on server...")
+    res = fw.post(
+        "/api/gears/save",
+        json={
+            "ticket": ticket["ticket"],  # type: ignore
+            "repo": gear_name,
+            "pointer": digest,
+        },
+    )
+    gear_id = None
+    gear_id = getattr(res, "_id", None)
+    if not gear_id:
+        gear_id = getattr(res, "gear", None)
+    if not gear_id:
+        log.debug(f"Could not find gear ID in response {res}")
+        gear_id = "Not Found"
+    msg = (
+        f"Uploaded gear with id {gear_id} "
+        "You should now see your gear in "
+        "the Flywheel web interface or find it with `gear list`"
+    )
+    print_gear(msg)
 
 
 def write_run_sh(  # pylint: disable=too-many-arguments
+    cmdline: str,
     directory: Path,
     image: str,
-    vols: t.Optional[t.List[str]] = None,
-    rm: bool = False,
-    interactive: bool = False,
-    entrypoint: str = "",
-    environment: t.Dict[str, t.Any] = None,
 ) -> None:
     """Helper to write a run.sh script."""
-    cmdline = get_docker_command(
-        vols,
-        rm=rm,
-        interactive=interactive,
-        entrypoint=entrypoint,
-        environment=environment,
-    )
     run_script = directory / "run.sh"
     log.info("Writing run.sh script")
+    cmd = textwrap.wrap(
+        cmdline, width=88, break_long_words=False, break_on_hyphens=False
+    )
     with open(run_script, "w", encoding="utf-8") as fp:
         fp.write("#!/usr/bin/env bash \n\n")
         fp.write(f"IMAGE={image}\n\n")
         fp.write("# Command:\n")
-        fp.write(cmdline)
-        fp.write("\n")
+        for i, line in enumerate(cmd):
+            if image in line:
+                line = line.replace(image, "$IMAGE")
+            line = ("\t" if i > 0 else "") + f"{line} \\\n"
+            fp.write(line)
 
 
 def parse_gear_name_or_id(
@@ -453,107 +469,3 @@ download_columns = (
     TimeRemainingColumn(table_column=Column(header="Remaining")),
 )
 default_progress_bar = ProgressWithHeader(*download_columns, refresh_per_second=10)
-
-
-def gear_download_renderable(
-    state: State, stack: ExitStack, num_gears: int
-) -> t.Tuple[t.Optional[Progress], t.Optional[ProgressWithHeader], t.Optional[TaskID]]:
-    """Basic gear download renderable table."""
-    table, total_p, gear_p, total = None, None, None, None
-    if not state.debug:
-        total_p = Progress(expand=True)
-        gear_p = default_progress_bar
-        gear_p.expand = True
-        table = Table.grid()
-        # without type ignore:
-        # Argument 1 to "fit" of "Panel" has incompatible type "Progress";
-        # expected "Union[ConsoleRenderable, RichCast, str]"
-        # Following member(s) of "Progress" have conflicts:
-        # Expected:
-        #     def __rich__(self) -> Union[ConsoleRenderable, str]
-        # Got:
-        #     def __rich__(self) -> Union[ConsoleRenderable, RichCast, str]
-        table.add_row(Panel.fit(total_p, title="Overall Progress"))  # type: ignore
-        table.add_row(Panel.fit(gear_p, title="Gear Progress"))  # type: ignore
-        stack.enter_context(Live(table))
-        total = total_p.add_task("Total: ", total=num_gears)
-
-    return total_p, gear_p, total
-
-
-def render_docker_stream(  # pylint: disable=too-many-branches, too-many-locals
-    stream: t.Iterable,
-    progress_bar: t.Optional[Progress] = None,
-    image_version: str = "",
-    report: bool = False,
-) -> t.Optional[str]:
-    """Render docker push stream with Progress, return Digest."""
-    finished_statuses = [
-        "Layer already exists",
-        "Already exists",
-        "Pushed",
-        "Mounted from",
-        "Pull complete",
-    ]
-    pending_statuses = ["Waiting", "Preparing", "Pulling fs layer"]
-    layers: t.Dict[str, TaskID] = {}
-    with ExitStack() as stack:
-        # Neat little way to conditionally enter a context.
-        # If a progress bar is passed in, we're already in
-        # a rich.Live context, otherwise, we'll create one
-        # by entering a context.
-        if not progress_bar:
-            progress_bar = default_progress_bar
-            stack.enter_context(default_progress_bar)
-        for msg in stream:
-            # Return digest if in message
-            digest = msg.get("aux", {}).get("Digest")
-            if digest:
-                if report:
-                    progress_bar.console.log(f"Digest: {digest}")
-                return digest
-            # If message is associated with a layer
-            layer = msg.get("id")
-            if layer:
-                if "progressDetail" not in msg:  # pragma: no cover
-                    continue
-                progress = msg["progressDetail"]
-                if image_version and layer == image_version:
-                    # Pull starts with ID being the image version
-                    #   We don't want to add this to the layers.
-                    continue  # pragma: no cover
-                if layer not in layers:
-                    layers[layer] = progress_bar.add_task(
-                        f"{msg['status']}: {layer}", start=False, total=1
-                    )
-                # Don't start task if status is preparing or waiting
-                elif msg["status"] in pending_statuses:
-                    continue
-                else:
-                    task_id = layers[layer]
-                    task = progress_bar._tasks[  # pylint: disable=protected-access
-                        task_id
-                    ]
-                    if not task.started:
-                        progress_bar.start_task(layers[layer])
-                    # Manually set status to finished for these states.
-                    if msg["status"] in finished_statuses:
-                        kw: dict = {"description": f"{msg['status']}: {layer}"}
-                        if not task.completed:
-                            # Set total if not already set, mostly for
-                            # Layer already exists, etc.
-                            kw["completed"] = 1
-                        progress_bar.update(layers[layer], **kw)
-                        continue
-                    to_update_kwargs = {
-                        "description": f"{msg['status']}: {layer}",
-                        "completed": int(progress.get("current", 0)),
-                    }
-                    if task.total == 1:
-                        to_update_kwargs["total"] = int(progress.get("total", 0))
-                    progress_bar.update(task_id, **to_update_kwargs)  # type: ignore
-            elif msg.get("status"):
-                if report:
-                    progress_bar.console.log(msg["status"])
-            time.sleep(0.05)
-    return None  # pragma: no cover

@@ -5,17 +5,15 @@ import re
 import typing as t
 from pathlib import Path
 
-import docker
 import typer
-from docker.errors import APIError
-from docker.types.daemon import CancellableStream
 from flywheel_gear_toolkit.utils.manifest import Manifest
 from rich import print as rprint
-from rich.progress import BarColumn, Progress
 
-from ...exceptions import Error
-from ...state import get_state
-from ...styles import green, yellow
+from ...containers import get_container_client
+from ...exceptions import Error, Exit
+
+# from ...state import get_state
+from ...styles import green, red, yellow
 from .utils import validate_manifest
 
 log = logging.getLogger(__name__)
@@ -70,29 +68,28 @@ def gear_build(  # pylint: disable=too-many-arguments,too-many-locals
             Build gear image, don't update environment key in manifest, instead
             print out what would be updated.
     """
-    state = get_state()
     # Validate args
-    image, mount_dir, build_args, manifest = validate_args(directory, build_arg)
+    image_tag, mount_dir, build_args, manifest = validate_args(directory, build_arg)
     # Build image
     rprint("Building docker image")
-    im_id = handle_docker(
-        image, mount_dir, build_args, pull=pull, rm=rm, cache=cache, debug=state.debug
-    )
-    rprint(green(f"Built image with id: {im_id}"))
+    client = get_container_client()
+    client.build(str(mount_dir.resolve()), image_tag, rm, pull, cache, build_args)
     if update_env:
         ignorelist = handle_ignore(env_ignore)
         # Docker client
-        client = docker.from_env()
-        rprint("Running command `printenv` inside container")
-        env_gen: CancellableStream = client.containers.run(  # type: ignore
-            image=manifest.get_docker_image_name_tag(),
+        rprint("Getting container environment")
+        res = client.run(
+            str(manifest.get_docker_image_name_tag()),
             entrypoint="printenv",
-            remove=True,
-            stderr=False,
-            stream=True,
+            capture=True,
         )
-        rprint("Handling environment variables")
-        handle_env(env_gen, manifest, directory / "manifest.json", ignorelist, dry_run)
+        if not res:
+            rprint(red("Could not get environment output from docker container."))
+            raise Exit(1)
+        rprint("Handling container environment")
+        handle_env(
+            res.stdout, manifest, directory / "manifest.json", ignorelist, dry_run
+        )
 
 
 def validate_args(
@@ -122,84 +119,6 @@ def validate_args(
     return image_tag, directory, build_args_dict, manifest  # type: ignore
 
 
-def handle_docker(  # pylint: disable=too-many-arguments
-    image_tag: str,
-    mount_dir: Path,
-    build_args: t.Dict[str, str],
-    pull: bool = True,
-    rm: bool = True,
-    cache: bool = True,
-    debug: bool = False,
-) -> str:
-    """Handle docker image building."""
-    client = docker.from_env()
-    image_id = None
-    try:
-        # Need to use api.build since containers.build blocks until building
-        # is complete.  This streams logs in time.
-        stream = client.api.build(  # type: ignore
-            path=str(mount_dir.resolve()),
-            tag=image_tag,
-            rm=rm,
-            pull=pull,
-            nocache=not cache,
-            buildargs=build_args,
-            decode=True,
-        )
-        # Print full logs in debug mode.
-        if debug:
-            for line in stream:
-                if "stream" in line:
-                    log.debug(line["stream"])
-                elif "aux" in line:
-                    if "ID" in line["aux"]:
-                        image_id = line["aux"]["ID"]
-        else:
-            image_id = render_docker_build(stream)  # pragma: no cover
-    except APIError as e:
-        log.debug("Docker error building image", exc_info=True)
-        raise Error(f"Unhandled exception building gear image: {e.explanation}") from e
-
-    return image_id  # type: ignore
-
-
-def render_docker_build(
-    stream: t.Iterable[dict],
-) -> t.Optional[str]:  # pragma: no cover
-    """Render docker build stream with Progress."""
-    progress = Progress(
-        "[progress.description]{task.description}",
-        BarColumn(),
-        "[progress.percentage]{task.percentage:>3.0f}%",
-    )
-    layers = progress.add_task("Layer")
-    cur, tot = 0, 0
-    image_id = None
-
-    with progress:
-        for line in stream:
-            msg = line.get("stream", "").strip("\r\n")
-            iid = line.get("aux", {}).get("ID")
-            err = line.get("errorDetail") or line.get("error")
-            if msg:
-                match = DOCKER_STEP_RE.match(msg)
-                if match:
-                    cur, tot = [int(grp) for grp in match.groups()]
-                    progress.update(
-                        layers,
-                        description=f"{msg:<40}"[:50] + "...",
-                        completed=int(cur),
-                        total=int(tot),
-                    )
-                progress.console.print(msg)
-            elif iid:
-                image_id = iid
-            elif err:
-                raise Error(err)
-
-    return image_id
-
-
 def handle_ignore(block: t.List[str]) -> t.Set[str]:
     """Validate arguments."""
     ignorelist = IGNORE.copy()
@@ -225,7 +144,7 @@ def handle_ignore(block: t.List[str]) -> t.Set[str]:
 
 
 def handle_env(
-    env_gen: CancellableStream,
+    out: bytes,
     manifest: Manifest,
     manifest_file: Path,
     ignorelist: t.Set[str],
@@ -233,18 +152,23 @@ def handle_env(
 ) -> None:
     """Handle environment variables."""
     docker_env = {}
+    try:
+        env = out.decode().split("\n")
+    except (UnicodeDecodeError, ValueError):
+        log.debug("Could not parse docker output.", exc_info=True)
+        rprint(yellow(f"Could not parse: \n{out!r}\nNot updating environment."))
+        return
 
-    for env in env_gen:
-        try:
-            env = env.decode("utf-8").strip("\r\n")
-            key, _, val = env.partition("=")
-            if not val:
-                raise ValueError(f"Not a valid env variable {key}")
-            if key not in ignorelist:
-                docker_env[key] = val
-        except (UnicodeDecodeError, ValueError):
-            log.debug(f"Could not parse {env}", exc_info=True)
-            rprint(yellow(f"Could not parse {env}, skipping."))
+    for var in env:
+        if len(var) == 0:
+            continue
+        var = var.strip("\r")
+        key, _, val = var.partition("=")
+        if len(val) < 1:
+            rprint(yellow(f"Skipping invalid env variable '{var}'"))
+            continue
+        if key not in ignorelist:
+            docker_env[key] = val
 
     # If manifest already has some environment keys in it, keep those
     existing_env = dict(manifest.environment or {})
