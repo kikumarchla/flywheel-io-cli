@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-import docker
 import pytest
 
 
@@ -13,7 +12,7 @@ def test_user_not_admin(cli):
 
 @pytest.mark.parametrize("version", [None, 2])
 def test_success(cli_admin, api, tmp_path, mocker, version):
-    d_client = mocker.patch("fw_cli.commands.job.pull.docker")
+    run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
     job = {
         "id": "test",
         "gear_id": "test-gear",
@@ -60,28 +59,13 @@ def test_success(cli_admin, api, tmp_path, mocker, version):
     assert res.exit_code == 0
     assert "Pulling manifest" in res.stdout
     assert "Pulling job inputs" in res.stdout
-    assert "Writing run.sh" in res.stdout
-    with open(base_dir / "run.sh", "r", encoding="utf-8") as fp:
-        base_folder = str(base_dir)
-        exp = (
-            "#!/usr/bin/env bash \n\nIMAGE=None\n\n# Command:\n"
-            "docker run --entrypoint='python3 run.py'\\\n\t"
-            f"-e PATH=/my/favorite/path\\\n\t"
-            f"-v {base_folder}/input:/flywheel/v0/input\\\n\t"
-            f"-v {base_folder}/output:/flywheel/v0/output\\\n\t"
-            f"-v {base_folder}/work:/flywheel/v0/work\\\n\t"
-            f"-v {base_folder}/config.json:/flywheel/v0/config.json\\\n\t"
-            f"-v {base_folder}/manifest.json:/flywheel/v0/manifest.json\\\n\t"
-            "$IMAGE\n"
-        )
-        assert fp.read() == exp
     with open(base_dir / ".input_map.json", "r", encoding="utf-8") as fp:
         i_map = json.load(fp)
         assert len(i_map) == 1
         assert i_map["/flywheel/v0/input/test1/test-file"] == str(
             Path(base_dir / "input/test1/test-file")
         )
-    d_client.return_value.images.get.assert_not_called()
+    run.return_value.inspect.assert_called_once()
     assert "No image tag found" in res.stdout
     req = api.request_map["GET /api/acquisitions/test/files/test-file"]
     if version:
@@ -91,7 +75,7 @@ def test_success(cli_admin, api, tmp_path, mocker, version):
 
 
 def test_no_input_skips_downloading(cli_admin, api, tmp_path, mocker):
-    mocker.patch("fw_cli.commands.job.pull.docker")
+    _ = mocker.patch("fw_cli.commands.job.pull.get_container_client")
     api.add_response(
         "/api/gears/test-gear/",
         {
@@ -116,8 +100,8 @@ def test_no_input_skips_downloading(cli_admin, api, tmp_path, mocker):
 
 
 def test_image_present(cli_admin, api, tmp_path, mocker):
-    d_client = mocker.patch("fw_cli.commands.job.pull.docker")
-    get_gear = mocker.patch("fw_cli.commands.job.pull.get_gear")
+    run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
+    download = mocker.patch("fw_cli.commands.job.pull.download_gear")
     api.add_response(
         "/api/jobs/test",
         {
@@ -139,14 +123,14 @@ def test_image_present(cli_admin, api, tmp_path, mocker):
     )
     res = cli_admin.run(f"job pull test {tmp_path}")
     assert res.exit_code == 0
-    d_client.from_env.return_value.images.get.assert_called_once_with("test:0.1.0")
-    get_gear.assert_not_called()
+    run.return_value.inspect.assert_called_once_with("test:0.1.0")
+    download.assert_not_called()
 
 
 def test_image_not_present(cli_admin, api, tmp_path, mocker):
-    get_gear = mocker.patch("fw_cli.commands.job.pull.get_gear")
-    d_client = mocker.patch("fw_cli.commands.job.pull.docker.from_env")
-    d_client.return_value.images.get.side_effect = docker.errors.ImageNotFound("test")
+    run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
+    run.return_value.inspect.return_value = None
+    download = mocker.patch("fw_cli.commands.job.pull.download_gear")
     api.add_response(
         "/api/jobs/test",
         {
@@ -168,7 +152,7 @@ def test_image_not_present(cli_admin, api, tmp_path, mocker):
     )
     res = cli_admin.run(f"job pull test {tmp_path}")
     assert res.exit_code == 0
-    get_gear.assert_called_once()
+    download.assert_called_once()
     assert "Pulling image test:0.1.0" in res.stdout
 
 

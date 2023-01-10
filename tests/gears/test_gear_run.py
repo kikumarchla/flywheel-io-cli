@@ -1,10 +1,13 @@
 # pylint: disable=protected-access
 import json
+import subprocess as sp
 from pathlib import Path
 
 import pytest
-from docker.errors import APIError, ImageNotFound
 from typer import Exit
+
+from fw_cli.commands.utils import collapse_path
+from fw_cli.containers import ContainerException
 
 
 @pytest.fixture(scope="function")
@@ -63,15 +66,12 @@ def test_gear_run_mount_dirs_skips(cli, tmp_path, _manifest, _config, mocker):
 
 
 def test_gear_run_mount_dirs_adds(cli, default_gear, mocker):
-    e_mock = mocker.patch("fw_cli.commands.gear.run.get_docker_container")
-    mocker.patch("fw_cli.commands.gear.run.docker")
-    write_run = mocker.patch("fw_cli.commands.gear.run.write_run_sh")
-    e_mock.side_effect = Exit()
+    run = mocker.patch("fw_cli.containers.run")
     tmp_path = default_gear()
     _ = cli.run(
         f"gear run -v /home/test:/opt/test1 -v /home/test2:/opt/test2 {tmp_path}"
     )
-    volumes = write_run.call_args[0][2]
+    volumes = run.call_args[0][0]
     for name in ["config.json", "manifest.json"]:
         assert f"{tmp_path / name}:/flywheel/v0/{name}" in volumes
     assert "/home/test:/opt/test1" in volumes
@@ -86,6 +86,19 @@ def test_gear_run_input_map_missing(cli, tmp_path, _manifest, _config, mocker):
     e_mock.side_effect = Exit()
     res = cli.run(f"gear run --prepare {tmp_path}")
     assert "Could not find input map" in res.stdout
+
+
+@pytest.mark.parametrize(
+    "in_, out_",
+    [
+        ("/home/test/documents/test.txt", "~/d/test.txt"),
+        ("/var/test/documents/test.txt", "/v/t/d/test.txt"),
+    ],
+)
+def test_collapse_path(mocker, in_, out_):
+    home = mocker.patch("fw_cli.commands.utils.Path")
+    home.home.return_value = Path("/home/test")
+    assert collapse_path(Path(in_)) == out_
 
 
 def test_gear_run_input_map_success(cli, mocker, default_gear):
@@ -123,6 +136,13 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
                             "name": "my_file3.txt",
                         }
                     },
+                    # In inputmap but file exists.
+                    "debug": {
+                        "location": {
+                            "path": "/flywheel/v0/input/debug/my_file4.txt",
+                            "name": "my_file4.txt",
+                        }
+                    },
                 },
                 "destination": {},
             },
@@ -135,21 +155,26 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
             {
                 f"{pre}/dcm2niix_input/my_file.dcm": f"{location / 'my_file.dcm'}",
                 f"{pre}/pydeface_template/my_file3.txt": f"{location / 'my_file3.txt'}",
+                f"{pre}/debug/my_file4.txt": f"{tmp_path / 'input/debug/my_file4.txt'}",
             },
             fp,
         )
     (location / "my_file.dcm").touch()
 
     mocker.patch("fw_cli.commands.gear.run.mount_dirs")
-    e_mock = mocker.patch("fw_cli.commands.gear.run.write_run_sh")
-    e_mock.side_effect = Exit()
     res = cli.run(f"gear run --prepare --prepare-dir {tmp_path} {location}")
     assert (tmp_path / "input/dcm2niix_input/my_file.dcm").is_file()
     assert (
-        f"Found file input with source path: {location / 'my_file.dcm'}" in res.stdout
+        f"Found file input with source path: {collapse_path(location / 'my_file.dcm')}"
+        in res.stdout
     )
     assert (
-        f"Found file input with source path: {location / 'my_file3.txt'}" in res.stdout
+        f"Found file input with source path: {collapse_path(location / 'my_file3.txt')}"
+        in res.stdout
+    )
+    assert (
+        f"Found file input with source path: {collapse_path(location / 'my_file4.txt')}"
+        not in res.stdout
     )
     assert "Couldn't copy input pydeface_template: my_file3.txt" in res.stdout
     assert "Local path for input rec_file_input not found" in res.stdout
@@ -160,37 +185,36 @@ def setup_create_container(cli, mocker, default_gear):
     location = default_gear()
     tmp_path = location / "test"
     mocker.patch("fw_cli.commands.gear.run.populate_inputs")
-    d_patch = mocker.patch("fw_cli.commands.gear.utils.docker.from_env")
+    run = mocker.patch("fw_cli.containers.run")
     pre = "/flywheel/v0/"
     exp_dirs = ["input", "output", "work", "manifest.json", "config.json"]
-    exp_binds = {}
+    exp_binds = []
     for d in exp_dirs:
         src = tmp_path / d
         dst = pre + d
-        exp_binds[str(src)] = {"bind": dst, "mode": "rw"}
+        exp_binds.append(f"{src}:{dst}")
     cli.run(f"gear run --prepare --prepare-dir {tmp_path} {location}")
-    return (location, tmp_path, d_patch, exp_binds)
+    return (location, tmp_path, run, exp_binds)
 
 
 def test_gear_run_create_container_success(cli, setup_create_container):
-    _, location, d_patch, exp_binds = setup_create_container
+    _, location, run, exp_binds = setup_create_container
     cli.run(f"gear run {location}")
-    d_patch.return_value.containers.create.assert_called_once_with(
-        image="flywheel/dcm2niix:1.2.0_1.0.20201102",
-        stdin_open=False,
-        tty=False,
-        volumes=exp_binds,
-        entrypoint="python3 run.py",
-        environment={
-            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
-            "FSLDIR": "/usr/share/fsl/5.0",
-            "PATH": (
-                "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin"
-                ":/usr/sbin:/usr/bin:/sbin:/bin"
-            ),
-            "FSLOUTPUTTYPE": "NIFTI_GZ",
-        },
-    )
+    cmd = " ".join(run.call_args[0][0])
+    assert "flywheel/dcm2niix:1.2.0_1.0.20201102" in cmd
+    assert "-it" not in cmd
+    assert "--rm" in cmd
+    assert "--entrypoint python3" in cmd
+    env = [
+        "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",
+        "FSLDIR='/usr/share/fsl/5.0'",
+        "PATH='/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'",
+        "FSLOUTPUTTYPE='NIFTI_GZ'",
+    ]
+    for e in env:
+        assert f"-e {e}" in cmd
+    for v in exp_binds:
+        assert v in cmd
 
 
 def test_gear_run_create_invalid_volume(cli, setup_create_container):
@@ -200,95 +224,63 @@ def test_gear_run_create_invalid_volume(cli, setup_create_container):
     assert "Volume not in proper format:" in res.stderr
 
 
-def test_gear_run_create_cant_find_image(cli, setup_create_container):
-    _, location, d_patch, _ = setup_create_container
-    d_patch.return_value.containers.create.side_effect = ImageNotFound("")
-    res = cli.run(f"gear run {location}")
-    assert res.exit_code == 1
-    assert "Could not find image" in res.stderr
-
-
 def test_gear_run_extra_kwargs(cli, setup_create_container, mocker):
-    _, location, d_patch, exp_binds = setup_create_container
-    mocker.patch("fw_cli.commands.gear.run.dockerpty.start")
+    mocker.patch("fw_cli.commands.gear.run.write_run_sh")
+    _, location, run, exp_binds = setup_create_container
     res = cli.run(
         f"gear run -v test:test:ro --interactive --no-rm "
-        f"--entrypoint /bin/bash {location}"
+        f"--entrypoint='/bin/bash -c python' {location}"
     )
-    exp_binds["test"] = {"bind": "test", "mode": "ro"}
-    d_patch.return_value.containers.create.assert_called_once_with(
-        image="flywheel/dcm2niix:1.2.0_1.0.20201102",
-        stdin_open=True,
-        tty=True,
-        volumes=exp_binds,
-        entrypoint="/bin/bash",
-        environment={
-            "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
-            "FSLDIR": "/usr/share/fsl/5.0",
-            "PATH": (
-                "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin"
-                ":/usr/sbin:/usr/bin:/sbin:/bin"
-            ),
-            "FSLOUTPUTTYPE": "NIFTI_GZ",
-        },
-    )
-    assert "Starting container in interactive" in res.stdout
-    assert "Exited container" in res.stdout
+    assert res.exit_code == 0
+    cmd = " ".join(run.call_args[0][0])
+    exp_binds = ["test:test:ro"]
+    assert "flywheel/dcm2niix:1.2.0_1.0.20201102" in cmd
+    assert "-it" in cmd
+    assert "--rm" not in cmd
+    assert "--entrypoint /bin/bash" in cmd
+    assert "-c python" in cmd
+    env = [
+        "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",
+        "FSLDIR='/usr/share/fsl/5.0'",
+        "PATH='/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'",
+        "FSLOUTPUTTYPE='NIFTI_GZ'",
+    ]
+    for e in env:
+        assert f"-e {e}" in cmd
+    for v in exp_binds:
+        assert v in cmd
 
 
 def test_gear_run_docker_error(cli, _manifest, _config, tmp_path, mocker):
     mocker.patch.object(Path, "mkdir")
-    d_patch = mocker.patch("fw_cli.commands.gear.run.docker.from_env")
-    d_patch.return_value.containers.create.return_value.start.side_effect = APIError(
-        "test", explanation="undefined"
-    )
+    _manifest.return_value.environment = {}
+    _manifest.return_value.manifest.get.return_value = ""
+    run = mocker.patch("fw_cli.containers.run")
+    run.side_effect = ContainerException(["test"], r_code=1)
     res = cli.run(f"gear run {tmp_path}")
     assert res.exit_code == 1
-    assert "Could not run docker container" in res.stderr
-
-
-def test_gear_run_docker_logs(cli, _manifest, _config, tmp_path, mocker):
-    def logs(**_):
-        lines = [b"test-log-1\n", b"test-log-2\n"]
-        for line in lines:
-            yield line
-
-    d_patch = mocker.patch("fw_cli.commands.gear.run.docker.from_env")
-    d_patch.return_value.containers.create.return_value.logs.side_effect = logs
-    res = cli.run(f"gear run {tmp_path}")
-    assert res.exit_code == 0
-    assert "test-log-1" in res.stdout
-    assert "test-log-2" in res.stdout
-
-
-# GEAR-1897
-def test_gear_run_docker_logs_with_brackets_escaped(
-    cli, _manifest, _config, tmp_path, mocker
-):
-    expected = (
-        "2021-12-02 12:04:27 (INFO): /opt/ants/bin/antsRegistration -d 3 "
-        "-m MSQ[test1.nii.gz,test2.nii.gz,1,4] "
-        "-t Rigid[0.1] -o "
-        "[affine.txt,test3.nii.gz] "
-        "-c 5x5x5x5 -f 8x4x2x1 -s 3x2x1x0vox -v\n"
-    )
-
-    def logs(**_):
-        lines = [b"test-log-1\n", b"test-log-2\n", expected.encode()]
-        for line in lines:
-            yield line
-
-    d_patch = mocker.patch("fw_cli.commands.gear.run.docker.from_env")
-    d_patch.return_value.containers.create.return_value.logs.side_effect = logs
-    res = cli.run(f"gear run {tmp_path}")
-    assert res.exit_code == 0
-    assert "test-log-1" in res.stdout
-    assert "test-log-2" in res.stdout
-    # ensure that brackets not interpreted as rich markup
-    assert expected in res.stdout
+    assert "Exception while running command: test" in res.stderr
 
 
 def test_gear_run_no_prepare(cli, _manifest, _config, tmp_path, mocker):
-    mocker.patch("fw_cli.commands.gear.run.docker.from_env")
+    _manifest.return_value.environment = {}
+    _manifest.return_value.manifest.get.return_value = ""
+    run = mocker.patch("fw_cli.containers.run")
+
+    def side_effect(*args, **_kwargs):
+        return sp.CompletedProcess(args[0], 0)
+
+    run.side_effect = side_effect
     res = cli.run(f"gear run {tmp_path}")
-    assert "Running container" in res.stdout
+    assert res.exit_code == 0
+    assert "Dumping run command in run.sh" in res.stdout
+    run.assert_called_once()
+    exp = (
+        "#!/usr/bin/env bash \n\n"
+        "IMAGE=flywheel/test:0.0.1\n\n"
+        "# Command:\n"
+        "docker -D run --rm $IMAGE \\\n"
+    )
+
+    with open(tmp_path / "run.sh", "r", encoding="utf-8") as fp:
+        assert fp.read() == exp

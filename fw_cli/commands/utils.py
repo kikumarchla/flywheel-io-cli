@@ -6,6 +6,7 @@ import typing as t
 from collections import defaultdict
 from difflib import get_close_matches
 from itertools import chain, islice
+from pathlib import Path
 from shutil import get_terminal_size
 
 import yaml
@@ -211,6 +212,23 @@ def autopager(text: t.Union[str, t.Iterable[str], RenderableType]) -> None:
         rprint("".join(head).rstrip())
     else:  # pragma: no cover
         echo_via_pager(map(to_ansi, chain(head, text)))
+
+
+def collapse_path(path: Path) -> str:
+    """Collapse/condense path fish-like."""
+    name = ""
+    parts = path.parts
+    home = Path.home().parts
+    if home == path.parts[: len(home)]:
+        name = "~/"
+        parts = parts[len(home) :]
+    for part in parts[:-1]:
+        if part == "/":
+            name += part
+        else:
+            name += part[0] + "/"
+    name += path.parts[-1]
+    return name
 
 
 class AutoPager(SystemPager):

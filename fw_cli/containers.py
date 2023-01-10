@@ -1,0 +1,312 @@
+"""Generic wrapper around container clients."""
+import json
+import logging
+import shlex
+import subprocess as sp
+import typing as t
+from abc import ABC, abstractmethod
+from itertools import chain
+from pathlib import Path
+
+from .state import get_state
+
+log = logging.getLogger(__name__)
+
+
+class ContainerException(RuntimeError):
+    """Type for an exception when running a container command."""
+
+    def __init__(self, *args, **kwargs):
+        """Initialize ContainerException."""
+        self.cmd_args = args[0]
+        self.r_code = kwargs.pop("r_code", None)
+        self.out = kwargs.pop("out", "") or ""
+        self.err = kwargs.pop("err", "") or ""
+        super().__init__(*args, **kwargs)
+
+    def __str__(self):
+        """String representation."""
+        cmd_args = self.cmd_args
+        log.debug(
+            "Exception details: \n"
+            + f"\tCommand: {' '.join(cmd_args)}\n"
+            + f"\tReturn Code: {self.r_code}\n"
+            f"\tErr: {self.err}\n"
+        )
+        if len(cmd_args) > 5:
+            cmd_args = cmd_args[:5]
+            cmd_args.append("...")
+
+        if len(cmd_args) > 5:
+            cmd_args = cmd_args[:5]
+            cmd_args.append("...")
+
+        return (
+            f"Exception while running command: {' '.join(cmd_args)}\n"
+            f"Return code: {self.r_code}, details: {self.err}"
+        )
+
+
+def get_container_client():
+    """Get correct container client based on state."""
+    state = get_state()
+    c_client = state.container_client
+    for subcls in ContainerClient.__subclasses__():
+        if subcls.type_ == c_client:
+            return subcls()
+    raise NotImplementedError(f"Container Client: '{c_client}' not implemented")
+
+
+class ContainerClient(ABC):  # pragma: no cover
+    """Generic client supporting multiple frontends."""
+
+    type_ = ""
+
+    @abstractmethod
+    def cmd(self) -> t.List[str]:
+        """Get base command."""
+        raise NotImplementedError()
+
+    @abstractmethod
+    def build(  # pylint: disable=too-many-arguments
+        self,
+        path: str,
+        tag: str,
+        rm: bool = True,
+        pull: bool = True,
+        cache: bool = True,
+        buildargs: t.Optional[t.Dict[str, str]] = None,
+    ):
+        """Build container image.
+
+        Args:
+            path: Path to image dir.
+            tag: Tag to apply to image
+            rm: True to remove intermediate containers.
+            pull: True to always pull updates for FROM statements
+            cache: True to cache layers
+            buildargs: Dictionary of build arguments,
+        """
+        raise NotImplementedError()
+
+    @abstractmethod
+    def run(  # pylint: disable=too-many-arguments
+        self,
+        image: str,
+        entrypoint: t.Optional[str] = None,
+        rm: bool = True,
+        interactive: bool = False,
+        volumes: t.Optional[t.List] = None,
+        env: t.Optional[t.Dict[str, str]] = None,
+        capture: bool = False,
+    ) -> sp.CompletedProcess:
+        """Run container image.
+
+        Args:
+            image: Image to run
+            entrypoint: Override entrypoint.
+            rm: True to remove container when done.
+            interactive: True to run interactively
+            volumes: List of volumes to attach `<host_path>:<dest_path>`
+            env: Override environment
+            capture: True to capture output.
+
+        Returns:
+            Completed Process object or None
+        """
+        raise NotImplementedError()
+
+    @abstractmethod
+    def inspect(self, image: str) -> t.Optional[dict]:
+        """Inspect container image."""
+        raise NotImplementedError()
+
+    @abstractmethod
+    def tag(self, target: str, tag: str) -> t.Optional[dict]:
+        """Apply a tag to a container image."""
+        raise NotImplementedError()
+
+    @abstractmethod
+    def pull(self, target: str):
+        """Pull a container image from a remote repository."""
+        raise NotImplementedError()
+
+    @abstractmethod
+    def push(self, target: str) -> t.Optional[str]:
+        """Push an image to a remote repository.
+
+        Args:
+            target: Target image
+
+        Returns:
+            Image digest if found.
+        """
+        raise NotImplementedError()
+
+    @abstractmethod
+    def login(self):
+        """Log into a remote repository."""
+        raise NotImplementedError()
+
+
+class DockerClient(ContainerClient):
+    """Docker container client."""
+
+    type_ = "docker"
+
+    def cmd(self) -> t.List[str]:
+        """Get the root command."""
+        debug = get_state().debug
+        c = [self.type_]
+        if debug:
+            c.append("-D")
+        return c
+
+    def build(  # pylint: disable=too-many-arguments
+        self,
+        path: str,
+        tag: str,
+        rm: bool = True,
+        pull: bool = True,
+        cache: bool = True,
+        buildargs: t.Optional[t.Dict[str, str]] = None,
+    ):
+        """Build image using docker."""
+        cmdline = [*self.cmd(), "build"]
+        if pull:
+            cmdline.append("--pull")
+        if not cache:
+            cmdline.append("--no-cache")
+        if rm:
+            cmdline.append("--rm")
+        cmdline.extend(["-t", tag])
+        if buildargs is not None:
+            cmdline.extend([f"--build-arg={k + '=' + v}" for k, v in buildargs.items()])
+        cmdline.append(path)
+        run(cmdline)
+
+    def run(  # pylint: disable=too-many-arguments
+        self,
+        image: str,
+        entrypoint: t.Optional[str] = None,
+        rm: bool = True,
+        interactive: bool = False,
+        volumes: t.Optional[t.List] = None,
+        env: t.Optional[t.Dict[str, str]] = None,
+        capture: bool = False,
+    ) -> sp.CompletedProcess:
+        """Run docker container."""
+        cmdline = [*self.cmd(), "run"]
+        if rm:
+            cmdline.append("--rm")
+        if interactive:
+            cmdline.append("-it")
+
+        if volumes:
+            cmdline.extend(chain.from_iterable([["-v", v] for v in volumes]))
+        # Split entrypoint into command, args
+        args = []
+        if entrypoint:
+            cmd, *args = shlex.split(entrypoint)
+            cmdline.extend(["--entrypoint", cmd])
+        if env:
+            cmdline.extend(
+                chain.from_iterable([["-e", f"{k}='{v}'"] for k, v in env.items()])
+            )
+
+        cmdline.append(image)
+        cmdline.extend(args)
+        res = run(cmdline, capture=capture)
+        return res
+
+    def inspect(self, image: str) -> t.Optional[dict]:
+        """Inspect docker container."""
+        cmdline = [*self.cmd(), "inspect", image]
+        try:
+            proc = run(cmdline, capture=True)
+        except ContainerException as exc:
+            if "Error: No such object" in exc.err:
+                return None
+            raise
+        # NOTE: Let these raise if not valid json is returned.
+        out = proc.stdout.decode()
+        im_list = json.loads(out)
+        if len(im_list) == 0:
+            return None
+        if len(im_list) > 1:
+            log.warning(f"Expected one image, found {len(im_list)}")
+        return im_list[0]
+
+    def tag(self, target: str, tag: str) -> t.Optional[dict]:
+        """Tag docker container."""
+        cmdline = [*self.cmd(), "tag", target, tag]
+        _ = run(cmdline, capture=True)
+        return self.inspect(target)
+
+    def pull(self, target: str):
+        """Pull docker image."""
+        self.login()
+        cmdline = [*self.cmd(), "pull", target]
+        run(cmdline)
+
+    def push(self, target: str) -> str:
+        """Push docker image."""
+        self.login()
+        cmdline = [*self.cmd(), "push", target]
+        run(cmdline)
+        im = self.inspect(target)
+        if not im:
+            return ""
+        image_name = target.partition(":")[0]
+        for it in im.get("RepoDigests", []):
+            repo, _, digest = it.partition("@")
+            if repo == image_name:
+                return digest
+        return ""
+
+    def login(self):
+        """Log into remote registry using docker."""
+        state = get_state()
+        domain = state.fw.config.baseurl.split("://")[1]  # type: ignore
+        cmdline = [
+            *self.cmd(),
+            "login",
+            domain,
+            "-u",
+            state.profile.id,
+            "-p",
+            state.profile.api_key,
+        ]
+        run(cmdline, capture=True)
+
+
+def run(
+    argv: t.List[t.Any],
+    in_: t.Optional[bytes] = None,
+    env: t.Optional[t.Dict[str, str]] = None,
+    cwd: Path = Path.cwd(),
+    capture: bool = False,
+) -> sp.CompletedProcess:
+    """Run a subprocess.
+
+    Args:
+        argv: List of arguments.
+        in_: Input to be written to subprocess stdin.
+        env: Environment for subprocess.
+        cwd: Working directory for subprocess.
+        capture: True to capture stdout and stderr.
+
+    Raises:
+        ContainerException: If subprocess returns non-zero exit code
+
+    Returns:
+        Completed Process object.
+    """
+    proc = sp.run(
+        argv, input=in_, env=env, cwd=cwd, capture_output=capture, check=False
+    )
+    if proc.returncode != 0:
+        out = proc.stdout.decode(errors="replace") if proc.stdout else None
+        err = proc.stderr.decode(errors="replace") if proc.stderr else None
+        raise ContainerException(argv, r_code=proc.returncode, out=out, err=err)
+    return proc
