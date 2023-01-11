@@ -1,5 +1,6 @@
 """Import data from a storage to FW."""
 # pylint: disable=unused-argument
+import enum
 import gzip
 import json
 import math
@@ -49,6 +50,14 @@ wait_opt = Option(
 )
 
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
+
+
+class Overwrite(str, enum.Enum):  # pylint: disable=duplicate-code
+    """Existing file overwrite strategies."""
+
+    never = "never"
+    auto = "auto"
+    always = "always"
 
 
 def run(  # pylint: disable=too-many-arguments,too-many-locals
@@ -116,6 +125,13 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         show_default=False,
         help=r"Additional import rules  \[inline YAML, multi allowed]",
     ),
+    overwrite_existing: Overwrite = Option(
+        Overwrite.auto,
+        "--overwrite",
+        metavar="WHEN",
+        show_default=False,
+        help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
+    ),
     dry_run: bool = Option(
         False,
         "--dry-run",
@@ -175,6 +191,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         dry_run=dry_run,
         limit=limit,
         fail_fast=fail_fast,
+        overwrite_existing=overwrite_existing,
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
@@ -314,6 +331,7 @@ class ImportCreate(BaseModel):
     limit: t.Optional[int]
     fail_fast: t.Optional[str]
     rules: t.List[ImportRule]
+    overwrite_existing: Overwrite
 
 
 # HELPERS
