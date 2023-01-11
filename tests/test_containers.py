@@ -6,6 +6,7 @@ import pytest
 from fw_cli.containers import (
     ContainerException,
     DockerClient,
+    PodmanClient,
     get_container_client,
     run,
 )
@@ -29,13 +30,16 @@ def json_res(process_res):
     return _gen
 
 
-def test_set_container_client(cli):
-    res = cli.run("--debug --container-client docker login --list")
+@pytest.mark.parametrize("client", ["docker", "podman"])
+def test_set_container_client(cli, client):
+    res = cli.run(f"--debug --container-client {client} login --list")
     assert res.exit_code == 0
-    assert "Using container client docker" in res.stderr
+    assert f"Using container client {client}" in res.stderr
 
 
-@pytest.mark.parametrize("type_, exp", [("docker", DockerClient)])
+@pytest.mark.parametrize(
+    "type_, exp", [("docker", DockerClient), ("podman", PodmanClient)]
+)
 def test_get_container_client(type_, exp):
     state = get_state()
     state.container_client = type_
@@ -79,7 +83,7 @@ def test_run_raises(mocker, tmp_path):
     )
 
 
-##### Docker tests
+##### Client specific tests
 
 
 def test_docker_build(tmp_path, mocker):
@@ -88,25 +92,81 @@ def test_docker_build(tmp_path, mocker):
     buildargs = {"test": "test1"}
 
     c = DockerClient()
-    c.build(str(tmp_path), tag, rm=True, pull=True, cache=True, buildargs=buildargs)
+    c.build(
+        str(tmp_path),
+        tag,
+        rm=True,
+        pull=True,
+        cache=True,
+        buildargs=buildargs,
+        platform=["linux/arm64", "darwin/amd64"],
+    )
     call = " ".join(run.call_args[0][0])
     assert call.startswith("docker build")
     assert "--pull" in call
     assert "--rm" in call
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
+    assert "--platform linux/arm64,darwin/amd64" in call
     assert str(tmp_path) in call
 
 
-def test_docker_run(mocker):
+def test_podman_build(tmp_path, mocker):
+    run = mocker.patch("fw_cli.containers.run")
+    tag = "test:0.1"
+    buildargs = {"test": "test1"}
+
+    c = PodmanClient()
+    c.build(
+        str(tmp_path),
+        tag,
+        rm=True,
+        pull=True,
+        cache=False,
+        buildargs=buildargs,
+        platform=["linux/arm64", "darwin/amd64"],
+    )
+    call = " ".join(run.call_args[0][0])
+    assert call.startswith("podman build --format docker")
+    assert "--pull" in call
+    assert "--rm" in call
+    assert "--no-cache" in call
+    assert f"-t {tag}" in call
+    assert "--build-arg=test=test1" in call
+    assert "--platform linux/arm64,darwin/amd64" in call
+    assert str(tmp_path) in call
+
+
+##### General tests
+
+
+@pytest.mark.parametrize(
+    "client, debug, exp",
+    [
+        (DockerClient(), True, ["docker", "-D"]),
+        (DockerClient(), False, ["docker"]),
+        (PodmanClient(), True, ["podman", "--log-level", "debug"]),
+        (PodmanClient(), False, ["podman"]),
+    ],
+)
+def test_cmd(mocker, client, debug, exp):
+    state = mocker.patch("fw_cli.containers.get_state")
+    state.return_value.debug = debug
+    res = client.cmd()
+    assert res == exp
+
+
+@pytest.mark.parametrize(
+    "client,exp", [(DockerClient(), "docker run"), (PodmanClient(), "podman run")]
+)
+def test_container_run(mocker, client, exp):
     run = mocker.patch("fw_cli.containers.run")
     image = "test:0.1.0"
     entry = "/bin/bash -c python -m pdb run.py"
     volumes = ["/test:/test"]
     env = {"PATH": "/test"}
 
-    c = DockerClient()
-    c.run(
+    client.run(
         image,
         entrypoint=entry,
         interactive=True,
@@ -117,7 +177,7 @@ def test_docker_run(mocker):
 
     call = " ".join(run.call_args[0][0])
     assert run.call_args[1]["capture"]
-    assert call.startswith("docker run")
+    assert call.startswith(exp)
     assert "--rm" in call
     assert "-it" in call
     assert "--entrypoint /bin/bash" in call
@@ -126,6 +186,7 @@ def test_docker_run(mocker):
     assert image in call
 
 
+@pytest.mark.parametrize("client", [DockerClient(), PodmanClient()])
 @pytest.mark.parametrize(
     "res,exp_out",
     [
@@ -134,31 +195,40 @@ def test_docker_run(mocker):
         ([{"Id": 1}, {"Id": 2}], {"Id": 1}),
     ],
 )
-def test_docker_inspect(mocker, json_res, res, exp_out):
+def test_container_inspect(mocker, json_res, res, exp_out, client):
     run = mocker.patch("fw_cli.containers.run")
     run.return_value = json_res(res)
-    c = DockerClient()
-    out = c.inspect("")
+    out = client.inspect("")
     assert out == exp_out
 
 
-def test_docker_inspect_no_obj(mocker):
+@pytest.mark.parametrize(
+    "client, msg",
+    [
+        (DockerClient(), "Error: No such object: python:asdf"),
+        (
+            PodmanClient(),
+            'Error: error inspecting object: no such object: "python:asdf"',
+        ),
+    ],
+)
+def test_container_inspect_no_obj(mocker, client, msg):
     run = mocker.patch("fw_cli.containers.run")
-    run.side_effect = ContainerException([], r_code=1, err="Error: No such object")
-    c = DockerClient()
-    res = c.inspect("")
+    run.side_effect = ContainerException([], r_code=1, err=msg)
+    res = client.inspect("")
     assert res is None
 
 
-def test_docker_inspect_other_error(mocker):
+@pytest.mark.parametrize("client", [DockerClient(), PodmanClient()])
+def test_container_inspect_other_error(mocker, client):
     run = mocker.patch("fw_cli.containers.run")
     run.side_effect = ContainerException([], r_code=1, err="test")
-    c = DockerClient()
     with pytest.raises(ContainerException):
-        _ = c.inspect("")
+        _ = client.inspect("")
 
 
-def test_docker_tag(mocker, json_res):
+@pytest.mark.paranmetrize("client", [DockerClient(), PodmanClient()])
+def test_container_tag(mocker, json_res):
     run = mocker.patch("fw_cli.containers.run")
     run.side_effect = [
         None,  # Tag
@@ -172,16 +242,21 @@ def test_docker_tag(mocker, json_res):
     assert res["Id"] == 1
 
 
-def test_docker_pull(mocker):
+@pytest.mark.parametrize(
+    "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
+)
+def test_container_pull(mocker, client, start):
     run = mocker.patch("fw_cli.containers.run")
-    c = DockerClient()
-    c.pull("test")
+    client.pull("test")
 
     login, pull = [" ".join(call[0][0]) for call in run.call_args_list]
-    assert login.startswith("docker login")
-    assert pull == "docker pull test"
+    assert login.startswith(f"{start} login")
+    assert pull == f"{start} pull test"
 
 
+@pytest.mark.parametrize(
+    "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
+)
 @pytest.mark.parametrize(
     "inspect_res, exp",
     [
@@ -197,32 +272,33 @@ def test_docker_pull(mocker):
         ),
     ],
 )
-def test_docker_push(mocker, json_res, inspect_res, exp):
+def test_container_push(mocker, json_res, inspect_res, exp, client, start):
     run = mocker.patch("fw_cli.containers.run")
     run.side_effect = [
         None,
         None,
         json_res([inspect_res]) if inspect_res else json_res([]),
     ]
-    c = DockerClient()
-    res = c.push("test.flywheel.io/test")
+    res = client.push("test.flywheel.io/test")
     assert res == exp
 
     login, push, inspect = [" ".join(call[0][0]) for call in run.call_args_list]
-    assert login.startswith("docker login")
-    assert push == "docker push test.flywheel.io/test"
-    assert inspect == "docker inspect test.flywheel.io/test"
+    assert login.startswith(f"{start} login")
+    assert push == f"{start} push test.flywheel.io/test"
+    assert inspect == f"{start} inspect test.flywheel.io/test"
 
 
-def test_login(mocker):
+@pytest.mark.parametrize(
+    "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
+)
+def test_login(mocker, client, start):
     state = get_state()
     run = mocker.patch("fw_cli.containers.run")
-    c = DockerClient()
-    c.login()
+    client.login()
 
     call = " ".join(run.call_args[0][0])
     domain = state.fw.config.baseurl.split("://")[1]  # type: ignore
-    assert call.startswith("docker login")
+    assert call.startswith(f"{start} login")
     assert domain in call
     assert f"-u {state.profile.id}" in call
     assert f"-p {state.profile.api_key}" in call

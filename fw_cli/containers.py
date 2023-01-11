@@ -47,6 +47,42 @@ class ContainerException(RuntimeError):
         )
 
 
+def parse_repo_digest(in_: str) -> t.Tuple[t.List[str], str, str]:
+    """Parse OCI RepoDigest.
+
+    Args:
+        in_: Input RepoDigest
+
+    Returns:
+        tuple:
+            - domain components
+            - image name
+            - image digest
+    """
+    repo, _, digest = in_.partition("@")
+    repo_parts = repo.split("/")
+    image_name = repo_parts[-1]
+    return repo_parts[:-1], image_name, digest
+
+
+def parse_image_name(in_: str) -> t.Tuple[t.List[str], str, str]:
+    """Parse OCI Image name.
+
+    Args:
+        in_: Input image name
+
+    Returns:
+        tuple:
+            - domain components
+            - image name
+            - image tag
+    """
+    repo, _, tag = in_.partition(":")
+    repo_parts = repo.split("/")
+    image_name = repo_parts[-1]
+    return repo_parts[:-1], image_name, tag
+
+
 def get_container_client():
     """Get correct container client based on state."""
     state = get_state()
@@ -76,6 +112,7 @@ class ContainerClient(ABC):  # pragma: no cover
         pull: bool = True,
         cache: bool = True,
         buildargs: t.Optional[t.Dict[str, str]] = None,
+        platform: t.Optional[t.List[str]] = None,
     ):
         """Build container image.
 
@@ -86,10 +123,10 @@ class ContainerClient(ABC):  # pragma: no cover
             pull: True to always pull updates for FROM statements
             cache: True to cache layers
             buildargs: Dictionary of build arguments,
+            platform: List of platforms to build for.
         """
         raise NotImplementedError()
 
-    @abstractmethod
     def run(  # pylint: disable=too-many-arguments
         self,
         image: str,
@@ -114,88 +151,6 @@ class ContainerClient(ABC):  # pragma: no cover
         Returns:
             Completed Process object or None
         """
-        raise NotImplementedError()
-
-    @abstractmethod
-    def inspect(self, image: str) -> t.Optional[dict]:
-        """Inspect container image."""
-        raise NotImplementedError()
-
-    @abstractmethod
-    def tag(self, target: str, tag: str) -> t.Optional[dict]:
-        """Apply a tag to a container image."""
-        raise NotImplementedError()
-
-    @abstractmethod
-    def pull(self, target: str):
-        """Pull a container image from a remote repository."""
-        raise NotImplementedError()
-
-    @abstractmethod
-    def push(self, target: str) -> t.Optional[str]:
-        """Push an image to a remote repository.
-
-        Args:
-            target: Target image
-
-        Returns:
-            Image digest if found.
-        """
-        raise NotImplementedError()
-
-    @abstractmethod
-    def login(self):
-        """Log into a remote repository."""
-        raise NotImplementedError()
-
-
-class DockerClient(ContainerClient):
-    """Docker container client."""
-
-    type_ = "docker"
-
-    def cmd(self) -> t.List[str]:
-        """Get the root command."""
-        debug = get_state().debug
-        c = [self.type_]
-        if debug:
-            c.append("-D")
-        return c
-
-    def build(  # pylint: disable=too-many-arguments
-        self,
-        path: str,
-        tag: str,
-        rm: bool = True,
-        pull: bool = True,
-        cache: bool = True,
-        buildargs: t.Optional[t.Dict[str, str]] = None,
-    ):
-        """Build image using docker."""
-        cmdline = [*self.cmd(), "build"]
-        if pull:
-            cmdline.append("--pull")
-        if not cache:
-            cmdline.append("--no-cache")
-        if rm:
-            cmdline.append("--rm")
-        cmdline.extend(["-t", tag])
-        if buildargs is not None:
-            cmdline.extend([f"--build-arg={k + '=' + v}" for k, v in buildargs.items()])
-        cmdline.append(path)
-        run(cmdline)
-
-    def run(  # pylint: disable=too-many-arguments
-        self,
-        image: str,
-        entrypoint: t.Optional[str] = None,
-        rm: bool = True,
-        interactive: bool = False,
-        volumes: t.Optional[t.List] = None,
-        env: t.Optional[t.Dict[str, str]] = None,
-        capture: bool = False,
-    ) -> sp.CompletedProcess:
-        """Run docker container."""
         cmdline = [*self.cmd(), "run"]
         if rm:
             cmdline.append("--rm")
@@ -220,12 +175,12 @@ class DockerClient(ContainerClient):
         return res
 
     def inspect(self, image: str) -> t.Optional[dict]:
-        """Inspect docker container."""
+        """Inspect container image."""
         cmdline = [*self.cmd(), "inspect", image]
         try:
             proc = run(cmdline, capture=True)
         except ContainerException as exc:
-            if "Error: No such object" in exc.err:
+            if "no such object" in exc.err.lower():
                 return None
             raise
         # NOTE: Let these raise if not valid json is returned.
@@ -238,46 +193,138 @@ class DockerClient(ContainerClient):
         return im_list[0]
 
     def tag(self, target: str, tag: str) -> t.Optional[dict]:
-        """Tag docker container."""
+        """Apply a tag to a container image."""
         cmdline = [*self.cmd(), "tag", target, tag]
-        _ = run(cmdline, capture=True)
+        run(cmdline, capture=True)
         return self.inspect(target)
 
     def pull(self, target: str):
-        """Pull docker image."""
+        """Pull a container image from a remote repository."""
         self.login()
         cmdline = [*self.cmd(), "pull", target]
         run(cmdline)
 
-    def push(self, target: str) -> str:
-        """Push docker image."""
+    def push(self, target: str) -> t.Optional[str]:
+        """Push an image to a remote repository.
+
+        Args:
+            target: Target image
+
+        Returns:
+            Image digest if found.
+        """
         self.login()
         cmdline = [*self.cmd(), "push", target]
         run(cmdline)
         im = self.inspect(target)
         if not im:
             return ""
-        image_name = target.partition(":")[0]
+        t_domain, t_name, _ = parse_image_name(target)
         for it in im.get("RepoDigests", []):
-            repo, _, digest = it.partition("@")
-            if repo == image_name:
+            domain, name, digest = parse_repo_digest(it)
+            if domain == t_domain and name == t_name:
                 return digest
         return ""
 
     def login(self):
-        """Log into remote registry using docker."""
+        """Log into a remote repository."""
         state = get_state()
         domain = state.fw.config.baseurl.split("://")[1]  # type: ignore
         cmdline = [
             *self.cmd(),
             "login",
-            domain,
             "-u",
             state.profile.id,
             "-p",
             state.profile.api_key,
+            domain,
         ]
         run(cmdline, capture=True)
+
+
+class DockerClient(ContainerClient):
+    """Docker container client."""
+
+    type_ = "docker"
+
+    def cmd(self) -> t.List[str]:
+        """Get the root command."""
+        debug = get_state().debug
+        c = [self.type_]
+        if debug:
+            c.append("-D")
+        return c
+
+    def build(  # pylint: disable=too-many-arguments
+        self,
+        path: str,
+        tag: str,
+        rm: bool = True,
+        pull: bool = True,
+        cache: bool = True,
+        buildargs: t.Optional[t.Dict[str, str]] = None,
+        platform: t.Optional[t.List[str]] = None,
+    ):
+        """Build image using docker."""
+        cmdline = [*self.cmd(), "build"]
+        if pull:
+            cmdline.append("--pull")
+        if not cache:
+            cmdline.append("--no-cache")
+        if rm:
+            cmdline.append("--rm")
+        cmdline.extend(["-t", tag])
+        if platform:
+            cmdline.extend(["--platform", ",".join(platform)])
+        if buildargs is not None:
+            cmdline.extend([f"--build-arg={k + '=' + v}" for k, v in buildargs.items()])
+        cmdline.append(path)
+        run(cmdline)
+
+
+class PodmanClient(ContainerClient):
+    """Client for podman container engine."""
+
+    type_ = "podman"
+
+    def cmd(self) -> t.List[str]:
+        """Get base command."""
+        debug = get_state().debug
+        c = [self.type_]
+        if debug:
+            c.extend(["--log-level", "debug"])
+        return c
+
+    def build(  # pylint: disable=too-many-arguments
+        self,
+        path: str,
+        tag: str,
+        rm: bool = True,
+        pull: bool = True,
+        cache: bool = True,
+        buildargs: t.Optional[t.Dict[str, str]] = None,
+        platform: t.Optional[t.List[str]] = None,
+    ):
+        """Build container image as docker format using podman."""
+        cmdline = [
+            *self.cmd(),
+            "build",
+            "--format",
+            "docker",
+            "-t",
+            tag,
+            f"--pull={'always' if pull else 'missing'}",
+        ]
+        if platform:
+            cmdline.extend(["--platform", ",".join(platform)])
+        if not cache:
+            cmdline.append("--no-cache")
+        if rm:
+            cmdline.append("--rm")
+        if buildargs is not None:
+            cmdline.extend([f"--build-arg={k + '=' + v}" for k, v in buildargs.items()])
+        cmdline.append(path)
+        run(cmdline)
 
 
 def run(
