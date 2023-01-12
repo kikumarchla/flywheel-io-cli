@@ -1,12 +1,12 @@
 # `gear build`
 
-Gear build is a wrapper around `docker build` that uses the gear name/version from the
-manifest to tag the built image.
+Gear build is a wrapper around either `docker build` or `podman build` that uses
+the gear name/version from the manifest to tag the built image.
 
 `gear build` will additionally populate the `environment` key in the manifest with the
 environment from the built gear image. See [Gear environment](#gear-environment)
 
-{{asciinema("build_gear.rec", rows="30")}}
+{{asciinema("build_gear.rec", rows="20")}}
 
 {{usage}}
 
@@ -34,3 +34,19 @@ takes a variable name, an optional `=`, and then a value that can be either `yes
 `no` (case-insensitive).  It can be used multiple times and will by default add
 variables to the ignore list (`--ignore <var>`) but can also remove variables from the
 ignore list (`--ignore HOME=no`)
+
+## Notes
+
+### Docker vs. Podman
+
+Docker and Podman are both OCI (open container initiative) clients that
+build/run/modify containers and container images.  The biggest difference being
+security configuration and defaults:
+
+* Docker requires `root` to run, whereas podman can run as a user.
+* Docker uses `docker.io` (dockerhub) as the default registry so any shortnames
+  (i.e. `python:latest`, `ubuntu:18.04`) will by default be prefixed with the
+  `docker.io` (`docker.io/python:latest`, `docker.io/ubuntu:18.04`).  Podman has
+  no defaults, so all registries will have to be configured in the
+  [registries.conf](https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md)
+  file.

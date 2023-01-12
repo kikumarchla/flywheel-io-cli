@@ -162,7 +162,7 @@ def test_cmd(mocker, client, debug, exp):
 def test_container_run(mocker, client, exp):
     run = mocker.patch("fw_cli.containers.run")
     image = "test:0.1.0"
-    entry = "/bin/bash -c python -m pdb run.py"
+    entry = "python -m pdb run.py"
     volumes = ["/test:/test"]
     env = {"PATH": "/test"}
 
@@ -180,9 +180,10 @@ def test_container_run(mocker, client, exp):
     assert call.startswith(exp)
     assert "--rm" in call
     assert "-it" in call
-    assert "--entrypoint /bin/bash" in call
+    assert "--entrypoint=/bin/sh" in call
     assert "-c python -m pdb run.py" in call
-    assert "-e PATH='/test'" in call
+    assert "-e PATH=/test" in call
+    assert "-c python -m pdb run.py" in call
     assert image in call
 
 
@@ -227,8 +228,8 @@ def test_container_inspect_other_error(mocker, client):
         _ = client.inspect("")
 
 
-@pytest.mark.paranmetrize("client", [DockerClient(), PodmanClient()])
-def test_container_tag(mocker, json_res):
+@pytest.mark.parametrize("client", [DockerClient(), PodmanClient()])
+def test_container_tag(mocker, json_res, client):
     run = mocker.patch("fw_cli.containers.run")
     run.side_effect = [
         None,  # Tag
@@ -236,8 +237,7 @@ def test_container_tag(mocker, json_res):
     ]
     image = "test:0.1.0"
     target = "other-test:0.1.0"
-    c = DockerClient()
-    res = c.tag(image, target)
+    res = client.tag(image, target)
     assert res
     assert res["Id"] == 1
 
