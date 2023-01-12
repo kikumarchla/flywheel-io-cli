@@ -2,7 +2,7 @@
 
 Upload a gear to Flywheel
 
-{{asciinema("upload_gear.rec", rows="30")}}
+{{asciinema("upload_gear.rec", rows="20")}}
 
 {{usage}}
 

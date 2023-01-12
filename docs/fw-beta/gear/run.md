@@ -6,7 +6,7 @@ Run Flywheel gear locally
 
 {{usage}}
 
-## Gears
+## Gear info
 
 Flywheel gears run with the following directory structure.
 

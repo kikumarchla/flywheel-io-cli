@@ -1,8 +1,9 @@
 """Generic wrapper around container clients."""
 import json
 import logging
-import shlex
+import shutil
 import subprocess as sp
+import textwrap
 import typing as t
 from abc import ABC, abstractmethod
 from itertools import chain
@@ -27,16 +28,6 @@ class ContainerException(RuntimeError):
     def __str__(self):
         """String representation."""
         cmd_args = self.cmd_args
-        log.debug(
-            "Exception details: \n"
-            + f"\tCommand: {' '.join(cmd_args)}\n"
-            + f"\tReturn Code: {self.r_code}\n"
-            f"\tErr: {self.err}\n"
-        )
-        if len(cmd_args) > 5:
-            cmd_args = cmd_args[:5]
-            cmd_args.append("...")
-
         if len(cmd_args) > 5:
             cmd_args = cmd_args[:5]
             cmd_args.append("...")
@@ -162,11 +153,12 @@ class ContainerClient(ABC):  # pragma: no cover
         # Split entrypoint into command, args
         args = []
         if entrypoint:
-            cmd, *args = shlex.split(entrypoint)
-            cmdline.extend(["--entrypoint", cmd])
+            # If entrypoint is specified, pass entire command to `/bin/sh -c`
+            args = ["-c", f"{entrypoint}"]
+            cmdline.extend(["--entrypoint=/bin/sh"])
         if env:
             cmdline.extend(
-                chain.from_iterable([["-e", f"{k}='{v}'"] for k, v in env.items()])
+                chain.from_iterable([["-e", f"{k}={v}"] for k, v in env.items()])
             )
 
         cmdline.append(image)
@@ -313,8 +305,9 @@ class PodmanClient(ContainerClient):
             "docker",
             "-t",
             tag,
-            f"--pull={'always' if pull else 'missing'}",
         ]
+        if pull:
+            cmdline.append("--pull")
         if platform:
             cmdline.extend(["--platform", ",".join(platform)])
         if not cache:
@@ -355,5 +348,20 @@ def run(
     if proc.returncode != 0:
         out = proc.stdout.decode(errors="replace") if proc.stdout else None
         err = proc.stderr.decode(errors="replace") if proc.stderr else None
+        width = shutil.get_terminal_size()[0]
+        cmd = "\n".join(
+            textwrap.wrap(
+                " ".join(argv),
+                width=width,
+                break_long_words=False,
+                break_on_hyphens=False,
+                subsequent_indent="\t",
+            )
+        )
+        log.debug(
+            "Exception while running command: \n"
+            + f"\n{cmd}\n\n"
+            + f"Return Code: {proc.returncode}\n"
+        )
         raise ContainerException(argv, r_code=proc.returncode, out=out, err=err)
     return proc
