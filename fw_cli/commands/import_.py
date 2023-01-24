@@ -60,6 +60,13 @@ class Overwrite(str, enum.Enum):  # pylint: disable=duplicate-code
     always = "always"
 
 
+class MissingMeta(str, enum.Enum):
+    """Action to perform on missing metadata."""
+
+    fail = "fail"
+    skip = "skip"
+
+
 def run(  # pylint: disable=too-many-arguments,too-many-locals
     project: str = Option(
         ...,
@@ -150,6 +157,13 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         metavar="N[%]",
         help="Stop processing after reaching a failure threshold",
     ),
+    missing_meta: MissingMeta = Option(
+        MissingMeta.fail,
+        "--missing-meta",
+        metavar="ACT",
+        show_default=False,
+        help=(f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]"),
+    ),
     tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
@@ -192,6 +206,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         limit=limit,
         fail_fast=fail_fast,
         overwrite_existing=overwrite_existing,
+        missing_meta=missing_meta,
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
@@ -332,6 +347,7 @@ class ImportCreate(BaseModel):
     fail_fast: t.Optional[str]
     rules: t.List[ImportRule]
     overwrite_existing: Overwrite
+    missing_meta: MissingMeta
 
 
 # HELPERS
