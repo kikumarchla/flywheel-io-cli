@@ -206,7 +206,8 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         limit=limit,
         fail_fast=fail_fast,
         overwrite_existing=overwrite_existing,
-        missing_meta=missing_meta,
+        # NOTE only pass non-default value for backwards-compatibility
+        **{} if missing_meta == "fail" else dict(missing_meta=missing_meta),
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
@@ -347,7 +348,7 @@ class ImportCreate(BaseModel):
     fail_fast: t.Optional[str]
     rules: t.List[ImportRule]
     overwrite_existing: Overwrite
-    missing_meta: MissingMeta
+    missing_meta: t.Optional[MissingMeta]
 
 
 # HELPERS

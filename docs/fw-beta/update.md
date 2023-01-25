@@ -1,12 +1,12 @@
 # `update`
 
-Update the CLI to the last tagged, `stable` version.
+Update the CLI.
 
-Use the `VERSION` argument to update to a specific version instead of `stable`.
+Use the `VERSION` argument to update to a specific version:
 
-- `latest`   - the bleeding-egde build from the tip of the main branch
-- `<branch>` - branch-specific builds for feature testing
-- `<tag>`    - tag builds for explicitly using a specific version
+- `latest` - the latest dev build (only available if installed via script)
+- `stable` - the latest tagged version (default)
+- `<tag>`  - previously tagged version
 
 {{asciinema("update.rec", rows="16")}}
 
