@@ -433,16 +433,16 @@ def format_progress(  # pylint: disable=too-many-locals
     cols: t.Any = []
     tf, tb = stats.get("total_files"), stats.get("total_bytes")
     pf, pb = stats.get("processed_files"), stats.get("processed_bytes")
-    cf, cb = stats.get("completed_files"), stats.get("completed_bytes")
-    sf, sb = stats.get("skipped_files"), stats.get("skipped_bytes")
-    ff, fb = stats.get("failed_files"), stats.get("failed_bytes")
+    cf, cb = stats.get("completed_files") or 0, stats.get("completed_bytes") or 0
+    sf, sb = stats.get("skipped_files") or 0, stats.get("skipped_bytes") or 0
+    ff, fb = stats.get("failed_files") or 0, stats.get("failed_bytes") or 0
     # show progress bar
     if show_pbar:
         pbar = MultiColorProgressBar(
             width=50,
-            completed=(cb or 0),
-            skipped=(sb or 0),
-            failed=(fb or 0),
+            completed=cb,
+            skipped=sb,
+            failed=fb,
             total=(tb or 1),
         )
         cols.append(pbar)
@@ -463,11 +463,11 @@ def format_progress(  # pylint: disable=too-many-locals
         add_row(s.bold("Total"), f"{q(tf, 'file'):>15}", f"{hrsize(tb):>10}")
     if pf is not None and pb is not None:
         add_row(s.bold("Processed"), f"{q(pf, 'file'):>15}", f"{hrsize(pb):>10}")
-    if cf and cb:
+    if cf or cb:
         add_row(s.green("Transferred"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
-    if sf and sb:
+    if sf or sb:
         add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
-    if ff and fb:
+    if ff or fb:
         add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     if grid.rows:
         yield grid
