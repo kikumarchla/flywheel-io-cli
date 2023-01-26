@@ -496,13 +496,13 @@ rfc3987 = ">=1.3.7"
 
 [[package]]
 name = "flywheel-sdk"
-version = "16.15.2"
+version = "16.15.3"
 description = "Flywheel SDK"
 category = "dev"
 optional = false
 python-versions = "*"
 files = [
-    {file = "flywheel_sdk-16.15.2-py2.py3-none-any.whl", hash = "sha256:95c7b0f0ae725387445d9978737fab5e56fb6628fc9bbff50110dc43d0482234"},
+    {file = "flywheel_sdk-16.15.3-py2.py3-none-any.whl", hash = "sha256:55a55620a0605db93ec2d867b77466379003ac88535ae5608c415eec0c44cfdb"},
 ]
 
 [package.dependencies]
