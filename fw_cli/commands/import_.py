@@ -16,7 +16,7 @@ from fw_client import ClientError
 from fw_meta.imports import ImportRule
 from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel
+from pydantic import BaseModel, validator
 from rich import print as rprint
 from rich.console import Console, ConsoleOptions, Group, RenderResult
 from rich.live import Live
@@ -28,6 +28,7 @@ from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, Option
+from yaml import safe_load
 
 from .. import styles as s
 from ..exceptions import Error
@@ -349,6 +350,12 @@ class ImportCreate(BaseModel):
     rules: t.List[ImportRule]
     overwrite_existing: Overwrite
     missing_meta: t.Optional[MissingMeta]
+
+    @validator("rules", pre=True)
+    @classmethod
+    def validate_rules(cls, val) -> t.List[dict]:
+        """Load additional rules from inline YAML syntax."""
+        return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
 
 
 # HELPERS
