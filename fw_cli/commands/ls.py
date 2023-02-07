@@ -157,17 +157,17 @@ def get_actions(role_id: str) -> t.Set[str]:
 
 
 SPACER = "-"
-STYLES: t.Dict[str, t.Callable] = dict(
-    perm_t=styles.ansi_fn("bold blue"),
-    perm_t_alt=styles.bold,
-    perm_r=styles.ansi_fn("bold green"),
-    perm_w=styles.ansi_fn("bold yellow"),
-    perm_d=styles.ansi_fn("bold red"),
-    size=styles.ansi_fn("bold green"),
-    unit=styles.green,
-    modified=styles.blue,
-    container=styles.ansi_fn("bold blue"),
-)
+STYLES: t.Dict[str, t.Callable] = {
+    "perm_t": styles.ansi_fn("bold blue"),
+    "perm_t_alt": styles.bold,
+    "perm_r": styles.ansi_fn("bold green"),
+    "perm_w": styles.ansi_fn("bold yellow"),
+    "perm_d": styles.ansi_fn("bold red"),
+    "size": styles.ansi_fn("bold green"),
+    "unit": styles.green,
+    "modified": styles.blue,
+    "container": styles.ansi_fn("bold blue"),
+}
 
 
 def format_table(nodes: t.List[Node]) -> Table:

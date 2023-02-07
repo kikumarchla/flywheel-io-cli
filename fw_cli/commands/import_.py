@@ -18,11 +18,9 @@ from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
 from pydantic import BaseModel, validator
 from rich import print as rprint
-from rich.console import Console, ConsoleOptions, Group, RenderResult
+from rich.console import Console, Group
 from rich.live import Live
 from rich.markup import escape
-from rich.progress_bar import ProgressBar
-from rich.segment import Segment
 from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
@@ -192,13 +190,13 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         # TODO brainstorm session w/ PO to design default labels
         label = f"Import - created via CLI at {timestamp}"
     mappings = mappings or ["path={sub}/{ses}/{acq}/{file}"]
-    rule = dict(
-        include=include,
-        exclude=exclude,
-        mappings=mappings,
-        defaults=defaults,
-        overrides=overrides,
-    )
+    rule = {
+        "include": include,
+        "exclude": exclude,
+        "mappings": mappings,
+        "defaults": defaults,
+        "overrides": overrides,
+    }
     create = ImportCreate(
         label=label,
         refs={"project": project_id, "storage": storage},
@@ -208,7 +206,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         fail_fast=fail_fast,
         overwrite_existing=overwrite_existing,
         # NOTE only pass non-default value for backwards-compatibility
-        **{} if missing_meta == "fail" else dict(missing_meta=missing_meta),
+        **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
     imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
     get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
@@ -445,7 +443,7 @@ def format_progress(  # pylint: disable=too-many-locals
     ff, fb = stats.get("failed_files") or 0, stats.get("failed_bytes") or 0
     # show progress bar
     if show_pbar:
-        pbar = MultiColorProgressBar(
+        pbar = utils.MultiColorProgressBar(
             width=50,
             completed=cb,
             skipped=sb,
@@ -600,70 +598,10 @@ class EventStream(Thread):  # pragma: no cover
         return stats, events
 
 
-class MultiColorProgressBar(ProgressBar):
-    """Custom progress bar to display skipped/failed with different colors."""
-
-    def __init__(self, *args, skipped=0, failed=0, **kwargs):
-        """Initialize progress bar with extra skipped and failed values."""
-        self.skipped = skipped
-        self.failed = failed
-        super().__init__(*args, **kwargs)
-
-    def __rich_console__(  # pylint: disable=too-many-locals
-        self, console: Console, options: ConsoleOptions
-    ) -> RenderResult:
-        """Return progress bar's renderable segments."""
-        width = min(self.width or options.max_width, options.max_width)
-        is_ascii = options.legacy_windows or options.ascii_only
-        bar = "-" if is_ascii else "━"  # pylint: disable=disallowed-name
-        half_bar_right = " " if is_ascii else "╸"
-        half_bar_left = " " if is_ascii else "╺"
-
-        style = console.get_style(self.style)
-        complete_style = console.get_style("green")
-        skipped_style = console.get_style("yellow")
-        failed_style = console.get_style("red")
-
-        total = self.total or 0
-        completed = min(total, max(0, self.completed))
-        skipped = min(total, max(0, self.skipped))
-        failed = min(total, max(0, self.failed))
-
-        complete_halves = int(width * 2 * completed / total) if total else width * 2
-        complete_bar_count = complete_halves // 2 + complete_halves % 2
-        skipped_halves = int(width * 2 * skipped / total) if total else width * 2
-        skipped_bar_count = skipped_halves // 2 + skipped_halves % 2
-        failed_halves = int(width * 2 * failed / total) if total else width * 2
-        failed_bar_count = failed_halves // 2
-        failed_half_bar_count = failed_halves % 2
-
-        if complete_bar_count:
-            yield Segment(bar * (complete_bar_count - 1), complete_style)
-            yield Segment(half_bar_right, complete_style)
-        if skipped_bar_count:
-            yield Segment(bar * (skipped_bar_count - 1), skipped_style)
-            yield Segment(half_bar_right, skipped_style)
-        if failed_bar_count:
-            yield Segment(bar * failed_bar_count, failed_style)
-        if failed_half_bar_count:
-            yield Segment(half_bar_right * failed_half_bar_count, failed_style)
-
-        if console.no_color:  # pragma: no cover
-            return
-
-        remaining_bars = width - complete_bar_count - 1
-        if remaining_bars and console.color_system is not None:  # pragma: no cover
-            if complete_bar_count:
-                yield Segment(half_bar_left, style)
-                remaining_bars -= 1
-            if remaining_bars:
-                yield Segment(bar * remaining_bars, style)
-
-
 class Node(dict):  # pragma: no cover
     """Minimal fw hierarchy node for drawing rich trees."""
 
-    upsert_colors = dict(create="green", skip="yellow", update="magenta")
+    upsert_colors = {"create": "green", "skip": "yellow", "update": "magenta"}
 
     def __init__(self, stat: dict = None, **kwargs):
         """Init node from an import event dst_stat or kwargs."""

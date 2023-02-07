@@ -151,6 +151,7 @@ fw.add_command(ls)
 fw.add_command(import_, name="import", hidden=True)  # TODO uncomment once ready
 fw.add_command(import_, name="imports", alias_of="import")
 fw.add_command(export)
+fw.add_command(export, name="exports", alias_of="export")
 fw.add_command(gear)
 fw.add_command(job)
 fw.add_command(admin)

@@ -1,4 +1,4 @@
-# `export hosted`
+# `export run`
 
 Export data from a Flywheel project to an external storage through a connector
 that's hosted and scaled within a cluster. Storages need to be registered by
@@ -6,7 +6,7 @@ site-admins on the UI / Interfaces menu / External Storage tab or using
 [`fw-beta admin storage create`](../admin/storage/create.md) in order to make them
 available for hosted exports.
 
-{{asciinema("export_hosted.rec", rows="8")}}
+{{asciinema("export_run.rec", rows="10")}}
 
 {{usage}}
 
@@ -138,7 +138,7 @@ are needed or the path templating varies based on the data type for example,
 additional rules can be passed as inline YAML using the `--rule` option:
 
 ```bash
-fw-beta export hosted ... --rule "level:ses,include:[file.type=csv]"
+fw-beta export run ... --rule "level:ses,include:[file.type=csv]"
 ```
 
 ## Settings

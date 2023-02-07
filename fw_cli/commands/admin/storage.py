@@ -57,9 +57,9 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     r"""Register a storage for imports and exports.
 
     Examples:
-    fw-beta admin storage create "s3://bucket?access_key_id=...&secret_access_key=..."
-    fw-beta admin storage create "gs://bucket?application_credentials=..."
-    fw-beta admin storage create "az://account/container?access_key=..."
+    fw-beta admin storage create --url "s3://bucket?access_key_id=...&secret_access_key=..."
+    fw-beta admin storage create --url "gs://bucket?application_credentials=..."
+    fw-beta admin storage create --url "az://account/container?access_key=..."
 
     URLs:
     _Type_  _Format_               _Params_

@@ -301,10 +301,10 @@ def gear_dict_from_names_or_ids(
 
 def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
     """Get all gears matching a name and optional version."""
-    params: t.Dict[str, t.Any] = dict(
-        all_versions=True,
-        include_invalid=True,
-    )
+    params: t.Dict[str, t.Any] = {
+        "all_versions": True,
+        "include_invalid": True,
+    }
     params.update(kwargs)
     if filter_:
         params["filter"] = filter_
