@@ -13,7 +13,7 @@ def node(node_type, **kw):
     kw.setdefault("created", DT)
     kw.setdefault("modified", DT)
     kw.setdefault("permissions", [])
-    return dict(node_type=node_type, **kw)
+    return {"node_type": node_type, **kw}
 
 
 GRP = node("group", _id="group", label="Group", permissions=GRP_PERMS)
@@ -22,9 +22,9 @@ SUB = node("subject", label="Subject")
 SES = node("session", label="Session")
 ACQ = node("acquisition", label="Acquisition")
 FILE = node("file", name="file.txt", size=512, origin={"type": "device"})
-ROLE = dict(
-    _id=ID_0,
-    actions=[
+ROLE = {
+    "_id": ID_0,
+    "actions": [
         "containers_create_hierarchy",
         "containers_delete_hierarchy",
         "containers_delete_project",
@@ -38,7 +38,7 @@ ROLE = dict(
         "files_view_contents",
         "files_view_metadata",
     ],
-)
+}
 
 
 @pytest.fixture

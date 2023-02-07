@@ -122,20 +122,20 @@ def test_run_import_with_stage(cli, api):
 
 
 def test_run_import_with_failure(cli, api):
-    stats = dict(
-        status="failed",
-        total_time=20,
-        total_files=4,
-        total_bytes=20,
-        processed_files=4,
-        processed_bytes=20,
-        completed_files=2,
-        completed_bytes=10,
-        skipped_files=1,
-        skipped_bytes=5,
-        failed_files=1,
-        failed_bytes=5,
-    )
+    stats = {
+        "status": "failed",
+        "total_time": 20,
+        "total_files": 4,
+        "total_bytes": 20,
+        "processed_files": 4,
+        "processed_bytes": 20,
+        "completed_files": 2,
+        "completed_bytes": 10,
+        "skipped_files": 1,
+        "skipped_bytes": 5,
+        "failed_files": 1,
+        "failed_bytes": 5,
+    }
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 1

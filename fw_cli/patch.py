@@ -25,7 +25,7 @@ DOCS_URL = "https://flywheel-io.gitlab.io/tools/app/cli"
 class FWTyper(typer.Typer):
     """Customized Typer with ctx settings and helper methods."""
 
-    fw_ctx = dict(help_option_names=["-h", "--help"], obj={})
+    fw_ctx = {"help_option_names": ["-h", "--help"], "obj": {}}
 
     def __init__(self, **kwargs):
         """Init with custom ctx settings."""

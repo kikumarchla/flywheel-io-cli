@@ -128,14 +128,14 @@ def walk_commands(
     base_name = "index" if isinstance(command, Group) else cmd_name
     md_path = path / f"{base_name}.md"
 
-    yield dict(
-        type="group" if isinstance(command, Group) else "command",
-        name=cmd_name,
-        command=full_cmd_name,
-        md_path=md_path,
-        hidden=hidden,
-        help=command.get_help(ctx),
-    )
+    yield {
+        "type": "group" if isinstance(command, Group) else "command",
+        "name": cmd_name,
+        "command": full_cmd_name,
+        "md_path": md_path,
+        "hidden": hidden,
+        "help": command.get_help(ctx),
+    }
 
     if isinstance(command, Group):
         group: Group = command

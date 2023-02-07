@@ -1,18 +1,27 @@
 """Test export."""
+import gzip
+import json
 import re
+from datetime import datetime, timedelta
 
 import pytest
-from fw_utils import assert_like, attrify, hrsize, hrtime
+import yaml
+from fw_utils import assert_like, attrify, format_datetime, hrsize, hrtime
 
 ID_0 = "000000000000000000000000"
-ID_1 = "000000000000000000000001"
 DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
 
-PRJ = {"_id": ID_0, "label": "Project"}
-EXP = {"_id": ID_0, "label": "Export", "status": "running"}
+P_ID = "000000000000000000000001"
+S_ID = "000000000000000000000002"
+E_ID = "000000000000000000000003"
+PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
+EXP = {"_id": E_ID, "label": "Export", "status": "running", "total_time": 10}
+EXP["refs"] = {"project": P_ID, "storage": S_ID}
 STATS = {
     "status": "running",
+    "completed_files": 1,
     "completed_bytes": 5,
+    "total_files": 2,
     "total_bytes": 10,
     "total_time": 10,
     "bytes_per_sec": 10,
@@ -21,40 +30,45 @@ STATS = {
 
 @pytest.fixture
 def api(api):
-    api.add_response(f"/api/projects/{ID_0}", PRJ)
+    api.add_response(f"/api/projects/{P_ID}", PRJ)
+    api.add_response(f"/xfer/storages/{S_ID}", {"url": "s3://bucket"})
     api.add_response("/xfer/exports", EXP, method="POST")
-    api.add_response(f"/xfer/exports/{ID_0}/stats", STATS)
+    api.add_response(f"/xfer/exports/{E_ID}", EXP)
+    api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
     return api
 
 
 def test_export_with_invalid_project(cli):
-    result = cli.run("export hosted prj storage")
+    result = cli.run("export run -p prj -s storage")
     assert result.exit_code == 1
     assert "Error: Invalid project path/id" in result.stderr
 
 
 def test_export_with_invalid_project_not_exists(cli):
-    result = cli.run(f"export hosted {ID_1} storage")
+    result = cli.run(f"export run -p {ID_0} -s storage")
     assert result.exit_code == 1
     assert "Error: Project not found" in result.stderr
 
 
 def test_export_with_invalid_storage(cli):
-    result = cli.run(f"export hosted {ID_0} storage")
+    result = cli.run(f"export run -p {P_ID} -s storage")
     assert result.exit_code == 1
     assert "Error: Invalid storage id" in result.stderr
 
 
-EXPORT_CMD = f"export hosted {ID_0} {ID_0}"
+EXPORT_CMD = f"export run -p {P_ID} -s {S_ID} --no-wait"
 
 
 def test_export_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_output(STATS)}\n"
-        "To watch the export progress run the following command:\n"
-        "fw-beta export hosted --show 000000000000000000000000 --wait\n"
+        "Export 000000000000000000000003   running  10s\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+        "Total               2 files        10B\n"
+        "Processed            1 file         5B\n"
+        "Transferred          1 file         5B"
     )
     assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
 
@@ -76,52 +90,99 @@ def test_export_with_extra_rule(cli, api):
 
 
 def test_export_with_project_path(cli, api):
-    lookup_resp = {"_id": ID_0, "label": "prj", "node_type": "project"}
+    lookup_resp = {"_id": P_ID, "label": "Project", "node_type": "project"}
     api.add_response("/api/lookup", lookup_resp, method="POST")
-    result = cli.run(f"export hosted grp/prj {ID_0}")
+    result = cli.run(f"export run -p grp/prj -s {S_ID} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{expected_output(STATS)}\n"
-        "To watch the export progress run the following command:\n"
-        "fw-beta export hosted --show 000000000000000000000000 --wait\n"
+        "Export 000000000000000000000003   running  10s\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+        "Total               2 files        10B\n"
+        "Processed            1 file         5B\n"
+        "Transferred          1 file         5B"
     )
 
 
-def test_export_show(cli):
-    result = cli.run(f"export hosted --show {ID_0}")
+def test_export_get(cli):
+    result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_output(STATS)
+    assert result.stdout.strip() == (
+        "Export 000000000000000000000003   running  10s\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+        "Total               2 files        10B\n"
+        "Processed            1 file         5B\n"
+        "Transferred          1 file         5B"
+    )
 
 
-def test_export_show_with_stage(cli, api):
+def test_export_get_with_stage(cli, api):
     stats_resp = STATS.copy()
     stats_resp["stage"] = "processing_items"
-    api.add_response(f"/xfer/exports/{ID_0}/stats", stats_resp, method="GET")
-    result = cli.run(f"export hosted --show {ID_0}")
+    api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
+    result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_output(stats_resp)
+    assert result.stdout.strip() == (
+        "Export 000000000000000000000003   running  10s - processing items ...\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+        "Total               2 files        10B\n"
+        "Processed            1 file         5B\n"
+        "Transferred          1 file         5B"
+    )
 
 
-def test_export_show_failed(cli, api):
+def test_export_get_failed(cli, api):
     stats_resp = STATS.copy()
     stats_resp["status"] = "failed"
-    api.add_response(f"/xfer/exports/{ID_0}/stats", stats_resp, method="GET")
-    result = cli.run(f"export hosted --show {ID_0}")
+    stats_resp["failed_files"] = 1
+    stats_resp["failed_bytes"] = 5
+    api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
+    result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 1
-    assert result.stdout.strip() == expected_output(stats_resp)
+    assert result.stdout.strip() == (
+        "Export 000000000000000000000003   failed  10s\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+        "Total               2 files        10B\n"
+        "Processed           2 files        10B\n"
+        "Transferred          1 file         5B\n"
+        "Failed               1 file         5B"
+    )
+
+
+def test_export_get_json(cli):
+    result = cli.run(f"export get {E_ID} -o json")
+    assert result.exit_code == 0
+    assert result.stdout[0] == "{"
+    assert_like(EXP, json.loads(result.stdout))
+
+
+def test_export_get_yaml(cli):
+    result = cli.run(f"export get {E_ID} -o yaml")
+    assert result.exit_code == 0
+    assert result.stdout[0] != "{"
+    assert_like(EXP, yaml.safe_load(result.stdout))
 
 
 def test_export_cancel(cli, api):
     stats_resp = {"status": "canceled"}
     stats_resp.setdefault("completed_bytes", None)
+    stats_resp.setdefault("total_files", None)
     stats_resp.setdefault("total_bytes", None)
     stats_resp.setdefault("total_time", 20)
     stats_resp.setdefault("bytes_per_sec", None)
-    api.add_response(f"/xfer/exports/{ID_0}/stats", stats_resp, method="GET")
-    api.add_response(f"/xfer/exports/{ID_0}/cancel", EXP, method="POST")
-    result = cli.run(f"export hosted --cancel {ID_0}")
+    api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
+    api.add_response(f"/xfer/exports/{E_ID}/cancel", EXP, method="POST")
+    result = cli.run(f"export cancel {E_ID} --no-wait")
     assert result.exit_code == 0
-    assert result.stdout.strip() == expected_output(stats_resp)
+    assert result.stdout.strip() == (
+        "Export 000000000000000000000003   canceled  20s\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+        "Processed         0 files         0B"
+    )
 
 
 def test_export_path_escape_curly(cli, api):
@@ -145,11 +206,45 @@ def test_export_raises_with_invalid_filter_filed(cli):
     # TODO improve and validate error message
 
 
+def test_list_export(cli, api, mocker):
+    now = datetime.now()
+    mocker.patch("fw_utils.get_datetime", now)
+    id_0 = f"{'ID':<24}"  # header
+    exp_1 = EXP.copy()
+    exp_1["_id"] = id_1 = f"{0:024d}"
+    exp_1["project"] = {"parents": {"group": "grp"}, "label": "prj"}
+    exp_1["storage"] = {"url": "s3://bucket"}
+    exp_2 = exp_1.copy()
+    exp_2["_id"] = id_2 = f"{1:024d}"
+    exp_2["status"] = "success"
+    exp_2["completed"] = format_datetime(now - timedelta(seconds=10))
+    exp_3 = EXP.copy()
+    exp_3["_id"] = id_3 = f"{0:024d}"
+    exp_3["status"] = "success"
+    del exp_3["total_time"]
+    api.add_response("/xfer/exports", {"results": [exp_1, exp_2, exp_3]})
+    result = cli.run("export list")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        f"{id_0}  Status   Elapsed  Completed  Source        Destination  \n"
+        f"{id_1}  running  10s      -          fw://grp/prj  s3://bucket  \n"
+        f"{id_2}  success  10s      10s ago    fw://grp/prj  s3://bucket  \n"
+        f"{id_3}  success  -        -          -             -            \n"
+    )
+
+
+def test_list_exports_empty(cli, api):
+    api.add_response("/xfer/exports", {"results": []})
+    result = cli.run("exports list")
+    assert result.exit_code == 0
+    assert result.stdout == "Nothing to show\n"
+
+
 def export_post(**kwargs):
     kwargs.setdefault("label", re.compile(f"Export - created via CLI at {DT_RE}"))
     refs = kwargs.setdefault("refs", {})
-    refs.setdefault("project", ID_0)
-    refs.setdefault("storage", ID_0)
+    refs.setdefault("project", P_ID)
+    refs.setdefault("storage", S_ID)
     root_tmpl = kwargs.setdefault("rules", [{}])[0]
     root_tmpl.setdefault("level", "acquisition")
     root_tmpl.setdefault("include", [])
@@ -168,21 +263,23 @@ def export_post(**kwargs):
 
 def test_logs(cli, api):
     def logs_redirect_cb():
-        return "src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n", 200
+        data = b"src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n"
+        return gzip.compress(data), 200
 
     api.add_callback("/signed-url", logs_redirect_cb)
-    api.add_response(f"/xfer/exports/{ID_0}/logs", {"url": f"{api.url}/signed-url"})
-    result = cli.run(f"export hosted --logs {ID_0}")
+    api.add_response(f"/xfer/exports/{E_ID}/logs", {"url": f"{api.url}/signed-url"})
+    exp_resp = EXP.copy()
+    exp_resp["status"] = "success"
+    api.add_response(f"/xfer/exports/{E_ID}", exp_resp)
+    result = cli.run(f"export get {E_ID} --logs -")
     assert result.exit_code == 0
-    expected = "src_path,dst_path,status,status_reason\nsrc,dst,success,"
-    assert result.stdout.strip() == expected
 
 
 def test_logs_not_raises_when_no_logs_available(cli, api):
     api.add_response(f"/xfer/exports/{ID_0}/logs", status=404)
-    result = cli.run(f"export hosted --logs {ID_0}")
+    result = cli.run(f"export get {E_ID} --logs -")
     assert result.exit_code == 0
-    assert result.stdout.strip() == "Nothing to show"
+    assert result.stdout.strip() == "Export logs only available after completion"
 
 
 def expected_output(stats):

@@ -46,13 +46,13 @@ def app_dir(tmp_path):
 @pytest.fixture
 def env(app_dir, mocker):
     get_state.cache_clear()
-    env = dict(
-        LANG="C.UTF-8",
-        LC_ALL="C.UTF-8",
-        FW_CLI_INSTALL_DIR=str(app_dir),
-        FW_CLI_DEBUG="true",
-        COLUMNS="100",
-    )
+    env = {
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "FW_CLI_INSTALL_DIR": str(app_dir),
+        "FW_CLI_DEBUG": "true",
+        "COLUMNS": "100",
+    }
     return mocker.patch.dict(os.environ, env, clear=True)
 
 

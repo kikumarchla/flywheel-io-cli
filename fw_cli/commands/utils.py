@@ -14,8 +14,10 @@ from fw_client import ClientError
 from fw_utils import AttrDict
 from rich import get_console
 from rich import print as rprint
-from rich.console import RenderableType
+from rich.console import Console, ConsoleOptions, RenderableType, RenderResult
 from rich.pager import SystemPager
+from rich.progress_bar import ProgressBar
+from rich.segment import Segment
 from rich.syntax import Syntax
 from rich.text import Text
 from typer import Option, echo_via_pager
@@ -195,7 +197,9 @@ def get_matches(
     return [candidate_map[c] for c in matches]
 
 
-def autopager(text: t.Union[str, t.Iterable[str], RenderableType]) -> None:
+def autopager(
+    text: t.Union[str, t.Iterable[str], RenderableType],
+) -> None:  # pragma: no cover
     """Automatically use pager based on the terminal height."""
     console = get_console()
     # use rich pager if text is a rich renderable object
@@ -203,14 +207,14 @@ def autopager(text: t.Union[str, t.Iterable[str], RenderableType]) -> None:
         with console.pager(pager=AutoPager(), styles=True):
             console.print(text)
         return
-    if isinstance(text, str):  # pragma: no cover
+    if isinstance(text, str):
         text = map(lambda l: f"{l}\n", text.splitlines())
     text = t.cast(t.Iterable[str], text)
     term_height = get_terminal_size()[1]
     head = list(islice(text, term_height))
     if len(head) < term_height - 1:
         rprint("".join(head).rstrip())
-    else:  # pragma: no cover
+    else:
         echo_via_pager(map(to_ansi, chain(head, text)))
 
 
@@ -240,3 +244,63 @@ class AutoPager(SystemPager):
             super().show(content)
         else:
             rprint(content.strip("\n"))
+
+
+class MultiColorProgressBar(ProgressBar):
+    """Custom progress bar to display skipped/failed with different colors."""
+
+    def __init__(self, *args, skipped=0, failed=0, **kwargs):
+        """Initialize progress bar with extra skipped and failed values."""
+        self.skipped = skipped
+        self.failed = failed
+        super().__init__(*args, **kwargs)
+
+    def __rich_console__(  # pylint: disable=too-many-locals
+        self, console: Console, options: ConsoleOptions
+    ) -> RenderResult:
+        """Return progress bar's renderable segments."""
+        width = min(self.width or options.max_width, options.max_width)
+        is_ascii = options.legacy_windows or options.ascii_only
+        bar = "-" if is_ascii else "━"  # pylint: disable=disallowed-name
+        half_bar_right = " " if is_ascii else "╸"
+        half_bar_left = " " if is_ascii else "╺"
+
+        style = console.get_style(self.style)
+        complete_style = console.get_style("green")
+        skipped_style = console.get_style("yellow")
+        failed_style = console.get_style("red")
+
+        total = self.total or 0
+        completed = min(total, max(0, self.completed))
+        skipped = min(total, max(0, self.skipped))
+        failed = min(total, max(0, self.failed))
+
+        complete_halves = int(width * 2 * completed / total) if total else width * 2
+        complete_bar_count = complete_halves // 2 + complete_halves % 2
+        skipped_halves = int(width * 2 * skipped / total) if total else width * 2
+        skipped_bar_count = skipped_halves // 2 + skipped_halves % 2
+        failed_halves = int(width * 2 * failed / total) if total else width * 2
+        failed_bar_count = failed_halves // 2
+        failed_half_bar_count = failed_halves % 2
+
+        if complete_bar_count:
+            yield Segment(bar * (complete_bar_count - 1), complete_style)
+            yield Segment(half_bar_right, complete_style)
+        if skipped_bar_count:
+            yield Segment(bar * (skipped_bar_count - 1), skipped_style)
+            yield Segment(half_bar_right, skipped_style)
+        if failed_bar_count:
+            yield Segment(bar * failed_bar_count, failed_style)
+        if failed_half_bar_count:
+            yield Segment(half_bar_right * failed_half_bar_count, failed_style)
+
+        if console.no_color:  # pragma: no cover
+            return
+
+        remaining_bars = width - complete_bar_count - 1
+        if remaining_bars and console.color_system is not None:  # pragma: no cover
+            if complete_bar_count:
+                yield Segment(half_bar_left, style)
+                remaining_bars -= 1
+            if remaining_bars:
+                yield Segment(bar * remaining_bars, style)
