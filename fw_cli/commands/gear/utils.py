@@ -127,7 +127,7 @@ def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
         (directory / "config.json", "/flywheel/v0/config.json"),
         (directory / "manifest.json", "/flywheel/v0/manifest.json"),
     ]
-    for (local_p, docker_p) in dirs_to_mount:
+    for local_p, docker_p in dirs_to_mount:
         if not local_p.exists():
             rprint(yellow(f"{local_p} does not exist, skipping."))
             continue

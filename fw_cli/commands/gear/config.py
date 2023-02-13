@@ -298,6 +298,7 @@ def handle_config_def(name: str, val_str: str, definition: dict) -> t.Any:
     type_def = definition.get("type")
     enum_def = definition.get("enum")
     val: t.Any = val_str
+
     # Check if given value is allowed in enum options.
     def _check_enum(x):
         if not enum_def:

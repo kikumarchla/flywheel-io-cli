@@ -9,9 +9,10 @@ from datetime import datetime
 
 from fw_client import ClientError
 from fw_meta.exports import ExportLevel, ExportRule
+from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, Field, validator
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -63,12 +64,19 @@ class ExportCreate(BaseModel):
     dry_run: bool
     limit: t.Optional[int]
     ignore_conflicts: bool
+    storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
 
     @validator("rules", pre=True)
     @classmethod
-    def validate_rules(cls, val) -> t.List[ExportRule]:
+    def validate_rules(cls, val) -> t.List[dict]:
         """Load additional rules from inline YAML syntax."""
         return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
+
+    @validator("storage_override", pre=True)
+    @classmethod
+    def validate_storage_override(cls, val) -> t.Optional[dict]:
+        """Load storage override from inline YAML syntax."""
+        return safe_load(f"{{{val}}}") if val else None
 
 
 level_opt: ExportLevel = Option(
@@ -209,6 +217,12 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         "--ignore-conflicts",
         help="Enable multiple exports on overlapping storages",
     ),
+    storage_override: t.Optional[str] = Option(
+        None,
+        "--storage-override",
+        metavar="CONF",
+        help=r"Override storage default configuration for this run \[inline YAML]",
+    ),
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
@@ -252,6 +266,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         dry_run=dry_run,
         limit=limit,
         ignore_conflicts=ignore_conflicts,
+        storage_override=storage_override,
     )
 
     exp = get_state().fw.post("/xfer/exports", json=create.dict(exclude_none=True))
@@ -262,7 +277,7 @@ def get(
     export_id: str = Argument(
         ...,
         metavar="EXPORT",
-        help="Import ID to show the details for",
+        help="Export ID to show the details for",
     ),
     logs: t.Optional[str] = Option(
         None,

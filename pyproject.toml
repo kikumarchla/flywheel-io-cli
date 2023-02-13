@@ -14,13 +14,14 @@ flywheel-gear-toolkit = "^0"
 fw-client = "^0"
 fw-logging = "^1.0.9"
 fw-meta = "^3.0.0"
-fw-storage = "^1.5.2"
+fw-storage = "^2.0.2"
 fw-utils = "^4.0.0"
 jinja2 = "^3.0.3"
 memoization = "^0"
 pydantic = "^1.6.1"
 pyyaml = "^6.0"
 rich = ">=12.2.0, <14"
+shellingham = "1.5.0.post1"  # pin for now since 1.5.1 bug
 # TODO revisit typer/click patches and move to typer>=0.6
 typer = {version = "^0, <0.6", extras = ["all"]}
 typing-extensions = "^4.0.0"
