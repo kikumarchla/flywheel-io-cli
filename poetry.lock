@@ -26,14 +26,14 @@ files = [
 
 [[package]]
 name = "astroid"
-version = "2.14.1"
+version = "2.14.2"
 description = "An abstract syntax tree for Python with inference support."
 category = "dev"
 optional = false
 python-versions = ">=3.7.2"
 files = [
-    {file = "astroid-2.14.1-py3-none-any.whl", hash = "sha256:23c718921acab5f08cbbbe9293967f1f8fec40c336d19cd75dc12a9ea31d2eb2"},
-    {file = "astroid-2.14.1.tar.gz", hash = "sha256:bd1aa4f9915c98e8aaebcd4e71930154d4e8c9aaf05d35ac0a63d1956091ae3f"},
+    {file = "astroid-2.14.2-py3-none-any.whl", hash = "sha256:0e0e3709d64fbffd3037e4ff403580550f14471fd3eaae9fa11cc9a5c7901153"},
+    {file = "astroid-2.14.2.tar.gz", hash = "sha256:a3cf9f02c53dd259144a7e8f3ccd75d67c9a8c716ef183e0c1f291bc5d7bb3cf"},
 ]
 
 [package.dependencies]
@@ -496,13 +496,13 @@ rfc3987 = ">=1.3.7"
 
 [[package]]
 name = "flywheel-sdk"
-version = "16.15.7"
+version = "16.15.9"
 description = "Flywheel SDK"
 category = "dev"
 optional = false
 python-versions = "*"
 files = [
-    {file = "flywheel_sdk-16.15.7-py2.py3-none-any.whl", hash = "sha256:a03e0da3f2f177d3a11260298dfdea2ec470da10d72fb5a736324095d33c3452"},
+    {file = "flywheel_sdk-16.15.9-py2.py3-none-any.whl", hash = "sha256:bc5496c29aed893f3e3e5a2b7a3905960d4193158a0b22bf213252ac3cd9146d"},
 ]
 
 [package.dependencies]
@@ -612,42 +612,42 @@ striprtf = ">=0,<1"
 
 [[package]]
 name = "fw-meta"
-version = "3.0.1"
+version = "3.1.2"
 description = "Flywheel metadata extraction."
 category = "main"
 optional = false
 python-versions = ">=3.8,<4.0"
 files = [
-    {file = "fw_meta-3.0.1-py3-none-any.whl", hash = "sha256:3cfd744d73db882d87c68d175f5b63c8ad6b3a7092ad4d7ce0183635ab20cddd"},
+    {file = "fw_meta-3.1.2-py3-none-any.whl", hash = "sha256:15eeea9c9cdbf787e06b192b9c497e8e1fb14b4aa2c86536cbeb687bbf279377"},
 ]
 
 [package.dependencies]
-fw-utils = ">=3,<5"
+fw-utils = ">=4.2.5,<5.0.0"
 pathvalidate = ">=2.3.2,<3.0.0"
 pydantic = ">=1.7.3,<2.0.0"
 
 [[package]]
 name = "fw-storage"
-version = "1.5.8"
+version = "2.1.0"
 description = "Unified storage interface."
 category = "main"
 optional = false
 python-versions = ">=3.8,<4.0"
 files = [
-    {file = "fw_storage-1.5.8-py3-none-any.whl", hash = "sha256:e0a7cb49228df223c2ca85d6f4db4fe8059f3ee17f342216291ee5b452e562c6"},
+    {file = "fw_storage-2.1.0-py3-none-any.whl", hash = "sha256:14d18c92736b599a849ba0ff0508221935d87fcbe03dab4e821ccbcf966fc2af"},
 ]
 
 [package.dependencies]
 diskcache = ">=5.2.1,<6.0.0"
 fw-file = ">=1,<3"
 fw-http-client = ">=1.2.0,<2.0.0"
-fw-utils = "<=4.2.2"
+fw-utils = ">=4.2.2,<5.0.0"
 memoization = ">=0,<1"
 pydantic = ">=1.8.1,<2.0.0"
 
 [package.extras]
-all = ["azure-identity (<=1.11.0)", "azure-storage-blob (>=12.8.1,<13.0.0)", "boto3 (>=1.17.7,<2.0.0)", "google-cloud-storage (>=2.2.1,<3.0.0)", "pydicom (>=2.1.2,<3.0.0)", "pynetdicom (>=1.5.7,<2.0.0)"]
-az = ["azure-identity (<=1.11.0)", "azure-storage-blob (>=12.8.1,<13.0.0)"]
+all = ["azure-identity (>=1.11.0,<2.0.0)", "azure-storage-blob (>=12.8.1,<13.0.0)", "boto3 (>=1.17.7,<2.0.0)", "google-cloud-storage (>=2.2.1,<3.0.0)", "pydicom (>=2.1.2,<3.0.0)", "pynetdicom (>=1.5.7,<2.0.0)"]
+az = ["azure-identity (>=1.11.0,<2.0.0)", "azure-storage-blob (>=12.8.1,<13.0.0)"]
 dicom = ["pynetdicom (>=1.5.7,<2.0.0)"]
 dicomweb = ["pydicom (>=2.1.2,<3.0.0)"]
 gs = ["google-cloud-storage (>=2.2.1,<3.0.0)"]
@@ -655,13 +655,13 @@ s3 = ["boto3 (>=1.17.7,<2.0.0)"]
 
 [[package]]
 name = "fw-utils"
-version = "4.2.2"
+version = "4.2.7"
 description = "Common Flywheel helper utilities."
 category = "main"
 optional = false
 python-versions = ">=3.8,<4.0"
 files = [
-    {file = "fw_utils-4.2.2-py3-none-any.whl", hash = "sha256:a68d5d73c0e19290d5d26165bbaab3981ce1e9628046ec9ec49d4b625f451466"},
+    {file = "fw_utils-4.2.7-py3-none-any.whl", hash = "sha256:b01ecdf175d0a949e69f8784f8010614d68a197f192b9ac32989cf969d572ad8"},
 ]
 
 [package.dependencies]
@@ -1070,14 +1070,14 @@ min-versions = ["babel (==2.9.0)", "click (==7.0)", "colorama (==0.4)", "ghp-imp
 
 [[package]]
 name = "mkdocs-material"
-version = "9.0.11"
+version = "9.0.12"
 description = "Documentation that simply works"
 category = "dev"
 optional = false
 python-versions = ">=3.7"
 files = [
-    {file = "mkdocs_material-9.0.11-py3-none-any.whl", hash = "sha256:90a1e1ed41e90de5d0ab97c874b7bf6af488d0faf4aaea8e5868e01f3f1ed923"},
-    {file = "mkdocs_material-9.0.11.tar.gz", hash = "sha256:aff49e4ce622a107ed563b3a6a37dc3660a45a0e4d9e7d4d2c13ce9dc02a7faf"},
+    {file = "mkdocs_material-9.0.12-py3-none-any.whl", hash = "sha256:ff4233e4f4da0c879db0dbcb532a690a3f86f5a66a0cfcce99a124e82a462afb"},
+    {file = "mkdocs_material-9.0.12.tar.gz", hash = "sha256:4da07b1390c6b78844f1566d723dd045572e645f31b108a1b5062fa7d11aa241"},
 ]
 
 [package.dependencies]
@@ -2147,14 +2147,14 @@ files = [
 
 [[package]]
 name = "zipp"
-version = "3.12.1"
+version = "3.13.0"
 description = "Backport of pathlib-compatible object wrapper for zip files"
 category = "dev"
 optional = false
 python-versions = ">=3.7"
 files = [
-    {file = "zipp-3.12.1-py3-none-any.whl", hash = "sha256:6c4fe274b8f85ec73c37a8e4e3fa00df9fb9335da96fb789e3b96b318e5097b3"},
-    {file = "zipp-3.12.1.tar.gz", hash = "sha256:a3cac813d40993596b39ea9e93a18e8a2076d5c378b8bc88ec32ab264e04ad02"},
+    {file = "zipp-3.13.0-py3-none-any.whl", hash = "sha256:e8b2a36ea17df80ffe9e2c4fda3f693c3dad6df1697d3cd3af232db680950b0b"},
+    {file = "zipp-3.13.0.tar.gz", hash = "sha256:23f70e964bc11a34cef175bc90ba2914e1e4545ea1e3e2f67c079671883f9cb6"},
 ]
 
 [package.extras]
@@ -2164,4 +2164,4 @@ testing = ["flake8 (<5)", "func-timeout", "jaraco.functools", "jaraco.itertools"
 [metadata]
 lock-version = "2.0"
 python-versions = "^3.8"
-content-hash = "5c57840d6d317d4856a43a229a4902301648edf71213135c94225e30a140a88b"
+content-hash = "dad5cc0a32cc5f9b2e7fc13ec840f0f9d963cecda4f32566bf121a77743fa013"

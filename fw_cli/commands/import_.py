@@ -14,9 +14,10 @@ from threading import Lock, Thread
 
 from fw_client import ClientError
 from fw_meta.imports import ImportRule
+from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, Field, validator
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -161,7 +162,13 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         "--missing-meta",
         metavar="ACT",
         show_default=False,
-        help=(f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]"),
+        help=f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
+    ),
+    storage_override: t.Optional[str] = Option(
+        None,
+        "--storage-override",
+        metavar="CONF",
+        help=r"Override storage default configuration for this run \[inline YAML]",
     ),
     tree: bool = tree_opt,
     wait: bool = wait_opt,
@@ -205,6 +212,7 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         limit=limit,
         fail_fast=fail_fast,
         overwrite_existing=overwrite_existing,
+        storage_override=storage_override,
         # NOTE only pass non-default value for backwards-compatibility
         **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
@@ -348,12 +356,19 @@ class ImportCreate(BaseModel):
     rules: t.List[ImportRule]
     overwrite_existing: Overwrite
     missing_meta: t.Optional[MissingMeta]
+    storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
 
     @validator("rules", pre=True)
     @classmethod
     def validate_rules(cls, val) -> t.List[dict]:
         """Load additional rules from inline YAML syntax."""
         return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
+
+    @validator("storage_override", pre=True)
+    @classmethod
+    def validate_storage_override(cls, val) -> t.Optional[dict]:
+        """Load storage override from inline YAML syntax."""
+        return safe_load(f"{{{val}}}") if val else None
 
 
 # HELPERS

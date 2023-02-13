@@ -1,12 +1,13 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: b7784be4d58d9ed015aa2091d23bca6f93813cb9
+    ref: 82a3f98a8f36bdf76c59db273edf098decde9457
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: "true"
+  PYVER: "3.10"
   # TODO enable publishing on pypi when ready
 
 # TODO figure out release asset links (currently release comes before publish)
