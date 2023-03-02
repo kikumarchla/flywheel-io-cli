@@ -183,40 +183,25 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         --exclude 'path=~.DS_Store' \
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/{file.name}'
     """
-    if limit is not None and limit <= 0:
-        # TODO consider requiring>0/ignoring=0 via model (if given)
-        raise Error("Positive integer expected for --limit")  # pragma: no cover
-    if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
-        raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     wait = True if wait is None else wait  # default wait on run
-    project_id = utils.lookup_project_id(project)
-    if not utils.ID_RE.match(storage):
-        raise Error("Invalid storage id")
-    if not label:
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-        # TODO brainstorm session w/ PO to design default labels
-        label = f"Import - created via CLI at {timestamp}"
-    mappings = mappings or ["path={sub}/{ses}/{acq}/{file}"]
-    rule = {
-        "include": include,
-        "exclude": exclude,
-        "mappings": mappings,
-        "defaults": defaults,
-        "overrides": overrides,
-    }
-    create = ImportCreate(
+    import_payload = get_import_payload(
+        project=project,
+        storage=storage,
         label=label,
-        refs={"project": project_id, "storage": storage},
-        rules=[rule, *rules],
+        include=include,
+        exclude=exclude,
+        mappings=mappings,
+        defaults=defaults,
+        overrides=overrides,
+        rules=rules,
+        overwrite_existing=overwrite_existing,
         dry_run=dry_run,
         limit=limit,
         fail_fast=fail_fast,
-        overwrite_existing=overwrite_existing,
+        missing_meta=missing_meta,
         storage_override=storage_override,
-        # NOTE only pass non-default value for backwards-compatibility
-        **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
-    imp = get_state().fw.post("/xfer/imports", json=create.dict(exclude_none=True))
+    imp = get_state().fw.post("/xfer/imports", json=import_payload)
     get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
 
 
@@ -335,6 +320,158 @@ def cancel(
     get(import_id, tree=False, wait=wait, logs=None, output=output)
 
 
+def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
+    project: str = Option(
+        ...,
+        "-p",
+        "--project",
+        metavar="PRJ",
+        help="Flywheel project to import files to",
+    ),
+    storage: str = Option(
+        ...,
+        "-s",
+        "--storage",
+        metavar="ID",
+        help="Storage to import files from",
+    ),
+    label: t.Optional[str] = Option(
+        None,
+        "--label",
+        metavar="TXT",
+        help=r"Label to assign to the import  [default: generated]",
+    ),
+    # TODO -c --container - rename level in xfer
+    include: t.List[str] = Option(
+        [],
+        "-i",
+        "--include",
+        metavar="FILT",
+        show_default=False,
+        help=f"Include only {filt_str}",
+    ),
+    exclude: t.List[str] = Option(
+        [],
+        "-e",
+        "--exclude",
+        metavar="FILT",
+        show_default=False,
+        help=f"Exclude any {filt_str}",
+    ),
+    mappings: t.List[str] = Option(
+        [],
+        "-m",
+        "--mapping",
+        metavar="SRC=DST",
+        help=r"Metadata mapping patterns  \[multi allowed]",
+    ),
+    defaults: t.List[str] = Option(
+        None,
+        "--default",
+        metavar="DST=VAL",
+        help=r"Metadata fallback defaults  \[multi allowed]",
+    ),
+    overrides: t.List[str] = Option(
+        None,
+        "--override",
+        metavar="DST=VAL",
+        help=r"Metadata manual overrides  \[multi allowed]",
+    ),
+    rules: t.List[str] = Option(
+        [],
+        "-r",
+        "--rule",
+        metavar="RULE",
+        show_default=False,
+        help=r"Additional import rules  \[inline YAML, multi allowed]",
+    ),
+    overwrite_existing: Overwrite = Option(
+        Overwrite.auto,
+        "--overwrite",
+        metavar="WHEN",
+        show_default=False,
+        help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
+    ),
+    dry_run: bool = Option(
+        False,
+        "--dry-run",
+        show_default=False,
+        help="Process files without actually transferring them",
+    ),
+    limit: t.Optional[int] = Option(
+        None,
+        "--limit",
+        metavar="N",
+        help="Stop processing after reaching a given file limit",
+    ),
+    fail_fast: t.Optional[str] = Option(
+        None,
+        "--fail-fast",
+        metavar="N[%]",
+        help="Stop processing after reaching a failure threshold",
+    ),
+    missing_meta: MissingMeta = Option(
+        MissingMeta.fail,
+        "--missing-meta",
+        metavar="ACT",
+        show_default=False,
+        help=f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
+    ),
+    storage_override: t.Optional[str] = Option(
+        None,
+        "--storage-override",
+        metavar="CONF",
+        help=r"Override storage default configuration for this run \[inline YAML]",
+    ),
+    start: t.Optional[datetime] = Option(
+        None,
+        "--start",
+        help="Datetime when/after first operation should run",
+    ),
+    end: t.Optional[datetime] = Option(
+        None,
+        "--end",
+        help="Datetime before the last operation should run",
+    ),
+    cron: t.Optional[str] = Option(
+        None,
+        "--cron",
+        help="Time to periodically run the operation in cron format",
+    ),
+) -> None:
+    """Create import schedule."""
+    import_payload = get_import_payload(
+        project=project,
+        storage=storage,
+        label=label,
+        include=include,
+        exclude=exclude,
+        mappings=mappings,
+        defaults=defaults,
+        overrides=overrides,
+        rules=rules,
+        overwrite_existing=overwrite_existing,
+        dry_run=dry_run,
+        limit=limit,
+        fail_fast=fail_fast,
+        missing_meta=missing_meta,
+        storage_override=storage_override,
+    )
+
+    # pylint: disable=duplicate-code
+    schedule_payload = utils.ScheduleCreate(
+        start=start,
+        end=end,
+        cron=cron,
+        operation=ImportScheduleCreate(**import_payload),
+    )
+
+    exp = get_state().fw.post(
+        "/xfer/schedules", json=schedule_payload.dict(exclude_none=True)
+    )
+    rprint(f"Created schedule with ID {exp['_id']}")
+
+
 # MODELS
 
 
@@ -371,7 +508,67 @@ class ImportCreate(BaseModel):
         return safe_load(f"{{{val}}}") if val else None
 
 
+class ImportScheduleCreate(ImportCreate):
+    """Export schedule create subschema."""
+
+    type: t.Literal["import"] = "import"
+
+
 # HELPERS
+
+
+def get_import_payload(  # pylint: disable=too-many-arguments,too-many-locals
+    project: str,
+    storage: str,
+    label: t.Optional[str],
+    include: t.List[str],
+    exclude: t.List[str],
+    mappings: t.List[str],
+    defaults: t.List[str],
+    overrides: t.List[str],
+    rules: t.List[str],
+    overwrite_existing: Overwrite,
+    dry_run: bool,
+    limit: t.Optional[int],
+    fail_fast: t.Optional[str],
+    missing_meta: MissingMeta,
+    storage_override: t.Optional[str],
+) -> dict:
+    """Create ImportCreate model."""
+    if limit is not None and limit <= 0:
+        # TODO consider requiring>0/ignoring=0 via model (if given)
+        raise Error("Positive integer expected for --limit")  # pragma: no cover
+    if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
+        raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
+    project_id = utils.lookup_project_id(project)
+    if not utils.ID_RE.match(storage):
+        raise Error("Invalid storage id")
+    if not label:
+        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        # TODO brainstorm session w/ PO to design default labels
+        label = f"Import - created via CLI at {timestamp}"
+    mappings = mappings or ["path={sub}/{ses}/{acq}/{file}"]
+    rule = {
+        "include": include,
+        "exclude": exclude,
+        "mappings": mappings,
+        "defaults": defaults,
+        "overrides": overrides,
+    }
+    import_payload = ImportCreate(
+        label=label,
+        refs={"project": project_id, "storage": storage},
+        rules=[rule, *rules],
+        dry_run=dry_run,
+        limit=limit,
+        fail_fast=fail_fast,
+        overwrite_existing=overwrite_existing,
+        storage_override=storage_override,
+        # NOTE only pass non-default value for backwards-compatibility
+        **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
+    )
+
+    return import_payload.dict(exclude_none=True)
 
 
 def is_final(status: t.Optional[str]) -> bool:
@@ -653,8 +850,12 @@ class Node(dict):  # pragma: no cover
         return node
 
 
+schedule = FWTyper(name="schedule", help="Schedule imports to run later or repeatedly")
+schedule.add_command(create_schedule, name="create")
+
 import_ = FWTyper(name="import", help=__doc__)
 import_.add_command(run)
+import_.add_command(schedule)
 import_.add_command(get)
 import_.add_command(list_, name="list")
 import_.add_command(cancel)

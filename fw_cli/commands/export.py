@@ -85,15 +85,6 @@ class ExportScheduleCreate(ExportCreate):
     type: t.Literal["export"] = "export"
 
 
-class ScheduleCreate(BaseModel):
-    """Schedule POST payload schema."""
-
-    start: t.Optional[datetime]
-    end: t.Optional[datetime]
-    cron: t.Optional[str]
-    operation: ExportScheduleCreate
-
-
 level_opt: ExportLevel = Option(
     ExportLevel.acquisition,
     "--level",
@@ -534,7 +525,8 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
         storage_override=storage_override,
     )
 
-    schedule_payload = ScheduleCreate(
+    # pylint: disable=duplicate-code
+    schedule_payload = utils.ScheduleCreate(
         start=start,
         end=end,
         cron=cron,
@@ -686,13 +678,12 @@ def format_page(page: dict) -> t.Union[Text, Table]:
     return table
 
 
+schedule = FWTyper(name="schedule", help="Schedule exports to run later or repeatedly")
+schedule.add_command(create_schedule, name="create")
+
 export = FWTyper(name="export", help=__doc__)
 export.add_command(run)
+export.add_command(schedule)
 export.add_command(get)
 export.add_command(list_, name="list")
 export.add_command(cancel)
-
-schedule = FWTyper(name="schedule", help=__doc__)
-schedule.add_command(create_schedule, name="create")
-
-export.add_command(schedule)
