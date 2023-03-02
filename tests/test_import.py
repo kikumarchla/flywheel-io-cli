@@ -14,8 +14,10 @@ DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
 P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
+SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 IMP = {"_id": I_ID, "label": "Import", "status": "running", "total_time": 10}
+SCH = {"_id": SC_ID}
 IMP["refs"] = {"project": P_ID, "storage": S_ID}
 META = "{path}={sub}/{ses}/{acq}/{file}"
 STATS = {
@@ -41,6 +43,7 @@ def api(api):
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
     api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
     api.add_response(f"/xfer/imports/{I_ID}/events", "", headers=SSE_HEADERS)
+    api.add_response("/xfer/schedules", SCH, method="POST")
     return api
 
 
@@ -231,6 +234,27 @@ def test_list_imports_empty(cli, api):
     result = cli.run("imports list")
     assert result.exit_code == 0
     assert result.stdout == "Nothing to show\n"
+
+
+def test_import_schedule_create(cli, api):
+    cmd = f'import schedule create -p {P_ID} -s {S_ID} --start 2022-01-01 --end 2022-01-02 --cron "* * * * *"'
+    result = cli.run(cmd)
+
+    print(result.stdout.strip())
+    print(result.stderr.strip())
+
+    assert result.exit_code == 0
+
+    assert result.stdout.strip() == f"Created schedule with ID {SC_ID}"
+    assert_like(
+        {
+            "start": "2022-01-01T00:00:00",
+            "end": "2022-01-02T00:00:00",
+            "cron": "* * * * *",
+            "operation": {"type": "import"},
+        },
+        api.request_map["POST /xfer/schedules"].json,
+    )
 
 
 # HELPERS

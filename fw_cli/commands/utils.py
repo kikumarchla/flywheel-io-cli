@@ -4,6 +4,7 @@ import json
 import re
 import typing as t
 from collections import defaultdict
+from datetime import datetime
 from difflib import get_close_matches
 from itertools import chain, islice
 from pathlib import Path
@@ -12,6 +13,7 @@ from shutil import get_terminal_size
 import yaml
 from fw_client import ClientError
 from fw_utils import AttrDict
+from pydantic import BaseModel
 from rich import get_console
 from rich import print as rprint
 from rich.console import Console, ConsoleOptions, RenderableType, RenderResult
@@ -304,3 +306,12 @@ class MultiColorProgressBar(ProgressBar):
                 remaining_bars -= 1
             if remaining_bars:
                 yield Segment(bar * remaining_bars, style)
+
+
+class ScheduleCreate(BaseModel):
+    """Schedule POST payload schema."""
+
+    start: t.Optional[datetime]
+    end: t.Optional[datetime]
+    cron: t.Optional[str]
+    operation: t.Any
