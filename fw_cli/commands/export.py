@@ -79,6 +79,21 @@ class ExportCreate(BaseModel):
         return safe_load(f"{{{val}}}") if val else None
 
 
+class ExportScheduleCreate(ExportCreate):
+    """Export schedule create subschema."""
+
+    type: t.Literal["export"] = "export"
+
+
+class ScheduleCreate(BaseModel):
+    """Schedule POST payload schema."""
+
+    start: t.Optional[datetime]
+    end: t.Optional[datetime]
+    cron: t.Optional[str]
+    operation: ExportScheduleCreate
+
+
 level_opt: ExportLevel = Option(
     ExportLevel.acquisition,
     "--level",
@@ -177,6 +192,61 @@ wait_opt = Option(
 # COMMANDS
 
 
+def get_export_payload(  # pylint: disable=too-many-arguments,too-many-locals
+    project: str,
+    storage: str,
+    snapshot: t.Optional[str],
+    label: t.Optional[str],
+    level: ExportLevel,
+    include: t.List[str],
+    exclude: t.List[str],
+    path: t.Optional[str],
+    unzip: bool,
+    unzip_path: UnzipPath,
+    rules: t.List[str],
+    overwrite_existing: Overwrite,
+    delete_extra: bool,
+    dry_run: bool,
+    limit: t.Optional[int],
+    ignore_conflicts: bool,
+    storage_override: t.Optional[str],
+) -> dict:
+    """Return export creation payload from CLI args w/ project lookup."""
+    try:
+        project_ = utils.lookup_project(project)
+    except ValueError as exc:
+        raise Error(str(exc)) from None
+    if not project_:
+        raise Error("Project not found")
+    if not utils.ID_RE.match(storage):
+        raise Error("Invalid storage id")
+    if not label:
+        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        label = f"Export - created via CLI at {timestamp}"
+
+    rule = {
+        "level": level,
+        "include": include,
+        "exclude": exclude,
+        "path": path,
+        "unzip": unzip,
+        "unzip_path": unzip_path,
+    }
+
+    export_payload = ExportCreate(
+        label=label,
+        refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
+        rules=[rule, *rules],
+        overwrite_existing=overwrite_existing,
+        delete_extra=delete_extra,
+        dry_run=dry_run,
+        limit=limit,
+        ignore_conflicts=ignore_conflicts,
+        storage_override=storage_override,
+    )
+    return export_payload.dict(exclude_none=True)
+
+
 def run(  # pylint: disable=too-many-arguments,too-many-locals
     project: str = Option(
         ...,
@@ -235,32 +305,18 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         --include type=dicom \
         --unzip
     """
-    try:
-        project_ = utils.lookup_project(project)
-    except ValueError as exc:
-        raise Error(str(exc)) from None
-    if not project_:
-        raise Error("Project not found")
-    if not utils.ID_RE.match(storage):
-        raise Error("Invalid storage id")
-    wait = True if wait is None else wait  # default wait on run
-    if not label:
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-        label = f"Export - created via CLI at {timestamp}"
-
-    rule = {
-        "level": level,
-        "include": include,
-        "exclude": exclude,
-        "path": path,
-        "unzip": unzip,
-        "unzip_path": unzip_path,
-    }
-
-    create = ExportCreate(
+    export_payload = get_export_payload(
+        project=project,
+        storage=storage,
+        snapshot=snapshot,
         label=label,
-        refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
-        rules=[rule, *rules],
+        level=level,
+        include=include,
+        exclude=exclude,
+        path=path,
+        unzip=unzip,
+        unzip_path=unzip_path,
+        rules=rules,
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
         dry_run=dry_run,
@@ -268,8 +324,8 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
     )
-
-    exp = get_state().fw.post("/xfer/exports", json=create.dict(exclude_none=True))
+    wait = True if wait is None else wait  # default wait on run
+    exp = get_state().fw.post("/xfer/exports", json=export_payload)
     get(exp["_id"], wait=wait, logs=None, output=output)
 
 
@@ -393,6 +449,102 @@ def cancel(
             raise Error(msg) from None
         raise
     get(exp["_id"], wait=wait, logs=None, output=output)
+
+
+def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
+    project: str = Option(
+        ...,
+        "-p",
+        "--project",
+        help="Flywheel project to export files from",
+    ),
+    storage: str = Option(
+        ...,
+        "-s",
+        "--storage",
+        help="Destination storage to export files to",
+    ),
+    snapshot: t.Optional[str] = Option(
+        None,
+        metavar="SNAPSHOT",
+        help="Use a specific snapshot instead of creating one",
+    ),
+    label: t.Optional[str] = Option(
+        None,
+        "--label",
+        metavar="TXT",
+        help=r"Label to assign to the export  [default: generated]",
+    ),
+    level: ExportLevel = level_opt,
+    include: t.List[str] = include_opt,
+    exclude: t.List[str] = exclude_opt,
+    path: t.Optional[str] = path_opt,
+    unzip: bool = unzip_opt,
+    unzip_path: UnzipPath = unzip_path_opt,
+    rules: t.List[str] = rules_opt,
+    overwrite_existing: Overwrite = overwrite_existing_opt,
+    delete_extra: bool = delete_extra_opt,
+    dry_run: bool = dry_run_opt,
+    limit: t.Optional[int] = limit_opt,
+    ignore_conflicts: bool = Option(
+        False,
+        "--ignore-conflicts",
+        help="Enable multiple exports on overlapping storages",
+    ),
+    storage_override: t.Optional[str] = Option(
+        None,
+        "--storage-override",
+        metavar="CONF",
+        help=r"Override storage default configuration for this run \[inline YAML]",
+    ),
+    start: t.Optional[datetime] = Option(
+        None,
+        "--start",
+        help="Datetime when/after first operation should run",
+    ),
+    end: t.Optional[datetime] = Option(
+        None,
+        "--end",
+        help="Datetime before the last operation should run",
+    ),
+    cron: t.Optional[str] = Option(
+        None,
+        "--cron",
+        help="Time to periodically run the operation in cron format",
+    ),
+) -> None:
+    """Export data from a project via the connector service."""
+    export_payload = get_export_payload(
+        project=project,
+        storage=storage,
+        snapshot=snapshot,
+        label=label,
+        level=level,
+        include=include,
+        exclude=exclude,
+        path=path,
+        unzip=unzip,
+        unzip_path=unzip_path,
+        rules=rules,
+        overwrite_existing=overwrite_existing,
+        delete_extra=delete_extra,
+        dry_run=dry_run,
+        limit=limit,
+        ignore_conflicts=ignore_conflicts,
+        storage_override=storage_override,
+    )
+
+    schedule_payload = ScheduleCreate(
+        start=start,
+        end=end,
+        cron=cron,
+        operation=ExportScheduleCreate(**export_payload),
+    )
+
+    exp = get_state().fw.post(
+        "/xfer/schedules", json=schedule_payload.dict(exclude_none=True)
+    )
+    rprint(f"Created schedule with ID {exp['_id']}")
 
 
 # HELPERS
@@ -539,3 +691,8 @@ export.add_command(run)
 export.add_command(get)
 export.add_command(list_, name="list")
 export.add_command(cancel)
+
+schedule = FWTyper(name="schedule", help=__doc__)
+schedule.add_command(create_schedule, name="create")
+
+export.add_command(schedule)

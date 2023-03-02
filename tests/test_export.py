@@ -14,8 +14,10 @@ DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
 P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 E_ID = "000000000000000000000003"
+SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 EXP = {"_id": E_ID, "label": "Export", "status": "running", "total_time": 10}
+SCH = {"_id": SC_ID}
 EXP["refs"] = {"project": P_ID, "storage": S_ID}
 STATS = {
     "status": "running",
@@ -35,6 +37,7 @@ def api(api):
     api.add_response("/xfer/exports", EXP, method="POST")
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
     api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
+    api.add_response("/xfer/schedules", SCH, method="POST")
     return api
 
 
@@ -280,6 +283,22 @@ def test_logs_not_raises_when_no_logs_available(cli, api):
     result = cli.run(f"export get {E_ID} --logs -")
     assert result.exit_code == 0
     assert result.stdout.strip() == "Export logs only available after completion"
+
+
+def test_export_schedule_create(cli, api):
+    cmd = f'export schedule create -p {P_ID} -s {S_ID} --start 2022-01-01 --end 2022-01-02 --cron "* * * * *"'
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert result.stdout.strip() == f"Created schedule with ID {SC_ID}"
+    assert_like(
+        {
+            "start": "2022-01-01T00:00:00",
+            "end": "2022-01-02T00:00:00",
+            "cron": "* * * * *",
+            "operation": {"type": "export"},
+        },
+        api.request_map["POST /xfer/schedules"].json,
+    )
 
 
 def expected_output(stats):
