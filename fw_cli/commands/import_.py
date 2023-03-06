@@ -166,9 +166,9 @@ def run(  # pylint: disable=too-many-arguments,too-many-locals
     ),
     storage_override: t.Optional[str] = Option(
         None,
-        "--storage-override",
-        metavar="CONF",
-        help=r"Override storage default configuration for this run \[inline YAML]",
+        "--storage-config",  # TODO consider renaming upstream
+        metavar="CFG",
+        help=r"Override default storage config \[inline YAML]",
     ),
     tree: bool = tree_opt,
     wait: bool = wait_opt,
@@ -419,24 +419,26 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
     ),
     storage_override: t.Optional[str] = Option(
         None,
-        "--storage-override",
-        metavar="CONF",
-        help=r"Override storage default configuration for this run \[inline YAML]",
-    ),
-    start: t.Optional[datetime] = Option(
-        None,
-        "--start",
-        help="Datetime when/after first operation should run",
-    ),
-    end: t.Optional[datetime] = Option(
-        None,
-        "--end",
-        help="Datetime before the last operation should run",
+        "--storage-config",
+        metavar="CFG",
+        help=r"Override default storage config \[inline YAML]",
     ),
     cron: t.Optional[str] = Option(
         None,
         "--cron",
-        help="Time to periodically run the operation in cron format",
+        help="Cron spec to re-run the import periodically",
+    ),
+    start: t.Optional[datetime] = Option(
+        None,
+        "--start",
+        metavar="DATETIME",
+        help="Start time to run once (or enable periodic cron at)",
+    ),
+    end: t.Optional[datetime] = Option(
+        None,
+        "--end",
+        metavar="DATETIME",
+        help="End time to stop periodic cron runs",
     ),
 ) -> None:
     """Create import schedule."""
