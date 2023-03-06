@@ -505,6 +505,8 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
     ),
 ) -> None:
     """Export data from a project via the connector service."""
+    if not label:
+        label = "Scheduled export - created via CLI"
     export_payload = get_export_payload(
         project=project,
         storage=storage,
