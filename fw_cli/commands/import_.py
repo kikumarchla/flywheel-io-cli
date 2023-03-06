@@ -440,6 +440,8 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
     ),
 ) -> None:
     """Create import schedule."""
+    if not label:
+        label = "Scheduled import - created via CLI"
     import_payload = get_import_payload(
         project=project,
         storage=storage,

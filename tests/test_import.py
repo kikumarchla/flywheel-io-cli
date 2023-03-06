@@ -251,7 +251,10 @@ def test_import_schedule_create(cli, api):
             "start": "2022-01-01T00:00:00",
             "end": "2022-01-02T00:00:00",
             "cron": "* * * * *",
-            "operation": {"type": "import"},
+            "operation": {
+                "type": "import",
+                "label": "Scheduled import - created via CLI",
+            },
         },
         api.request_map["POST /xfer/schedules"].json,
     )
