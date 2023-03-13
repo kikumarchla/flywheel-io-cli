@@ -22,7 +22,7 @@ DOCKER_STEP_RE = re.compile(r"^Step (\d+)\/(\d+)")
 IGNORE: t.Set[str] = {"TERM", "HOSTNAME", "HOME", "LSCOLORS"}
 
 
-def gear_build(  # pylint: disable=too-many-arguments,too-many-locals
+def gear_build(  # noqa: PLR0913
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to mount (optional, default=$PWD"
     ),
@@ -162,7 +162,7 @@ def handle_env(
     for var in env:
         if len(var) == 0:
             continue
-        var = var.strip("\r")
+        var = var.strip("\r")  # noqa
         key, _, val = var.partition("=")
         if len(val) < 1:
             rprint(yellow(f"Skipping invalid env variable '{var}'"))

@@ -20,8 +20,6 @@ DIR = Path("docs")
 class FWCliPlugin(mkdocs.plugins.BasePlugin):
     """Mkdocs plugin to generate and template CLI docs."""
 
-    # pylint: disable=arguments-differ,unused-argument
-
     def __init__(self, *args, **kwargs):
         """Initialize the plugin."""
         super().__init__(*args, **kwargs)
@@ -42,7 +40,6 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
             multiprocessing.set_start_method("fork")
 
         def target(manager):
-            # pylint: disable=import-outside-toplevel
             import rich
 
             import fw_cli.main

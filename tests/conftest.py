@@ -21,7 +21,7 @@ fw_cli.state.RETRY_BACKOFF_FACTOR = 0
 
 
 @pytest.fixture
-def cli(app_dir, env):  # pylint: disable=unused-argument
+def cli(app_dir, env):
     return FWRunner(mix_stderr=False)
 
 

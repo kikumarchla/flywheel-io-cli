@@ -28,7 +28,7 @@ from .utils import (
 log = logging.getLogger(__name__)
 
 
-def export_gear(  # pylint: disable=too-many-locals
+def export_gear(
     names_or_ids: t.List[str] = Argument(
         ..., help="List of gear(s) to export by name (+ version) or id"
     ),

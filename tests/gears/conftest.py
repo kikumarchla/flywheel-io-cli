@@ -2,7 +2,7 @@ import shutil
 
 import pytest
 
-from ..conftest import assets  # pylint: disable=unused-import
+from ..conftest import assets
 
 
 def gear_response(gear_def):

@@ -1,6 +1,7 @@
 """Job Pull module."""
 import logging
 import typing as t
+from http import HTTPStatus
 
 from fw_client import ClientError, ServerError
 from rich import print as rprint
@@ -30,9 +31,9 @@ def job_retry(
         rprint(f"Job {job_id} retried with job id: {j_id.id}")
         return
     except (ClientError, ServerError) as exc:
-        if exc.status_code == 403:
+        if exc.status_code == HTTPStatus.FORBIDDEN:
             raise Error("User does not have permissions for this action.") from exc
-        if exc.status_code != 409:
+        if exc.status_code != HTTPStatus.CONFLICT:
             raise
     msg = "Job already retried, "
     if force:

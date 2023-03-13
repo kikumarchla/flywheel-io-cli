@@ -17,7 +17,8 @@ E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 EXP = {"_id": E_ID, "label": "Export", "status": "running", "total_time": 10}
-SCH = {"_id": SC_ID}
+SCH = {"_id": SC_ID, "active": True, "operation": {"type": "export"}}
+SCH_INACTIVE = {"_id": SC_ID, "active": False}
 EXP["refs"] = {"project": P_ID, "storage": S_ID}
 STATS = {
     "status": "running",
@@ -38,6 +39,8 @@ def api(api):
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
     api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
     api.add_response("/xfer/schedules", SCH, method="POST")
+    api.add_response(f"/xfer/schedules/{SC_ID}", SCH)
+    api.add_response(f"/xfer/schedules/{SC_ID}", SCH_INACTIVE, method="PATCH")
     return api
 
 
@@ -286,7 +289,8 @@ def test_logs_not_raises_when_no_logs_available(cli, api):
 
 
 def test_export_schedule_create(cli, api):
-    cmd = f'export schedule create -p {P_ID} -s {S_ID} --start 2022-01-01 --end 2022-01-02 --cron "* * * * *"'
+    cmd = f"export schedule create -p {P_ID} -s {S_ID} "
+    cmd += "--start 2022-01-01 --end 2022-01-02 --cron '* * * * *'"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert result.stdout.strip() == f"Created schedule with ID {SC_ID}"
@@ -302,6 +306,21 @@ def test_export_schedule_create(cli, api):
         },
         api.request_map["POST /xfer/schedules"].json,
     )
+
+
+def test_export_cancel_schedule(cli, api):
+    cmd = f"export schedule cancel {SC_ID}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+
+
+def test_export_cancel_schedule_raises_w_invalid_op_type(cli, api):
+    schedule = {"_id": SC_ID, "operation": {"type": "import"}}
+    api.add_response(f"/xfer/schedules/{SC_ID}", schedule)
+    cmd = f"export schedule cancel {SC_ID}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Unexpected schedule operation type" in result.stderr
 
 
 def expected_output(stats):

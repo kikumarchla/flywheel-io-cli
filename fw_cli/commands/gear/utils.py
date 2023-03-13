@@ -4,6 +4,7 @@ import logging
 import re
 import textwrap
 import typing as t
+from http import HTTPStatus
 from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
@@ -135,7 +136,7 @@ def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
     if volumes:
         for vol in volumes:
             conf = vol.split(":")
-            if len(conf) < 2 or not all(conf):
+            if len(conf) < 2 or not all(conf):  # noqa
                 raise Error(f"Volume not in proper format: {vol}")
         dirs.extend(volumes)
     return dirs
@@ -178,7 +179,7 @@ def download_gear(
     return dict(gear_doc)
 
 
-def upload_gear(  # pylint: disable=too-many-locals
+def upload_gear(
     fw: FWClient,
     client: ContainerClient,
     src_image: str,
@@ -217,9 +218,9 @@ def upload_gear(  # pylint: disable=too-many-locals
     try:
         ticket = fw.post("/api/gears/prepare-add", json=gear_doc)
     except (ServerError, ClientError) as exc:
-        if exc.response.status_code == 409:
+        if exc.response.status_code == HTTPStatus.CONFLICT:
             print_gear("Gear already exists")
-            raise Exit(0)  # pylint: disable=raise-missing-from
+            raise Exit(0)
         raise Error(f"Unhandled error: {exc}") from exc
     # 4: Push image
     print_gear("Uploading to Docker registry...")
@@ -250,7 +251,7 @@ def upload_gear(  # pylint: disable=too-many-locals
     print_gear(msg)
 
 
-def write_run_sh(  # pylint: disable=too-many-arguments
+def write_run_sh(
     cmdline: str,
     directory: Path,
     image: str,
@@ -267,9 +268,9 @@ def write_run_sh(  # pylint: disable=too-many-arguments
         fp.write("# Command:\n")
         for i, line in enumerate(cmd):
             if image in line:
-                line = line.replace(image, "$IMAGE")
-            line = ("\t" if i > 0 else "") + f"{line} \\\n"
-            fp.write(line)
+                line = line.replace(image, "$IMAGE")  # noqa
+            prefix = "\t" if i > 0 else ""
+            fp.write(f"{prefix}{line} \\\n")
 
 
 def parse_gear_name_or_id(
@@ -314,7 +315,7 @@ def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
         enabled = not g.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
         gear_dict.append(
             {
-                "id": g._id,  # pylint: disable=protected-access
+                "id": g._id,
                 "name": g.gear.name,
                 "label": g.gear.label,
                 "version": g.gear.version,
@@ -329,7 +330,7 @@ def get_gear_by_id(id_: str, fw: FWClient):
     res = fw.get(f"/api/gears/{id_}")
     enabled = not res.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
     return {
-        "id": res._id,  # pylint: disable=protected-access
+        "id": res._id,
         "name": res.gear.name,
         "label": res.gear.label,
         "version": res.gear.version,
@@ -442,11 +443,7 @@ class ProgressWithHeader(Progress):  # pragma: no cover
             if not task.visible:
                 continue
             cols = (
-                (
-                    column.format(task=task)  # pylint: disable=no-member
-                    if isinstance(column, str)
-                    else column(task)
-                )
+                column.format(task=task) if isinstance(column, str) else column(task)
                 for column in self.columns
             )
             table.add_row(*cols)

@@ -19,7 +19,6 @@ completion_init()
 DOCS_URL = "https://flywheel-io.gitlab.io/tools/app/cli"
 
 # TODO rework patching (consider more subclassing) after updating typer
-# pylint: disable=unnecessary-lambda-assignment
 
 
 class FWTyper(typer.Typer):
@@ -107,7 +106,13 @@ orig_get_help = Command.get_help
 orig_write_dl = HelpFormatter.write_dl
 
 header_re = re.compile(r"\n  ([^\n]+):\n")
-header_repl = lambda m: f"\n{bold(m.group(1).upper())}\n"
+
+
+def header_repl(m):  # pragma: no cover
+    """Help text header."""
+    return f"\n{bold(m.group(1).upper())}\n"
+
+
 under_re = re.compile(r"(\W)_([^_]+)_(\W)")
 under_repl = r"\1" + underline(r"\2") + r"  \3"
 
@@ -132,7 +137,7 @@ def get_help(self, ctx):
     return to_ansi(f"{help_text}\n")  # end with an empty line
 
 
-def list_commands(self, ctx):  # pylint: disable=unused-argument
+def list_commands(self, ctx):
     """Return the commands in the order they were added."""
     return getattr(self, "cmd_names", self.commands)
 
@@ -154,7 +159,7 @@ def write_dl(self, rows, col_max=30, col_spacing=2):
     return orig_write_dl(self, rows, col_max, col_spacing)
 
 
-def wrap_text(  # pylint: disable=unused-argument
+def wrap_text(
     text: str,
     width: int = 78,
     initial_indent: str = "",

@@ -6,6 +6,7 @@ import typing as t
 from collections import defaultdict
 from datetime import datetime
 from difflib import get_close_matches
+from http import HTTPStatus
 from itertools import chain, islice
 from pathlib import Path
 from shutil import get_terminal_size
@@ -106,12 +107,12 @@ def lookup_project(path_or_id: str):
         try:
             response = get_state().fw.get(f"/api/projects/{path[0]}")
         except ClientError as exc:
-            if exc.status_code == 404:
+            if exc.status_code == HTTPStatus.NOT_FOUND:
                 return None
             raise  # pragma: no cover
         response["node_type"] = "project"
         return Node(response)
-    if len(path) == 2:
+    if len(path) == 2:  # noqa
         return lookup(path)
     raise ValueError("Invalid project path/id")
 
@@ -138,7 +139,7 @@ def lookup(path: FWPath) -> t.Optional[Node]:
     try:
         response = get_state().fw.post("/api/lookup", json={"path": path})
     except ClientError as exc:  # pragma: no cover
-        if exc.status_code == 404:
+        if exc.status_code == HTTPStatus.NOT_FOUND:
             return None
         raise
     return Node(response)
@@ -210,7 +211,7 @@ def autopager(
             console.print(text)
         return
     if isinstance(text, str):
-        text = map(lambda l: f"{l}\n", text.splitlines())
+        text = map(lambda line: f"{line}\n", text.splitlines())
     text = t.cast(t.Iterable[str], text)
     term_height = get_terminal_size()[1]
     head = list(islice(text, term_height))
@@ -257,13 +258,13 @@ class MultiColorProgressBar(ProgressBar):
         self.failed = failed
         super().__init__(*args, **kwargs)
 
-    def __rich_console__(  # pylint: disable=too-many-locals
+    def __rich_console__(
         self, console: Console, options: ConsoleOptions
     ) -> RenderResult:
         """Return progress bar's renderable segments."""
         width = min(self.width or options.max_width, options.max_width)
         is_ascii = options.legacy_windows or options.ascii_only
-        bar = "-" if is_ascii else "━"  # pylint: disable=disallowed-name
+        bar = "-" if is_ascii else "━"
         half_bar_right = " " if is_ascii else "╸"
         half_bar_left = " " if is_ascii else "╺"
 

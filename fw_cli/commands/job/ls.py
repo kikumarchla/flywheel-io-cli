@@ -82,7 +82,7 @@ DEFAULT_FIELDS = [
 JOB_STATES = {"pending", "running", "failed", "complete", "cancelled"}
 
 
-def job_ls(  # pylint: disable=too-many-arguments
+def job_ls(  # noqa: PLR0913
     gear_name: t.List[str] = Option([], "-g", "--gear", help="Filter by name of gear"),
     user: t.List[str] = Option([], "-u", "--user", help="Filter by user"),
     gear_state: t.List[str] = Option([], "-s", "--state", help="Filter by job state"),
@@ -164,7 +164,7 @@ def build_filter(
     if any(len(v) > 1 for v in [name, user, state, project]):
         major, minor, *_ = fw.core_version.split(".")  # type: ignore
         # Only 16.5 and up supports this
-        if (int(major) < 16) or (int(major) == 16 and int(minor) < 5):
+        if (int(major) < 16) or (int(major) == 16 and int(minor) < 5):  # noqa
             raise Error("Multiple values per filter not supported on Flywheel <16.5.0")
     components = [
         component("gear_info.name", name),

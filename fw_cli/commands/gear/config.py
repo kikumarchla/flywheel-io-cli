@@ -1,5 +1,5 @@
 """Gear config module."""
-# pylint: disable=raise-missing-from,too-many-locals
+
 import json
 import logging
 import shutil
@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 tmpdir = Path(tempfile.gettempdir())
 
 
-def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-many-arguments
+def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
     path: Path = Argument(
         Path.cwd(),
         help="Path to folder with manifest",
@@ -63,7 +63,7 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-man
         "--destination",
         help="Destination for gear run. FW path or ID.",
     ),
-) -> None:  # pylint: disable=protected-access
+) -> None:
     """Build config.json for local gear running/testing.
 
     Examples:
@@ -114,7 +114,6 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-man
         config = validate_config(path)
 
     if destination:
-        # pylint: disable=protected-access
         if ID_REGEX.match(destination):
             dest = state.fw.get(f"/api/containers/{destination}")
         else:
@@ -130,7 +129,6 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-man
             "type": dest.container_type,
         }
     if input_items:
-        # pylint: disable=protected-access
         for input_val in input_items:
             try:
                 name, val = input_val.split("=")
@@ -166,7 +164,6 @@ def gear_config(  # pylint:disable=too-many-branches,too-many-statements,too-man
                 path, str(val), config.inputs[name]["location"]["path"]  # type: ignore
             )
     if config_items:
-        # pylint: disable=protected-access
         conf_update = {}
         for config_val in config_items:
             try:
@@ -211,7 +208,6 @@ def add_fw_input(client: FWClient, val: str) -> Path:
     Returns:
         Path: path to downloaded file
     """
-    # pylint: disable=protected-access
     path = val.replace("fw://", "").split("/")
     result = client.post("/api/resolve", json={"path": path})
     file_ = result.path[-1]

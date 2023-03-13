@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 tmpdir = Path(tempfile.gettempdir())
 
 
-def run_gear(  # pylint: disable=too-many-arguments,too-many-locals
+def run_gear(  # noqa: PLR0913
     location: Path = Argument(
         Path.cwd(),
         help="Location of the gear directory, defaults to current directory",
@@ -132,7 +132,7 @@ def populate_target(
     return config, mani, target  # type: ignore
 
 
-def populate_inputs(  # pylint: disable=too-many-locals
+def populate_inputs(
     location: Path, config: Config, manifest: Manifest, target: Path
 ) -> None:
     """Perform setup actions."""
@@ -174,11 +174,9 @@ def populate_inputs(  # pylint: disable=too-many-locals
                 except shutil.SameFileError:  # pragma: no cover
                     # Ignore same file error that comes when file exists.
                     pass
-                except:  # pylint: disable=bare-except
-                    msg = (
-                        f"* Couldn't copy input {key}: {file_name}"
-                        " please ensure it exists.\n"
-                    )
+                except Exception:
+                    msg = f"* Couldn't copy input {key}: {file_name}"
+                    msg += " please ensure it exists.\n"
                     rprint(red(msg))
                     log.debug(msg, exc_info=True)
             else:

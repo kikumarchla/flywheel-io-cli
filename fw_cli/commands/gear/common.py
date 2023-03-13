@@ -67,9 +67,8 @@ def gear_options(
         rprint(green(f"No issues found in {manifest_file}!"))
 
 
-def _change_availability(name_or_id: str, enable) -> None:
+def _change_availability(name_or_id: str, enable) -> None:  # noqa: PLR0912
     """Handle enable/disable."""
-    # pylint: disable=too-many-locals
     state = get_state()
     if not state.profile.is_admin:
         raise Error("Must be site admin to use this command")

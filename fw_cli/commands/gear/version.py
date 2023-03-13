@@ -69,4 +69,4 @@ def update_gear_version(manifest: Manifest, version):
         {"image": f"{name}:{version}"}
     )
     rprint(green(f"Bumping gear version from {existing_version} to {version}"))
-    manifest.to_json(manifest._path)  # pylint: disable=protected-access
+    manifest.to_json(manifest._path)

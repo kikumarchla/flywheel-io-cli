@@ -81,7 +81,7 @@ def get_author() -> str:
     return default
 
 
-def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
+def gear_create(  # noqa: PLR0912, PLR0913
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to create gear in (optional, default=$PWD)"
     ),
@@ -148,7 +148,6 @@ def gear_create(  # pylint: disable=too-many-arguments,too-many-locals
     Create a new gear in the specified directory using the specified template,
     base docker image, and provided information.
     """
-    # pylint: disable=too-many-branches
     if (directory / "manifest.json").exists():
         rprint(yellow(f"Manifest already exists in {directory}.  Exiting."))
         return
@@ -270,7 +269,7 @@ def basic_template(directory: Path, manifest: dict, image: str):
         fp.write("flywheel-gear-toolkit\n")
 
 
-def git_template(  # pylint: disable=too-many-locals
+def git_template(
     proj_path: str,
     directory: Path,
     manifest: dict,
