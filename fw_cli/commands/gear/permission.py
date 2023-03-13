@@ -2,6 +2,7 @@
 import logging
 import re
 import typing as t
+from http import HTTPStatus
 
 from fw_client import ClientError, FWClient, ServerError
 from pydantic import BaseModel
@@ -28,7 +29,7 @@ class GearPermissions(BaseModel):
     users: t.List[str] = []
 
 
-def permission(  # pylint: disable=too-many-arguments,too-many-locals
+def permission(  # noqa: PLR0913
     gear_name: str = Argument(..., help="Gear name", show_default=False),
     add: bool = Option(False, "-a", "--add", help="Add the provided permissions"),
     delete: bool = Option(
@@ -63,14 +64,14 @@ def permission(  # pylint: disable=too-many-arguments,too-many-locals
     permissions = GearPermissions(**(series.permissions or {}))
     for key, val in [("groups", group), ("projects", project), ("users", user)]:
         for el in val:
-            perm = getattr(permissions, key)
-            el = parse_input(key, el, state.fw)
+            perms = getattr(permissions, key)
+            id_ = parse_input(key, el, state.fw)
             if add:
-                if el not in perm:
-                    perm.append(el)
+                if id_ not in perms:
+                    perms.append(id_)
             else:
-                if el in perm:
-                    perm.remove(el)
+                if id_ in perms:
+                    perms.remove(id_)
     try:
         payload = permissions.dict()
         res = state.fw.put(f"/api/gears/{gear_name}/permissions", json=payload)
@@ -93,7 +94,7 @@ def parse_input(type_: str, val: str, fw: FWClient) -> str:
             return resp.get("path", [])[-1].get("_id")
         raise Error(f"No project returned for path '{val}'")
     except (ClientError, ServerError) as e:
-        if e.response.status_code == 404:
+        if e.response.status_code == HTTPStatus.NOT_FOUND:
             raise Error(
                 f"Could not find project with path '{val}'. "
                 "Are you sure it exists and you have access?"
@@ -119,11 +120,7 @@ def render_gear_permissions(name: str, perms: GearPermissions, fw: FWClient) -> 
         for el in getattr(perms, type_):
             if type_ == "projects":
                 proj = fw.get(f"/api/projects/{el}")
-                el = [
-                    proj._id,  # pylint: disable=protected-access
-                    f"{proj.parents.group}/{proj.label}",
-                ]
-                tables[type_].add_row(*el)
+                tables[type_].add_row(proj._id, f"{proj.parents.group}/{proj.label}")
             else:
                 tables[type_].add_row(el)
             if not render:

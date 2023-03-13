@@ -1,4 +1,3 @@
-# pylint: disable=too-many-arguments,unspecified-encoding
 import json
 import shutil
 

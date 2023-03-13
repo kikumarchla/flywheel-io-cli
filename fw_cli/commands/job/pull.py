@@ -2,6 +2,7 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Dict, Optional, cast
 
@@ -25,7 +26,7 @@ from ..gear.utils import (
 log = logging.getLogger(__name__)
 
 
-def job_pull(  # pylint: disable=too-many-locals
+def job_pull(
     job_id: str = Argument(..., help="ID of job to pull"),
     output_dir: Path = Argument(Path.cwd(), help="Output directory path"),
     image: bool = Option(True, help="Pull gear image if not present."),
@@ -104,7 +105,7 @@ def pull_config(client: FWClient, job: Any, root_dir: Path) -> Manifest:
     return Manifest(manifest_file)
 
 
-def pull_input(  # pylint: disable=too-many-locals
+def pull_input(
     client: FWClient,
     i_file: Dict[str, Any],
     dest: Path,
@@ -127,7 +128,7 @@ def pull_input(  # pylint: disable=too-many-locals
                 dest_file.write(data)
                 progress.update(task_id, advance=len(data))
     except (ServerError, ClientError) as exc:
-        if exc.response.status_code == 404:
+        if exc.response.status_code == HTTPStatus.NOT_FOUND:
             return "Input file doesn't exist"
         return f"Unhandled error downloading input: {exc}"
 

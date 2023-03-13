@@ -1,5 +1,5 @@
 """Import data from a storage to FW."""
-# pylint: disable=unused-argument
+
 import enum
 import gzip
 import json
@@ -52,7 +52,7 @@ wait_opt = Option(
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
-class Overwrite(str, enum.Enum):  # pylint: disable=duplicate-code
+class Overwrite(str, enum.Enum):
     """Existing file overwrite strategies."""
 
     never = "never"
@@ -67,7 +67,7 @@ class MissingMeta(str, enum.Enum):
     skip = "skip"
 
 
-def run(  # pylint: disable=too-many-arguments,too-many-locals
+def run(  # noqa: PLR0913
     project: str = Option(
         ...,
         "-p",
@@ -320,7 +320,7 @@ def cancel(
     get(import_id, tree=False, wait=wait, logs=None, output=output)
 
 
-def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
+def create_schedule(  # noqa: PLR0913
     project: str = Option(
         ...,
         "-p",
@@ -440,6 +440,7 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
         metavar="DATETIME",
         help="End time to stop periodic cron runs",
     ),
+    output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Create import schedule."""
     if not label:
@@ -462,18 +463,44 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
         storage_override=storage_override,
     )
 
-    # pylint: disable=duplicate-code
     schedule_payload = utils.ScheduleCreate(
         start=start,
         end=end,
         cron=cron,
         operation=ImportScheduleCreate(**import_payload),
     )
+    payload = schedule_payload.dict(exclude_none=True)
+    schedule = get_state().fw.post("/xfer/schedules", json=payload)
+    # TODO design text output
+    if output == utils.OutputFormat.text:
+        rprint(f"Created schedule with ID {schedule['_id']}")
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(schedule))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(schedule))
 
-    exp = get_state().fw.post(
-        "/xfer/schedules", json=schedule_payload.dict(exclude_none=True)
-    )
-    rprint(f"Created schedule with ID {exp['_id']}")
+
+def cancel_schedule(
+    schedule_id: str = Argument(
+        ...,
+        metavar="ID",
+        help="Schedule ID to cancel",
+    ),
+    output: utils.OutputFormat = utils.output_arg,
+):
+    """Cancel a scheduled import by ID."""
+    fw = get_state().fw
+    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
+    if (op_type := schedule.operation.type) != "import":
+        raise Error(f"Unexpected schedule operation type: {op_type}")
+    schedule = fw.patch(f"/xfer/schedules/{schedule_id}", json={"active": False})
+    # TODO design text output
+    if output == utils.OutputFormat.text:
+        rprint(f"Canceled schedule with ID {schedule_id}")
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(schedule))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(schedule))
 
 
 # MODELS
@@ -521,7 +548,7 @@ class ImportScheduleCreate(ImportCreate):
 # HELPERS
 
 
-def get_import_payload(  # pylint: disable=too-many-arguments,too-many-locals
+def get_import_payload(  # noqa: PLR0913
     project: str,
     storage: str,
     label: t.Optional[str],
@@ -580,7 +607,7 @@ def is_final(status: t.Optional[str]) -> bool:
     return status in {"success", "skipped", "failed", "canceled"}  # pragma: no cover
 
 
-def show_import_progress(  # pylint: disable=too-many-locals
+def show_import_progress(
     import_id: str,
     tree: bool = False,
     wait: bool = False,
@@ -646,7 +673,7 @@ def format_status(
     )
 
 
-def format_progress(  # pylint: disable=too-many-locals
+def format_progress(
     stats: AttrDict,
     show_pbar: bool = False,
 ) -> t.Iterable[Table]:
@@ -856,6 +883,7 @@ class Node(dict):  # pragma: no cover
 
 schedule = FWTyper(name="schedule", help="Schedule imports to run later or repeatedly")
 schedule.add_command(create_schedule, name="create")
+schedule.add_command(cancel_schedule, name="cancel")
 
 import_ = FWTyper(name="import", help=__doc__)
 import_.add_command(run)

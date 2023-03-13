@@ -1,4 +1,3 @@
-# pylint: disable=protected-access
 import json
 import subprocess as sp
 from pathlib import Path

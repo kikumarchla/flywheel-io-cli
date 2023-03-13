@@ -6,6 +6,7 @@ import shutil
 import time
 import typing as t
 from datetime import datetime
+from http import HTTPStatus
 
 from fw_client import ClientError
 from fw_meta.exports import ExportLevel, ExportRule
@@ -183,7 +184,7 @@ wait_opt = Option(
 # COMMANDS
 
 
-def get_export_payload(  # pylint: disable=too-many-arguments,too-many-locals
+def get_export_payload(  # noqa: PLR0913
     project: str,
     storage: str,
     snapshot: t.Optional[str],
@@ -238,7 +239,7 @@ def get_export_payload(  # pylint: disable=too-many-arguments,too-many-locals
     return export_payload.dict(exclude_none=True)
 
 
-def run(  # pylint: disable=too-many-arguments,too-many-locals
+def run(  # noqa: PLR0913
     project: str = Option(
         ...,
         "-p",
@@ -394,7 +395,6 @@ def list_(
     Examples:
     fw-beta exports list --filter status=running
     """
-    # pylint: disable=duplicate-code
     params: dict = {"limit": limit, "join": ["project", "storage"]}
     if filters:  # pragma: no cover
         params["filter"] = ",".join(filters)
@@ -404,7 +404,7 @@ def list_(
         exports = get_state().fw.get("/xfer/exports", params=params)
     except ClientError as exc:  # pragma: no cover
         # older version of xfer does not support join on project and storage
-        if exc.status_code == 422:
+        if exc.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:
             del params["join"]
             exports = get_state().fw.get("/xfer/exports", params=params)
         else:
@@ -442,7 +442,7 @@ def cancel(
     get(exp["_id"], wait=wait, logs=None, output=output)
 
 
-def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
+def create_schedule(  # noqa: PLR0913
     project: str = Option(
         ...,
         "-p",
@@ -505,6 +505,7 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
         metavar="DATETIME",
         help="End time to stop periodic cron runs",
     ),
+    output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Export data from a project via the connector service."""
     if not label:
@@ -529,18 +530,44 @@ def create_schedule(  # pylint: disable=too-many-arguments,too-many-locals
         storage_override=storage_override,
     )
 
-    # pylint: disable=duplicate-code
     schedule_payload = utils.ScheduleCreate(
         start=start,
         end=end,
         cron=cron,
         operation=ExportScheduleCreate(**export_payload),
     )
+    payload = schedule_payload.dict(exclude_none=True)
+    schedule = get_state().fw.post("/xfer/schedules", json=payload)
+    # TODO design text output
+    if output == utils.OutputFormat.text:
+        rprint(f"Created schedule with ID {schedule['_id']}")
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(schedule))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(schedule))
 
-    exp = get_state().fw.post(
-        "/xfer/schedules", json=schedule_payload.dict(exclude_none=True)
-    )
-    rprint(f"Created schedule with ID {exp['_id']}")
+
+def cancel_schedule(
+    schedule_id: str = Argument(
+        ...,
+        metavar="ID",
+        help="Schedule ID to cancel",
+    ),
+    output: utils.OutputFormat = utils.output_arg,
+):
+    """Cancel a scheduled export by ID."""
+    fw = get_state().fw
+    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
+    if (op_type := schedule.operation.type) != "export":
+        raise Error(f"Unexpected schedule operation type: {op_type}")
+    schedule = fw.patch(f"/xfer/schedules/{schedule_id}", json={"active": False})
+    # TODO design text output
+    if output == utils.OutputFormat.text:
+        rprint(f"Canceled schedule with ID {schedule_id}")
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(schedule))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(schedule))
 
 
 # HELPERS
@@ -585,7 +612,6 @@ def format_status(
     export_id: str, src: str, dst: str, stats: AttrDict, wait: bool
 ) -> Group:
     """Format status and source/destination lines."""
-    # pylint: disable=duplicate-code
     id_line = Text.assemble(("Export", "bold"), (f" {export_id}", "cyan"))
     cols: t.Any = [id_line]
     # show spinner if status is not final
@@ -610,7 +636,6 @@ def format_status(
 
 def format_progress(stats: AttrDict, show_pbar: bool = False) -> t.Iterable[Table]:
     """Format line with progress bar."""
-    # pylint: disable=duplicate-code
     cols: t.Any = []
     tf, tb = stats.get("total_files"), stats.get("total_bytes")
     cf, cb = stats.get("completed_files") or 0, stats.get("completed_bytes") or 0
@@ -653,7 +678,6 @@ def format_progress(stats: AttrDict, show_pbar: bool = False) -> t.Iterable[Tabl
 
 def format_page(page: dict) -> t.Union[Text, Table]:
     """Format list of exports page as text."""
-    # pylint: disable=duplicate-code
     if not page["results"]:
         return Text("Nothing to show")
     cols = [
@@ -684,6 +708,7 @@ def format_page(page: dict) -> t.Union[Text, Table]:
 
 schedule = FWTyper(name="schedule", help="Schedule exports to run later or repeatedly")
 schedule.add_command(create_schedule, name="create")
+schedule.add_command(cancel_schedule, name="cancel")
 
 export = FWTyper(name="export", help=__doc__)
 export.add_command(run)

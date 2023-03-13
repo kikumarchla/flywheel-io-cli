@@ -51,7 +51,6 @@ def header(text: str, thickness: int = 0):
 
 def to_ansi(text: str) -> str:
     """Convert rich styles to ansi."""
-    # pylint: disable=protected-access
     console = get_console()
     segments = list(console.render_str(text).render(console))
     return console._render_buffer(segments)

@@ -37,7 +37,7 @@ def show_list(ctx: Context, list_option: bool) -> None:
 
 
 def login(
-    status: bool = Option(  # pylint: disable=unused-argument
+    status: bool = Option(
         False,
         "--status",
         is_eager=True,
@@ -45,7 +45,7 @@ def login(
         show_default=False,
         help="Show the login status and exit",
     ),
-    list_: bool = Option(  # pylint: disable=unused-argument
+    list_: bool = Option(
         False,
         "--list",
         is_eager=True,

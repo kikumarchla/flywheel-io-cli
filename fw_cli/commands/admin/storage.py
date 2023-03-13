@@ -17,9 +17,11 @@ from ...styles import cyan, status
 from ..utils import OutputFormat, autopager, format_json, format_yaml, output_arg
 
 
-def create(  # pylint: disable=too-many-arguments, too-many-locals
+def create(  # noqa: PLR0913
     url: str = Option(
         None,
+        "-u",
+        "--url",
         metavar="URL",
         help="Storage connection URL",
     ),
@@ -35,11 +37,15 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     ),
     group: t.Optional[str] = Option(
         None,
+        "-g",
+        "--group",
         metavar="GRP",
         help="Group to bind storage use and permissions to",
     ),
     project: t.Optional[str] = Option(
         None,
+        "-p",
+        "--project",
         metavar="PRJ",
         help="Project to bind storage use and permissions to",
     ),
@@ -57,7 +63,8 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     r"""Register a storage for imports and exports.
 
     Examples:
-    fw-beta admin storage create --url "s3://bucket?access_key_id=...&secret_access_key=..."
+    fw-beta admin storage create \
+        --url "s3://bucket?access_key_id=...&secret_access_key=..."
     fw-beta admin storage create --url "gs://bucket?application_credentials=..."
     fw-beta admin storage create --url "az://account/container?access_key=..."
 
@@ -112,7 +119,7 @@ def create(  # pylint: disable=too-many-arguments, too-many-locals
     storage = fw.post("/xfer/storages", json=payload)
     text = format_storage(storage)
     with Live(text, auto_refresh=False) as live:  # pragma: no cover
-        while wait and not storage.status_check in {"success", "failed"}:
+        while wait and storage.status_check not in {"success", "failed"}:
             time.sleep(1)
             storage = fw.get(f"/xfer/storages/{storage['_id']}")
             live.update(format_storage(storage), refresh=True)

@@ -28,7 +28,7 @@ class ContainerException(RuntimeError):
     def __str__(self):
         """String representation."""
         cmd_args = self.cmd_args
-        if len(cmd_args) > 5:
+        if len(cmd_args) > 5:  # noqa
             cmd_args = cmd_args[:5]
             cmd_args.append("...")
 
@@ -95,7 +95,7 @@ class ContainerClient(ABC):  # pragma: no cover
         raise NotImplementedError()
 
     @abstractmethod
-    def build(  # pylint: disable=too-many-arguments
+    def build(  # noqa: PLR0913
         self,
         path: str,
         tag: str,
@@ -118,7 +118,7 @@ class ContainerClient(ABC):  # pragma: no cover
         """
         raise NotImplementedError()
 
-    def run(  # pylint: disable=too-many-arguments
+    def run(  # noqa: PLR0913
         self,
         image: str,
         entrypoint: t.Optional[str] = None,
@@ -247,7 +247,7 @@ class DockerClient(ContainerClient):
             c.append("-D")
         return c
 
-    def build(  # pylint: disable=too-many-arguments
+    def build(  # noqa: PLR0913
         self,
         path: str,
         tag: str,
@@ -287,7 +287,7 @@ class PodmanClient(ContainerClient):
             c.extend(["--log-level", "debug"])
         return c
 
-    def build(  # pylint: disable=too-many-arguments
+    def build(  # noqa: PLR0913
         self,
         path: str,
         tag: str,

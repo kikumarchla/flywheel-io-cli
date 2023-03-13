@@ -4,8 +4,9 @@ from subprocess import CompletedProcess
 
 import pytest
 
-# pylint: disable=line-too-long
 from .conftest import assets
+
+PATH = "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 
 def test_gear_run_missing_dockerfile(cli, mocker, tmp_path):
@@ -70,8 +71,7 @@ def test_gear_build_docker_error(cli, mocker, tmp_path):
 def default_env():
     def gen(valid=True, to_add=None):
         env = (
-            b"PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
-            b"HOSTNAME=e3fa780ccc91\n"
+            f"PATH={PATH}\n".encode() + b"HOSTNAME=e3fa780ccc91\n"
             b"LANG=C.UTF-8\n"
             b"PYTHON_VERSION=3.8.12\n"
         )
@@ -120,7 +120,7 @@ def test_update_env_dry_run(default_env, setup_update_env, cli):
         assert manifest["environment"] == {
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
             "FSLDIR": "/usr/share/fsl/5.0",
-            "PATH": "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": PATH,
             "FSLOUTPUTTYPE": "NIFTI_GZ",
         }
 
@@ -140,7 +140,7 @@ def test_update_env_wet_run(default_env, setup_update_env, cli):
     with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
         manifest = json.load(fp)
         assert manifest["environment"] == {
-            "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": PATH,
             "LANG": "C.UTF-8",
             "PYTHON_VERSION": "3.8.12",
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
@@ -160,7 +160,7 @@ def test_skip_invalid_var(default_env, setup_update_env, cli):
     with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
         manifest = json.load(fp)
         assert manifest["environment"] == {
-            "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": PATH,
             "LANG": "C.UTF-8",
             "PYTHON_VERSION": "3.8.12",
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
@@ -184,7 +184,7 @@ def test_cannot_parse_env(default_env, setup_update_env, cli):
         assert manifest["environment"] == {
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
             "FSLDIR": "/usr/share/fsl/5.0",
-            "PATH": "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": PATH,
             "FSLOUTPUTTYPE": "NIFTI_GZ",
         }
     assert "Could not parse" in res.stdout
@@ -201,7 +201,7 @@ def test_cannot_get_output(setup_update_env, cli):
         assert manifest["environment"] == {
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",
             "FSLDIR": "/usr/share/fsl/5.0",
-            "PATH": "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": PATH,
             "FSLOUTPUTTYPE": "NIFTI_GZ",
         }
     assert "Could not get environment output" in res.stdout
@@ -218,7 +218,7 @@ def test_complex_blocklist(default_env, setup_update_env, cli):
     with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
         manifest = json.load(fp)
         assert manifest["environment"] == {
-            "PATH": "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": PATH,
             "LANG": "C.UTF-8",
             "HOME": "/root",
             "LD_LIBRARY_PATH": "/usr/lib/fsl/5.0",

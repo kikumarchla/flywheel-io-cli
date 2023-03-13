@@ -118,7 +118,7 @@ def test_login_with_envvar(cli, api):
     assert_like({"profiles": [expected_profile]}, cli.get_config())
 
 
-def test_login_replace_profile(cli, api, profiles):  # pylint: disable=unused-argument
+def test_login_replace_profile(cli, api, profiles):
     api_key = f"{api.url}:admin"
     auth_status = {
         "origin": {"id": "admin@flywheel.io"},
@@ -143,7 +143,7 @@ def test_login_replace_profile(cli, api, profiles):  # pylint: disable=unused-ar
     assert_like({"profiles": [expected_profile, ...]}, cli.get_config())
 
 
-def test_logout_all_with_profiles(cli, profiles):  # pylint: disable=unused-argument
+def test_logout_all_with_profiles(cli, profiles):
     result = cli.run("logout --all")
     assert result.exit_code == 0
     assert result.stdout == "Logged out from all saved profiles\n"

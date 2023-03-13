@@ -39,7 +39,7 @@ def show_version(version_option: bool) -> None:
     raise Exit()
 
 
-def global_options(  # pylint: disable=unused-argument, too-many-arguments
+def global_options(
     profile: str = Option(
         "default",
         "--profile",

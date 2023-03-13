@@ -1,6 +1,6 @@
 repos:
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
-    rev: 072f91ed3240516ff4153aa16676a30663bc0617
+    rev: be988923b066bb3ed65adf138103fa7f881a0922
     hooks:
       - id: poetry_export
       - id: docker_build
@@ -13,9 +13,7 @@ repos:
       - id: shellcheck
       - id: hadolint
       - id: black
-      - id: isort
       - id: mypy
-      - id: pydocstyle
-      - id: pylint
-      - id: pylint_tests
+      - id: ruff
+      - id: ruff_tests
       - id: pytest
