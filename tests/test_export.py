@@ -42,6 +42,7 @@ SCHEDULE = {
     },
     "origin": "cli",
 }
+SCHEDULE_PAGE = {"results": [SCHEDULE]}
 
 
 @pytest.fixture
@@ -54,6 +55,7 @@ def api(api):
     api.add_response("/xfer/schedules", SCHEDULE, method="POST")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE)
     api.add_response(f"/xfer/schedules/{SC_ID}", SCH_INACTIVE, method="PATCH")
+    api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
     return api
 
 
@@ -319,6 +321,44 @@ def test_export_schedule_create(cli, api):
         },
         api.request_map["POST /xfer/schedules"].json,
     )
+
+
+def test_export_schedule_list(cli, api):
+    cmd = "export schedule list"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID                        Source              Destionation  \n"
+        "000000000000000000000004  fw://group/Project  s3://bucket   \n"
+    )
+
+    assert api.request_map["GET /xfer/schedules"].params == {
+        "operation.type": "export",
+        "active": "True",
+    }
+
+
+def test_export_schedule_list_all(cli, api):
+    cmd = "export schedule list --all"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID                        Source              Destionation  \n"
+        "000000000000000000000004  fw://group/Project  s3://bucket   \n"
+    )
+
+    assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "export"}
+
+
+def test_export_schedule_list_empty(cli, api):
+    api.add_response("/xfer/schedules", {"results": []}, method="GET")
+    cmd = "export schedule list"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == "Nothing to show\n"
 
 
 def test_export_schedule_get(cli, api):  # pylint: disable=unused-argument
