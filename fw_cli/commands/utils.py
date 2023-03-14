@@ -22,9 +22,11 @@ from rich.pager import SystemPager
 from rich.progress_bar import ProgressBar
 from rich.segment import Segment
 from rich.syntax import Syntax
+from rich.table import Column, Table
 from rich.text import Text
 from typer import Option, echo_via_pager
 
+from .. import styles as s
 from ..exceptions import Error
 from ..state import get_state
 from ..styles import cyan, to_ansi
@@ -337,3 +339,25 @@ def print_schedule(schedule: dict) -> None:
 
     rprint(Text.assemble(("Project", "bold"), f" {project}"))
     rprint(Text.assemble(("Storage", "bold"), f" {storage}"))
+
+
+def format_schedule_page(page: dict) -> t.Union[Text, Table]:
+    """Format list of schedules page as text."""
+    if not page["results"]:
+        return Text("Nothing to show")
+    cols = [
+        Column("ID", max_width=24),
+        Column("Source", max_width=40),
+        Column("Destionation", max_width=40),
+    ]
+    table = Table(*cols, box=None, padding=(0, 2, 0, 0))
+    fw = get_state().fw
+    for sch in page["results"]:
+        prj = fw.get(f"/api/projects/{sch['operation']['refs']['project']}")
+        project = f"fw://{prj.parents.group}/{prj.label}"
+        storage = fw.get(f"/xfer/storages/{sch['operation']['refs']['storage']}").url
+        optype = sch["operation"]["type"]
+        src, dst = (storage, project) if optype == "import" else (project, storage)
+        cells = [s.cyan(sch["_id"]), src, dst]
+        table.add_row(*cells)
+    return table

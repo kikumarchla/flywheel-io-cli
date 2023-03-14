@@ -34,7 +34,6 @@ STATS = {
     "bytes_per_sec": 10,
 }
 SSE_HEADERS = {"content-type": "text/event-stream"}
-
 SCHEDULE = {
     "_id": SC_ID,
     "active": True,
@@ -48,6 +47,7 @@ SCHEDULE = {
     },
     "origin": "cli",
 }
+SCHEDULE_PAGE = {"results": [SCHEDULE]}
 
 
 @pytest.fixture
@@ -61,6 +61,7 @@ def api(api):
     api.add_response("/xfer/schedules", SCHEDULE, method="POST")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE, method="GET")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCH_INACTIVE, method="PATCH")
+    api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
     return api
 
 
@@ -272,6 +273,44 @@ def test_import_schedule_create(cli, api):
         },
         api.request_map["POST /xfer/schedules"].json,
     )
+
+
+def test_import_schedule_list(cli, api):
+    cmd = "import schedule list"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID                        Source       Destionation        \n"
+        "000000000000000000000004  s3://bucket  fw://group/Project  \n"
+    )
+
+    assert api.request_map["GET /xfer/schedules"].params == {
+        "operation.type": "import",
+        "active": "True",
+    }
+
+
+def test_import_schedule_list_all(cli, api):
+    cmd = "import schedule list --all"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID                        Source       Destionation        \n"
+        "000000000000000000000004  s3://bucket  fw://group/Project  \n"
+    )
+
+    assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "import"}
+
+
+def test_import_schedule_list_empty(cli, api):
+    api.add_response("/xfer/schedules", {"results": []}, method="GET")
+    cmd = "import schedule list"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == "Nothing to show\n"
 
 
 def test_import_schedule_get(cli, api):  # pylint: disable=unused-argument
