@@ -1,0 +1,3 @@
+# `import schedule get`
+
+{{usage}}

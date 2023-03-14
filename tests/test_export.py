@@ -1,4 +1,5 @@
 """Test export."""
+import copy
 import gzip
 import json
 import re
@@ -17,7 +18,6 @@ E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 EXP = {"_id": E_ID, "label": "Export", "status": "running", "total_time": 10}
-SCH = {"_id": SC_ID, "active": True, "operation": {"type": "export"}}
 SCH_INACTIVE = {"_id": SC_ID, "active": False}
 EXP["refs"] = {"project": P_ID, "storage": S_ID}
 STATS = {
@@ -29,6 +29,19 @@ STATS = {
     "total_time": 10,
     "bytes_per_sec": 10,
 }
+SCHEDULE = {
+    "_id": SC_ID,
+    "active": True,
+    "start": "2022-01-01",
+    "end": "2022-01-01",
+    "cron": "* * * * *",
+    "operation": {
+        "type": "export",
+        "label": "abc",
+        "refs": {"project": P_ID, "storage": S_ID},
+    },
+    "origin": "cli",
+}
 
 
 @pytest.fixture
@@ -38,8 +51,8 @@ def api(api):
     api.add_response("/xfer/exports", EXP, method="POST")
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
     api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
-    api.add_response("/xfer/schedules", SCH, method="POST")
-    api.add_response(f"/xfer/schedules/{SC_ID}", SCH)
+    api.add_response("/xfer/schedules", SCHEDULE, method="POST")
+    api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE)
     api.add_response(f"/xfer/schedules/{SC_ID}", SCH_INACTIVE, method="PATCH")
     return api
 
@@ -306,6 +319,33 @@ def test_export_schedule_create(cli, api):
         },
         api.request_map["POST /xfer/schedules"].json,
     )
+
+
+def test_export_schedule_get(cli, api):  # pylint: disable=unused-argument
+    cmd = f"export schedule get {SC_ID}"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+
+    assert result.stdout == (
+        "ID: 000000000000000000000004\n"
+        "Start: 2022-01-01\n"
+        "End: 2022-01-01\n"
+        "Cron: * * * * *\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+    )
+
+
+def test_export_schedule_get_invalid(cli, api):
+    sch = copy.deepcopy(SCHEDULE)
+    sch["operation"]["type"] = "invalid"
+    api.add_response(f"/xfer/schedules/{SC_ID}", sch, method="GET")
+
+    cmd = f"export schedule get {SC_ID}"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 1
 
 
 def test_export_cancel_schedule(cli, api):

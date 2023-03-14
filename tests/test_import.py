@@ -1,4 +1,5 @@
 """Test import."""
+import copy
 import json
 import re
 from datetime import datetime, timedelta
@@ -17,7 +18,6 @@ I_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 IMP = {"_id": I_ID, "label": "Import", "status": "running", "total_time": 10}
-SCH = {"_id": SC_ID, "active": True, "operation": {"type": "import"}}
 SCH_INACTIVE = {"_id": SC_ID, "active": False}
 IMP["refs"] = {"project": P_ID, "storage": S_ID}
 META = "{path}={sub}/{ses}/{acq}/{file}"
@@ -35,6 +35,20 @@ STATS = {
 }
 SSE_HEADERS = {"content-type": "text/event-stream"}
 
+SCHEDULE = {
+    "_id": SC_ID,
+    "active": True,
+    "start": "2022-01-01",
+    "end": "2022-01-01",
+    "cron": "* * * * *",
+    "operation": {
+        "type": "import",
+        "label": "abc",
+        "refs": {"project": P_ID, "storage": S_ID},
+    },
+    "origin": "cli",
+}
+
 
 @pytest.fixture
 def api(api):
@@ -44,8 +58,8 @@ def api(api):
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
     api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
     api.add_response(f"/xfer/imports/{I_ID}/events", "", headers=SSE_HEADERS)
-    api.add_response("/xfer/schedules", SCH, method="POST")
-    api.add_response(f"/xfer/schedules/{SC_ID}", SCH)
+    api.add_response("/xfer/schedules", SCHEDULE, method="POST")
+    api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE, method="GET")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCH_INACTIVE, method="PATCH")
     return api
 
@@ -243,6 +257,7 @@ def test_import_schedule_create(cli, api):
     cmd = f"import schedule create -p {P_ID} -s {S_ID} "
     cmd += "--start 2022-01-01 --end 2022-01-02 --cron '* * * * *'"
     result = cli.run(cmd)
+
     assert result.exit_code == 0
     assert result.stdout.strip() == f"Created schedule with ID {SC_ID}"
     assert_like(
@@ -256,6 +271,52 @@ def test_import_schedule_create(cli, api):
             },
         },
         api.request_map["POST /xfer/schedules"].json,
+    )
+
+
+def test_import_schedule_get(cli, api):  # pylint: disable=unused-argument
+    cmd = f"import schedule get {SC_ID}"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID: 000000000000000000000004\n"
+        "Start: 2022-01-01\n"
+        "End: 2022-01-01\n"
+        "Cron: * * * * *\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
+    )
+
+
+def test_import_schedule_get_invalid(cli, api):
+    sch = copy.deepcopy(SCHEDULE)
+    sch["operation"]["type"] = "invalid"
+    api.add_response(f"/xfer/schedules/{SC_ID}", sch, method="GET")
+
+    cmd = f"import schedule get {SC_ID}"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 1
+
+
+def test_import_schedule_get_inactive(cli, api):
+    sch = copy.deepcopy(SCHEDULE)
+    sch["active"] = False
+    api.add_response(f"/xfer/schedules/{SC_ID}", sch, method="GET")
+
+    cmd = f"import schedule get {SC_ID}"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID: 000000000000000000000004\n"
+        "Active: False\n"
+        "Start: 2022-01-01\n"
+        "End: 2022-01-01\n"
+        "Cron: * * * * *\n"
+        "Project fw://group/Project\n"
+        "Storage s3://bucket\n"
     )
 
 

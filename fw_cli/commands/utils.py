@@ -316,3 +316,24 @@ class ScheduleCreate(BaseModel):
     end: t.Optional[datetime]
     cron: t.Optional[str]
     operation: t.Any
+
+
+def print_schedule(schedule: dict) -> None:
+    """Print schedule."""
+    rprint(Text.assemble(("ID:", "bold"), f" {schedule['_id']}"))
+    if not schedule["active"]:
+        rprint(Text.assemble(("Active:", "bold"), f" {schedule['active']}"))
+    if schedule["start"]:
+        rprint(Text.assemble(("Start:", "bold"), f" {schedule['start']}"))
+    if schedule["end"]:
+        rprint(Text.assemble(("End:", "bold"), f" {schedule['end']}"))
+    if schedule["cron"]:
+        rprint(Text.assemble(("Cron:", "bold"), f" {schedule['cron']}"))
+
+    fw = get_state().fw
+    prj = fw.get(f"/api/projects/{schedule['operation']['refs']['project']}")
+    project = f"fw://{prj.parents.group}/{prj.label}"
+    storage = fw.get(f"/xfer/storages/{schedule['operation']['refs']['storage']}").url
+
+    rprint(Text.assemble(("Project", "bold"), f" {project}"))
+    rprint(Text.assemble(("Storage", "bold"), f" {storage}"))
