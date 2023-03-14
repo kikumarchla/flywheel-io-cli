@@ -1,4 +1,4 @@
-"""Xfer storage CRUD commands."""
+"""Manage external storages for hosted exports."""
 import time
 import typing as t
 from datetime import datetime

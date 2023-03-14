@@ -23,11 +23,11 @@ from rich.text import Text
 from typer import Argument, Option
 from yaml import safe_load
 
-from .. import styles as s
-from ..exceptions import Error
-from ..patch import FWTyper
-from ..state import get_state
-from . import utils
+from ... import styles as s
+from ...exceptions import Error
+from ...state import get_state
+from .. import utils
+from . import schedules
 
 
 class UnzipPath(str, enum.Enum):
@@ -80,11 +80,32 @@ class ExportCreate(BaseModel):
         return safe_load(f"{{{val}}}") if val else None
 
 
-class ExportScheduleCreate(ExportCreate):
-    """Export schedule create subschema."""
+project_opt: str = Option(
+    ...,
+    "-p",
+    "--project",
+    help="Flywheel project to export files from",
+)
 
-    type: t.Literal["export"] = "export"
+storage_opt: str = Option(
+    ...,
+    "-s",
+    "--storage",
+    help="Destination storage to export files to",
+)
 
+snapshot_opt: t.Optional[str] = Option(
+    None,
+    metavar="SNAPSHOT",
+    help="Use a specific snapshot instead of creating one",
+)
+
+label_opt: t.Optional[str] = Option(
+    None,
+    "--label",
+    metavar="TXT",
+    help=r"Label to assign to the export  [default: generated]",
+)
 
 level_opt: ExportLevel = Option(
     ExportLevel.acquisition,
@@ -180,6 +201,19 @@ wait_opt = Option(
     help="Wait for the export to finish before exit",
 )
 
+ignore_conflicts_opt: bool = Option(
+    False,
+    "--ignore-conflicts",
+    help="Enable multiple exports on overlapping storages",
+)
+
+storage_override_opt: t.Optional[str] = Option(
+    None,
+    "--storage-config",
+    metavar="CFG",
+    help=r"Override default storage config \[inline YAML]",
+)
+
 
 # COMMANDS
 
@@ -240,29 +274,10 @@ def get_export_payload(  # noqa: PLR0913
 
 
 def run(  # noqa: PLR0913
-    project: str = Option(
-        ...,
-        "-p",
-        "--project",
-        help="Flywheel project to export files from",
-    ),
-    storage: str = Option(
-        ...,
-        "-s",
-        "--storage",
-        help="Destination storage to export files to",
-    ),
-    snapshot: t.Optional[str] = Option(
-        None,
-        metavar="SNAPSHOT",
-        help="Use a specific snapshot instead of creating one",
-    ),
-    label: t.Optional[str] = Option(
-        None,
-        "--label",
-        metavar="TXT",
-        help=r"Label to assign to the export  [default: generated]",
-    ),
+    project: str = project_opt,
+    storage: str = storage_opt,
+    snapshot: t.Optional[str] = snapshot_opt,
+    label: t.Optional[str] = label_opt,
     level: ExportLevel = level_opt,
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
@@ -274,17 +289,8 @@ def run(  # noqa: PLR0913
     delete_extra: bool = delete_extra_opt,
     dry_run: bool = dry_run_opt,
     limit: t.Optional[int] = limit_opt,
-    ignore_conflicts: bool = Option(
-        False,
-        "--ignore-conflicts",
-        help="Enable multiple exports on overlapping storages",
-    ),
-    storage_override: t.Optional[str] = Option(
-        None,
-        "--storage-config",
-        metavar="CFG",
-        help=r"Override default storage config \[inline YAML]",
-    ),
+    ignore_conflicts: bool = ignore_conflicts_opt,
+    storage_override: t.Optional[str] = storage_override_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
@@ -443,29 +449,10 @@ def cancel(
 
 
 def create_schedule(  # noqa: PLR0913
-    project: str = Option(
-        ...,
-        "-p",
-        "--project",
-        help="Flywheel project to export files from",
-    ),
-    storage: str = Option(
-        ...,
-        "-s",
-        "--storage",
-        help="Destination storage to export files to",
-    ),
-    snapshot: t.Optional[str] = Option(
-        None,
-        metavar="SNAPSHOT",
-        help="Use a specific snapshot instead of creating one",
-    ),
-    label: t.Optional[str] = Option(
-        None,
-        "--label",
-        metavar="TXT",
-        help=r"Label to assign to the export  [default: generated]",
-    ),
+    project: str = project_opt,
+    storage: str = storage_opt,
+    snapshot: t.Optional[str] = snapshot_opt,
+    label: t.Optional[str] = label_opt,
     level: ExportLevel = level_opt,
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
@@ -477,40 +464,17 @@ def create_schedule(  # noqa: PLR0913
     delete_extra: bool = delete_extra_opt,
     dry_run: bool = dry_run_opt,
     limit: t.Optional[int] = limit_opt,
-    ignore_conflicts: bool = Option(
-        False,
-        "--ignore-conflicts",
-        help="Enable multiple exports on overlapping storages",
-    ),
-    storage_override: t.Optional[str] = Option(
-        None,
-        "--storage-config",  # consider renaming upstream
-        metavar="CFG",
-        help=r"Override default storage config \[inline YAML]",
-    ),
-    cron: t.Optional[str] = Option(
-        None,
-        "--cron",
-        help="Cron spec to re-run the export periodically",
-    ),
-    start: t.Optional[datetime] = Option(
-        None,
-        "--start",
-        metavar="DATETIME",
-        help="Start time to run once (or enable periodic cron at)",
-    ),
-    end: t.Optional[datetime] = Option(
-        None,
-        "--end",
-        metavar="DATETIME",
-        help="End time to stop periodic cron runs",
-    ),
+    ignore_conflicts: bool = ignore_conflicts_opt,
+    storage_override: t.Optional[str] = storage_override_opt,
+    cron: t.Optional[str] = schedules.cron_opt,
+    start: t.Optional[str] = schedules.start_opt,
+    end: t.Optional[str] = schedules.end_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Export data from a project via the connector service."""
     if not label:
         label = "Scheduled export - created via CLI"
-    export_payload = get_export_payload(
+    operation = get_export_payload(
         project=project,
         storage=storage,
         snapshot=snapshot,
@@ -529,71 +493,46 @@ def create_schedule(  # noqa: PLR0913
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
     )
-
-    schedule_payload = utils.ScheduleCreate(
-        start=start,
-        end=end,
-        cron=cron,
-        operation=ExportScheduleCreate(**export_payload),
-    )
-    payload = schedule_payload.dict(exclude_none=True)
-    schedule = get_state().fw.post("/xfer/schedules", json=payload)
-    # TODO design text output
-    if output == utils.OutputFormat.text:
-        rprint(f"Created schedule with ID {schedule['_id']}")
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedule))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedule))
+    operation["type"] = "export"
+    schedules.create_schedule(cron, start, end, operation, output)
 
 
 def get_schedule(
-    schedule_id: str = Argument(
-        ...,
-        metavar="SCHEDULE",
-        help="Schedule ID to show the details for",
-    ),
+    schedule_id: str = schedules.schedule_id_get_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get export schedule."""
-    fw = get_state().fw
-    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
-    assert schedule.operation.type == "export"
-    if output == utils.OutputFormat.text:
-        utils.print_schedule(schedule)
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedule))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedule))
+    schedules.get_schedule(schedule_id, "export", output)
 
 
 def list_schedules(
-    all_: bool = Option(
-        False,
-        "--all",
-        help="Display all schedules",
-    ),
+    all_: bool = schedules.all_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List export schedules."""
     params: dict = {"operation.type": "export"}
     if not all_:
         params["active"] = True
-    schedules = get_state().fw.get("/xfer/schedules", params=params)
-    if output == utils.OutputFormat.text:
-        rprint(utils.format_schedule_page(schedules))
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedules))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedules))
+    schedules.list_schedules(params, output)
+
+
+def update_schedule(
+    schedule_id: str = schedules.schedule_id_update_arg,
+    cron: t.Optional[str] = schedules.cron_opt,
+    start: t.Optional[str] = schedules.start_opt,
+    end: t.Optional[str] = schedules.end_opt,
+    output: utils.OutputFormat = utils.output_arg,
+):
+    """Update a scheduled export by ID."""
+    fw = get_state().fw
+    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
+    if (op_type := schedule.operation.type) != "export":
+        raise Error(f"Unexpected schedule operation type: {op_type}")
+    schedules.update_schedule(schedule_id, cron, start, end, output)
 
 
 def cancel_schedule(
-    schedule_id: str = Argument(
-        ...,
-        metavar="ID",
-        help="Schedule ID to cancel",
-    ),
+    schedule_id: str = schedules.schedule_id_cancel_arg,
     output: utils.OutputFormat = utils.output_arg,
 ):
     """Cancel a scheduled export by ID."""
@@ -601,14 +540,7 @@ def cancel_schedule(
     schedule = fw.get(f"/xfer/schedules/{schedule_id}")
     if (op_type := schedule.operation.type) != "export":
         raise Error(f"Unexpected schedule operation type: {op_type}")
-    schedule = fw.patch(f"/xfer/schedules/{schedule_id}", json={"active": False})
-    # TODO design text output
-    if output == utils.OutputFormat.text:
-        rprint(f"Canceled schedule with ID {schedule_id}")
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedule))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedule))
+    schedules.cancel_schedule(schedule_id, output)
 
 
 # HELPERS
@@ -745,17 +677,3 @@ def format_page(page: dict) -> t.Union[Text, Table]:
         cells.append(storage["url"] if storage else "-")
         table.add_row(*cells)
     return table
-
-
-schedule = FWTyper(name="schedule", help="Schedule exports to run later or repeatedly")
-schedule.add_command(create_schedule, name="create")
-schedule.add_command(get_schedule, name="get")
-schedule.add_command(list_schedules, name="list")
-schedule.add_command(cancel_schedule, name="cancel")
-
-export = FWTyper(name="export", help=__doc__)
-export.add_command(run)
-export.add_command(schedule)
-export.add_command(get)
-export.add_command(list_, name="list")
-export.add_command(cancel)

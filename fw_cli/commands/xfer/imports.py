@@ -29,25 +29,11 @@ from rich.tree import Tree
 from typer import Argument, Option
 from yaml import safe_load
 
-from .. import styles as s
-from ..exceptions import Error
-from ..patch import FWTyper
-from ..state import get_state
-from . import utils
-
-tree_opt = Option(
-    False,
-    "--tree",
-    is_eager=True,
-    help="Display last import items in a hierarchy",
-)
-
-wait_opt = Option(
-    None,
-    "--wait/--no-wait",
-    is_eager=True,
-    help="Wait for the import to finish before exit",
-)
+from ... import styles as s
+from ...exceptions import Error
+from ...state import get_state
+from .. import utils
+from . import schedules
 
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
@@ -67,109 +53,142 @@ class MissingMeta(str, enum.Enum):
     skip = "skip"
 
 
+project_opt: str = Option(
+    ...,
+    "-p",
+    "--project",
+    metavar="PRJ",
+    help="Flywheel project to import files to",
+)
+storage_opt: str = Option(
+    ...,
+    "-s",
+    "--storage",
+    metavar="ID",
+    help="Storage to import files from",
+)
+label_opt: t.Optional[str] = Option(
+    None,
+    "--label",
+    metavar="TXT",
+    help=r"Label to assign to the import  [default: generated]",
+)
+# TODO -c --container - rename level in xfer
+include_opt: t.List[str] = Option(
+    [],
+    "-i",
+    "--include",
+    metavar="FILT",
+    show_default=False,
+    help=f"Include only {filt_str}",
+)
+exclude_opt: t.List[str] = Option(
+    [],
+    "-e",
+    "--exclude",
+    metavar="FILT",
+    show_default=False,
+    help=f"Exclude any {filt_str}",
+)
+mappings_opt: t.List[str] = Option(
+    [],
+    "-m",
+    "--mapping",
+    metavar="SRC=DST",
+    help=r"Metadata mapping patterns  \[multi allowed]",
+)
+defaults_opt: t.List[str] = Option(
+    None,
+    "--default",
+    metavar="DST=VAL",
+    help=r"Metadata fallback defaults  \[multi allowed]",
+)
+overrides_opt: t.List[str] = Option(
+    None,
+    "--override",
+    metavar="DST=VAL",
+    help=r"Metadata manual overrides  \[multi allowed]",
+)
+rules_opt: t.List[str] = Option(
+    [],
+    "-r",
+    "--rule",
+    metavar="RULE",
+    show_default=False,
+    help=r"Additional import rules  \[inline YAML, multi allowed]",
+)
+overwrite_existing_opt: Overwrite = Option(
+    Overwrite.auto,
+    "--overwrite",
+    metavar="WHEN",
+    show_default=False,
+    help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
+)
+dry_run_opt: bool = Option(
+    False,
+    "--dry-run",
+    show_default=False,
+    help="Process files without actually transferring them",
+)
+limit_opt: t.Optional[int] = Option(
+    None,
+    "--limit",
+    metavar="N",
+    help="Stop processing after reaching a given file limit",
+)
+fail_fast_opt: t.Optional[str] = Option(
+    None,
+    "--fail-fast",
+    metavar="N[%]",
+    help="Stop processing after reaching a failure threshold",
+)
+missing_meta_opt: MissingMeta = Option(
+    MissingMeta.fail,
+    "--missing-meta",
+    metavar="ACT",
+    show_default=False,
+    help=f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
+)
+storage_override_opt: t.Optional[str] = Option(
+    None,
+    "--storage-config",  # TODO consider renaming upstream
+    metavar="CFG",
+    help=r"Override default storage config \[inline YAML]",
+)
+
+
+tree_opt = Option(
+    False,
+    "--tree",
+    is_eager=True,
+    help="Display last import items in a hierarchy",
+)
+
+wait_opt = Option(
+    None,
+    "--wait/--no-wait",
+    is_eager=True,
+    help="Wait for the import to finish before exit",
+)
+
+
 def run(  # noqa: PLR0913
-    project: str = Option(
-        ...,
-        "-p",
-        "--project",
-        metavar="PRJ",
-        help="Flywheel project to import files to",
-    ),
-    storage: str = Option(
-        ...,
-        "-s",
-        "--storage",
-        metavar="ID",
-        help="Storage to import files from",
-    ),
-    label: t.Optional[str] = Option(
-        None,
-        "--label",
-        metavar="TXT",
-        help=r"Label to assign to the import  [default: generated]",
-    ),
+    project: str = project_opt,
+    storage: str = storage_opt,
+    label: t.Optional[str] = label_opt,
     # TODO -c --container - rename level in xfer
-    include: t.List[str] = Option(
-        [],
-        "-i",
-        "--include",
-        metavar="FILT",
-        show_default=False,
-        help=f"Include only {filt_str}",
-    ),
-    exclude: t.List[str] = Option(
-        [],
-        "-e",
-        "--exclude",
-        metavar="FILT",
-        show_default=False,
-        help=f"Exclude any {filt_str}",
-    ),
-    mappings: t.List[str] = Option(
-        [],
-        "-m",
-        "--mapping",
-        metavar="SRC=DST",
-        help=r"Metadata mapping patterns  \[multi allowed]",
-    ),
-    defaults: t.List[str] = Option(
-        None,
-        "--default",
-        metavar="DST=VAL",
-        help=r"Metadata fallback defaults  \[multi allowed]",
-    ),
-    overrides: t.List[str] = Option(
-        None,
-        "--override",
-        metavar="DST=VAL",
-        help=r"Metadata manual overrides  \[multi allowed]",
-    ),
-    rules: t.List[str] = Option(
-        [],
-        "-r",
-        "--rule",
-        metavar="RULE",
-        show_default=False,
-        help=r"Additional import rules  \[inline YAML, multi allowed]",
-    ),
-    overwrite_existing: Overwrite = Option(
-        Overwrite.auto,
-        "--overwrite",
-        metavar="WHEN",
-        show_default=False,
-        help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
-    ),
-    dry_run: bool = Option(
-        False,
-        "--dry-run",
-        show_default=False,
-        help="Process files without actually transferring them",
-    ),
-    limit: t.Optional[int] = Option(
-        None,
-        "--limit",
-        metavar="N",
-        help="Stop processing after reaching a given file limit",
-    ),
-    fail_fast: t.Optional[str] = Option(
-        None,
-        "--fail-fast",
-        metavar="N[%]",
-        help="Stop processing after reaching a failure threshold",
-    ),
-    missing_meta: MissingMeta = Option(
-        MissingMeta.fail,
-        "--missing-meta",
-        metavar="ACT",
-        show_default=False,
-        help=f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
-    ),
-    storage_override: t.Optional[str] = Option(
-        None,
-        "--storage-config",  # TODO consider renaming upstream
-        metavar="CFG",
-        help=r"Override default storage config \[inline YAML]",
-    ),
+    include: t.List[str] = include_opt,
+    exclude: t.List[str] = exclude_opt,
+    mappings: t.List[str] = mappings_opt,
+    defaults: t.List[str] = defaults_opt,
+    overrides: t.List[str] = overrides_opt,
+    rules: t.List[str] = rules_opt,
+    overwrite_existing: Overwrite = overwrite_existing_opt,
+    dry_run: bool = dry_run_opt,
+    limit: t.Optional[int] = limit_opt,
+    fail_fast: t.Optional[str] = fail_fast_opt,
+    missing_meta: MissingMeta = missing_meta_opt,
+    storage_override: t.Optional[str] = storage_override_opt,
     tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
@@ -321,131 +340,31 @@ def cancel(
 
 
 def create_schedule(  # noqa: PLR0913
-    project: str = Option(
-        ...,
-        "-p",
-        "--project",
-        metavar="PRJ",
-        help="Flywheel project to import files to",
-    ),
-    storage: str = Option(
-        ...,
-        "-s",
-        "--storage",
-        metavar="ID",
-        help="Storage to import files from",
-    ),
-    label: t.Optional[str] = Option(
-        None,
-        "--label",
-        metavar="TXT",
-        help=r"Label to assign to the import  [default: generated]",
-    ),
+    project: str = project_opt,
+    storage: str = storage_opt,
+    label: t.Optional[str] = label_opt,
     # TODO -c --container - rename level in xfer
-    include: t.List[str] = Option(
-        [],
-        "-i",
-        "--include",
-        metavar="FILT",
-        show_default=False,
-        help=f"Include only {filt_str}",
-    ),
-    exclude: t.List[str] = Option(
-        [],
-        "-e",
-        "--exclude",
-        metavar="FILT",
-        show_default=False,
-        help=f"Exclude any {filt_str}",
-    ),
-    mappings: t.List[str] = Option(
-        [],
-        "-m",
-        "--mapping",
-        metavar="SRC=DST",
-        help=r"Metadata mapping patterns  \[multi allowed]",
-    ),
-    defaults: t.List[str] = Option(
-        None,
-        "--default",
-        metavar="DST=VAL",
-        help=r"Metadata fallback defaults  \[multi allowed]",
-    ),
-    overrides: t.List[str] = Option(
-        None,
-        "--override",
-        metavar="DST=VAL",
-        help=r"Metadata manual overrides  \[multi allowed]",
-    ),
-    rules: t.List[str] = Option(
-        [],
-        "-r",
-        "--rule",
-        metavar="RULE",
-        show_default=False,
-        help=r"Additional import rules  \[inline YAML, multi allowed]",
-    ),
-    overwrite_existing: Overwrite = Option(
-        Overwrite.auto,
-        "--overwrite",
-        metavar="WHEN",
-        show_default=False,
-        help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
-    ),
-    dry_run: bool = Option(
-        False,
-        "--dry-run",
-        show_default=False,
-        help="Process files without actually transferring them",
-    ),
-    limit: t.Optional[int] = Option(
-        None,
-        "--limit",
-        metavar="N",
-        help="Stop processing after reaching a given file limit",
-    ),
-    fail_fast: t.Optional[str] = Option(
-        None,
-        "--fail-fast",
-        metavar="N[%]",
-        help="Stop processing after reaching a failure threshold",
-    ),
-    missing_meta: MissingMeta = Option(
-        MissingMeta.fail,
-        "--missing-meta",
-        metavar="ACT",
-        show_default=False,
-        help=f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
-    ),
-    storage_override: t.Optional[str] = Option(
-        None,
-        "--storage-config",
-        metavar="CFG",
-        help=r"Override default storage config \[inline YAML]",
-    ),
-    cron: t.Optional[str] = Option(
-        None,
-        "--cron",
-        help="Cron spec to re-run the import periodically",
-    ),
-    start: t.Optional[datetime] = Option(
-        None,
-        "--start",
-        metavar="DATETIME",
-        help="Start time to run once (or enable periodic cron at)",
-    ),
-    end: t.Optional[datetime] = Option(
-        None,
-        "--end",
-        metavar="DATETIME",
-        help="End time to stop periodic cron runs",
-    ),
+    include: t.List[str] = include_opt,
+    exclude: t.List[str] = exclude_opt,
+    mappings: t.List[str] = mappings_opt,
+    defaults: t.List[str] = defaults_opt,
+    overrides: t.List[str] = overrides_opt,
+    rules: t.List[str] = rules_opt,
+    overwrite_existing: Overwrite = overwrite_existing_opt,
+    dry_run: bool = dry_run_opt,
+    limit: t.Optional[int] = limit_opt,
+    fail_fast: t.Optional[str] = fail_fast_opt,
+    missing_meta: MissingMeta = missing_meta_opt,
+    storage_override: t.Optional[str] = storage_override_opt,
+    cron: t.Optional[str] = schedules.cron_opt,
+    start: t.Optional[str] = schedules.start_opt,
+    end: t.Optional[str] = schedules.end_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Create import schedule."""
     if not label:
         label = "Scheduled import - created via CLI"
-    import_payload = get_import_payload(
+    operation = get_import_payload(
         project=project,
         storage=storage,
         label=label,
@@ -462,71 +381,46 @@ def create_schedule(  # noqa: PLR0913
         missing_meta=missing_meta,
         storage_override=storage_override,
     )
-
-    schedule_payload = utils.ScheduleCreate(
-        start=start,
-        end=end,
-        cron=cron,
-        operation=ImportScheduleCreate(**import_payload),
-    )
-    payload = schedule_payload.dict(exclude_none=True)
-    schedule = get_state().fw.post("/xfer/schedules", json=payload)
-    # TODO design text output
-    if output == utils.OutputFormat.text:
-        rprint(f"Created schedule with ID {schedule['_id']}")
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedule))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedule))
+    operation["type"] = "import"
+    schedules.create_schedule(cron, start, end, operation, output)
 
 
 def get_schedule(
-    schedule_id: str = Argument(
-        ...,
-        metavar="SCHEDULE",
-        help="Schedule ID to show the details for",
-    ),
+    schedule_id: str = schedules.schedule_id_get_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get import schedule."""
-    fw = get_state().fw
-    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
-    assert schedule.operation.type == "import"
-    if output == utils.OutputFormat.text:
-        utils.print_schedule(schedule)
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedule))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedule))
+    schedules.get_schedule(schedule_id, "import", output)
 
 
 def list_schedules(
-    all_: bool = Option(
-        False,
-        "--all",
-        help="Display all schedules",
-    ),
+    all_: bool = schedules.all_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List import schedules."""
     params: dict = {"operation.type": "import"}
     if not all_:
         params["active"] = True
-    schedules = get_state().fw.get("/xfer/schedules", params=params)
-    if output == utils.OutputFormat.text:
-        rprint(utils.format_schedule_page(schedules))
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedules))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedules))
+    schedules.list_schedules(params, output)
+
+
+def update_schedule(
+    schedule_id: str = schedules.schedule_id_update_arg,
+    cron: t.Optional[str] = schedules.cron_opt,
+    start: t.Optional[str] = schedules.start_opt,
+    end: t.Optional[str] = schedules.end_opt,
+    output: utils.OutputFormat = utils.output_arg,
+):
+    """Update a scheduled import by ID."""
+    fw = get_state().fw
+    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
+    if (op_type := schedule.operation.type) != "import":
+        raise Error(f"Unexpected schedule operation type: {op_type}")
+    schedules.update_schedule(schedule_id, cron, start, end, output)
 
 
 def cancel_schedule(
-    schedule_id: str = Argument(
-        ...,
-        metavar="ID",
-        help="Schedule ID to cancel",
-    ),
+    schedule_id: str = schedules.schedule_id_cancel_arg,
     output: utils.OutputFormat = utils.output_arg,
 ):
     """Cancel a scheduled import by ID."""
@@ -534,14 +428,7 @@ def cancel_schedule(
     schedule = fw.get(f"/xfer/schedules/{schedule_id}")
     if (op_type := schedule.operation.type) != "import":
         raise Error(f"Unexpected schedule operation type: {op_type}")
-    schedule = fw.patch(f"/xfer/schedules/{schedule_id}", json={"active": False})
-    # TODO design text output
-    if output == utils.OutputFormat.text:
-        rprint(f"Canceled schedule with ID {schedule_id}")
-    elif output == utils.OutputFormat.yaml:  # pragma: no cover
-        utils.autopager(utils.format_yaml(schedule))
-    else:  # pragma: no cover
-        utils.autopager(utils.format_json(schedule))
+    schedules.cancel_schedule(schedule_id, output)
 
 
 # MODELS
@@ -578,12 +465,6 @@ class ImportCreate(BaseModel):
     def validate_storage_override(cls, val) -> t.Optional[dict]:
         """Load storage override from inline YAML syntax."""
         return safe_load(f"{{{val}}}") if val else None
-
-
-class ImportScheduleCreate(ImportCreate):
-    """Export schedule create subschema."""
-
-    type: t.Literal["import"] = "import"
 
 
 # HELPERS
@@ -920,17 +801,3 @@ class Node(dict):  # pragma: no cover
         for _, value in sorted(self.items()):
             value.tree(node)
         return node
-
-
-schedule = FWTyper(name="schedule", help="Schedule imports to run later or repeatedly")
-schedule.add_command(create_schedule, name="create")
-schedule.add_command(get_schedule, name="get")
-schedule.add_command(list_schedules, name="list")
-schedule.add_command(cancel_schedule, name="cancel")
-
-import_ = FWTyper(name="import", help=__doc__)
-import_.add_command(run)
-import_.add_command(schedule)
-import_.add_command(get)
-import_.add_command(list_, name="list")
-import_.add_command(cancel)

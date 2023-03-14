@@ -14,14 +14,13 @@ from typer.completion import show_callback as show_completion
 
 from . import ENV_PREFIX, __version__
 from .commands.admin import admin
-from .commands.export import export
 from .commands.gear import gear
-from .commands.import_ import import_
 from .commands.job import job
 from .commands.login import login, logout
 from .commands.ls import ls
 from .commands.todo import cp
 from .commands.update import update
+from .commands.xfer import exp_cmd, imp_cmd
 from .exceptions import Abort, Error, Exit
 from .patch import FWGroup, FWTyper
 from .state import get_state
@@ -148,10 +147,10 @@ fw = FWTyper(
 fw.add_command(login)
 fw.add_command(cp, hidden=True)
 fw.add_command(ls)
-fw.add_command(import_, name="import", hidden=True)  # TODO uncomment once ready
-fw.add_command(import_, name="imports", alias_of="import")
-fw.add_command(export)
-fw.add_command(export, name="exports", alias_of="export")
+fw.add_command(imp_cmd, name="import", hidden=True)  # TODO unhide once ready
+fw.add_command(imp_cmd, name="imports", alias_of="import")
+fw.add_command(exp_cmd)
+fw.add_command(exp_cmd, name="exports", alias_of="export")
 fw.add_command(gear)
 fw.add_command(job)
 fw.add_command(admin)
