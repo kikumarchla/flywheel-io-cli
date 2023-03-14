@@ -480,6 +480,26 @@ def create_schedule(  # noqa: PLR0913
         utils.autopager(utils.format_json(schedule))
 
 
+def get_schedule(
+    schedule_id: str = Argument(
+        ...,
+        metavar="SCHEDULE",
+        help="Schedule ID to show the details for",
+    ),
+    output: utils.OutputFormat = utils.output_arg,
+) -> None:
+    """Get import schedule."""
+    fw = get_state().fw
+    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
+    assert schedule.operation.type == "import"
+    if output == utils.OutputFormat.text:
+        utils.print_schedule(schedule)
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(schedule))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(schedule))
+
+
 def cancel_schedule(
     schedule_id: str = Argument(
         ...,
@@ -883,6 +903,7 @@ class Node(dict):  # pragma: no cover
 
 schedule = FWTyper(name="schedule", help="Schedule imports to run later or repeatedly")
 schedule.add_command(create_schedule, name="create")
+schedule.add_command(get_schedule, name="get")
 schedule.add_command(cancel_schedule, name="cancel")
 
 import_ = FWTyper(name="import", help=__doc__)

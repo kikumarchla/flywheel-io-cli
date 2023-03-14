@@ -547,6 +547,26 @@ def create_schedule(  # noqa: PLR0913
         utils.autopager(utils.format_json(schedule))
 
 
+def get_schedule(
+    schedule_id: str = Argument(
+        ...,
+        metavar="SCHEDULE",
+        help="Schedule ID to show the details for",
+    ),
+    output: utils.OutputFormat = utils.output_arg,
+) -> None:
+    """Get export schedule."""
+    fw = get_state().fw
+    schedule = fw.get(f"/xfer/schedules/{schedule_id}")
+    assert schedule.operation.type == "export"
+    if output == utils.OutputFormat.text:
+        utils.print_schedule(schedule)
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
+        utils.autopager(utils.format_yaml(schedule))
+    else:  # pragma: no cover
+        utils.autopager(utils.format_json(schedule))
+
+
 def cancel_schedule(
     schedule_id: str = Argument(
         ...,
@@ -708,6 +728,7 @@ def format_page(page: dict) -> t.Union[Text, Table]:
 
 schedule = FWTyper(name="schedule", help="Schedule exports to run later or repeatedly")
 schedule.add_command(create_schedule, name="create")
+schedule.add_command(get_schedule, name="get")
 schedule.add_command(cancel_schedule, name="cancel")
 
 export = FWTyper(name="export", help=__doc__)
