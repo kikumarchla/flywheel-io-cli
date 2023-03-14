@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 import pytest
 import yaml
-from fw_utils import assert_like, attrify, format_datetime, hrsize, hrtime
+from fw_utils import assert_like, attrify, format_datetime, get_datetime, hrsize, hrtime
 
 ID_0 = "000000000000000000000000"
 DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
@@ -18,7 +18,6 @@ E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 EXP = {"_id": E_ID, "label": "Export", "status": "running", "total_time": 10}
-SCH_INACTIVE = {"_id": SC_ID, "active": False}
 EXP["refs"] = {"project": P_ID, "storage": S_ID}
 STATS = {
     "status": "running",
@@ -47,15 +46,20 @@ SCHEDULE_PAGE = {"results": [SCHEDULE]}
 
 @pytest.fixture
 def api(api):
+    def schedule_patch():
+        response = SCHEDULE.copy()
+        response.update(api.request.json)
+        return response
+
     api.add_response(f"/api/projects/{P_ID}", PRJ)
     api.add_response(f"/xfer/storages/{S_ID}", {"url": "s3://bucket"})
     api.add_response("/xfer/exports", EXP, method="POST")
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
     api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
+    api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
     api.add_response("/xfer/schedules", SCHEDULE, method="POST")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE)
-    api.add_response(f"/xfer/schedules/{SC_ID}", SCH_INACTIVE, method="PATCH")
-    api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
+    api.add_callback(f"/xfer/schedules/{SC_ID}", schedule_patch, methods=["PATCH"])
     return api
 
 
@@ -311,8 +315,8 @@ def test_export_schedule_create(cli, api):
     assert result.stdout.strip() == f"Created schedule with ID {SC_ID}"
     assert_like(
         {
-            "start": "2022-01-01T00:00:00",
-            "end": "2022-01-02T00:00:00",
+            "start": format_datetime(get_datetime("2022-01-01")),
+            "end": format_datetime(get_datetime("2022-01-02")),
             "cron": "* * * * *",
             "operation": {
                 "type": "export",
@@ -329,8 +333,8 @@ def test_export_schedule_list(cli, api):
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "ID                        Source              Destionation  \n"
-        "000000000000000000000004  fw://group/Project  s3://bucket   \n"
+        "ID                        Source              Destination  \n"
+        "000000000000000000000004  fw://group/Project  s3://bucket  \n"
     )
 
     assert api.request_map["GET /xfer/schedules"].params == {
@@ -345,8 +349,8 @@ def test_export_schedule_list_all(cli, api):
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "ID                        Source              Destionation  \n"
-        "000000000000000000000004  fw://group/Project  s3://bucket   \n"
+        "ID                        Source              Destination  \n"
+        "000000000000000000000004  fw://group/Project  s3://bucket  \n"
     )
 
     assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "export"}
@@ -361,7 +365,7 @@ def test_export_schedule_list_empty(cli, api):
     assert result.stdout == "Nothing to show\n"
 
 
-def test_export_schedule_get(cli, api):  # pylint: disable=unused-argument
+def test_export_schedule_get(cli, api):
     cmd = f"export schedule get {SC_ID}"
     result = cli.run(cmd)
 
@@ -388,10 +392,32 @@ def test_export_schedule_get_invalid(cli, api):
     assert result.exit_code == 1
 
 
+def test_export_update_schedule(cli, api):
+    cmd = f"export schedule update {SC_ID} --cron '*/5 * * * *' --start null"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert_like(
+        {"cron": "*/5 * * * *", "start": None},
+        api.request_map[f"PATCH /xfer/schedules/{SC_ID}"].json,
+    )
+
+
+def test_export_update_schedule_raises_w_invalid_op_type(cli, api):
+    schedule = {"_id": SC_ID, "operation": {"type": "import"}}
+    api.add_response(f"/xfer/schedules/{SC_ID}", schedule)
+    cmd = f"export schedule update {SC_ID} --cron '*/5 * * * *'"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Unexpected schedule operation type" in result.stderr
+
+
 def test_export_cancel_schedule(cli, api):
     cmd = f"export schedule cancel {SC_ID}"
     result = cli.run(cmd)
     assert result.exit_code == 0
+    assert_like(
+        {"active": False}, api.request_map[f"PATCH /xfer/schedules/{SC_ID}"].json
+    )
 
 
 def test_export_cancel_schedule_raises_w_invalid_op_type(cli, api):
