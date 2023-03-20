@@ -312,7 +312,7 @@ def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
     res = fw.get("/api/gears", params=params)
     gear_dict = []
     for g in res:
-        enabled = not g.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
+        enabled = g.disabled is None
         gear_dict.append(
             {
                 "id": g._id,
@@ -328,7 +328,7 @@ def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
 def get_gear_by_id(id_: str, fw: FWClient):
     """Get a single gear by id."""
     res = fw.get(f"/api/gears/{id_}")
-    enabled = not res.gear.get("custom", {}).get("flywheel", {}).get("invalid", False)
+    enabled = res.disabled is None
     return {
         "id": res._id,
         "name": res.gear.name,

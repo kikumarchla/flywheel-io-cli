@@ -11,6 +11,7 @@ def gear_response(gear_def):
         gears.append(
             {
                 "_id": id_,
+                "disabled": "test" if invalid else None,
                 "gear": {
                     "label": "Test gear",
                     "name": "test-gear",
