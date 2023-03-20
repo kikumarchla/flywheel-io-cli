@@ -145,8 +145,8 @@ def test_gear_enable_disable_cant_get_gears(cli_admin, api):
         #   Already in the state the function tries to get it into
         #   It will skip the POST and succeed.
         ("enable", True, 1, "Could not enable"),
-        ("disable", True, 0, "Result"),
-        ("enable", False, 0, "Result"),
+        ("disable", True, 0, "no availability change"),
+        ("enable", False, 0, "no availability change"),
         ("disable", False, 1, "Could not disable"),
     ],
 )

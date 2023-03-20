@@ -92,19 +92,24 @@ def _change_availability(name_or_id: str, enable) -> None:  # noqa: PLR0912
         idx_list = parse_to_handle(to_handle)
     else:
         idx_list = [0]
+    changed = False
     for idx in idx_list:
         try:
             g = gear_dict[idx]
         except KeyError as exc:
             raise Error(f"Could not parse {to_handle}") from exc
-        if g["enabled"] == (not enable):
-            try:
-                state.fw.post(f"/api/gears/{g['id']}/{method}")
-                g["enabled"] = enable
-            except (ClientError, ServerError) as e:
-                raise Error(f"Could not {method} {g['name']}") from e
-    rprint(green("Result: "))
-    rprint(gear_table(gear_dict))
+        if g["enabled"] == enable:
+            rprint(f"{g['name']}@{g['version']}, no availability change, skipping.")
+            continue
+        try:
+            state.fw.post(f"/api/gears/{g['id']}/{method}")
+            g["enabled"] = enable
+            changed = True
+        except (ClientError, ServerError) as e:
+            raise Error(f"Could not {method} {g['name']}") from e
+    if changed:
+        rprint(green("Result: "))
+        rprint(gear_table(gear_dict))
 
 
 def parse_to_handle(to_handle: str) -> t.List[int]:
