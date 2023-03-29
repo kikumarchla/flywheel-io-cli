@@ -394,6 +394,12 @@ def list_(
         metavar="INT",
         help=r"Page limit  [default: 25]",
     ),
+    all_: bool = Option(
+        False,
+        "--all",
+        show_default=False,
+        help="Display previous runs of scheduled exports",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List exports.
@@ -406,6 +412,8 @@ def list_(
         params["filter"] = ",".join(filters)
     if after_id:  # pragma: no cover
         params["after_id"] = after_id
+    if all_:  # pragma: no cover
+        params["all"] = True
     try:
         exports = get_state().fw.get("/xfer/exports", params=params)
     except ClientError as exc:  # pragma: no cover

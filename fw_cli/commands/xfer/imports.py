@@ -291,6 +291,12 @@ def list_(
         metavar="INT",
         help=r"Page limit  [default: 25]",
     ),
+    all_: bool = Option(
+        False,
+        "--all",
+        show_default=False,
+        help="Display previous runs of scheduled imports",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List imports.
@@ -304,6 +310,8 @@ def list_(
         params["filter"] = ",".join(filters)
     if after_id:  # pragma: no cover
         params["after_id"] = after_id
+    if all_:  # pragma: no cover
+        params["all"] = True
     imports = get_state().fw.get("/xfer/imports", params=params)
     if output == utils.OutputFormat.text:
         rprint(format_page(imports))
