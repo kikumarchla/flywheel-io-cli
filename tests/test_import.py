@@ -323,10 +323,10 @@ def test_import_schedule_get(cli, api):
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "ID: 000000000000000000000004\n"
-        "Start: 2022-01-01\n"
-        "End: 2022-01-01\n"
-        "Cron: * * * * *\n"
+        "ID 000000000000000000000004\n"
+        "Start 2022-01-01 00:00:00\n"
+        "End 2022-01-01 00:00:00\n"
+        "Cron * * * * *\n"
         "Project fw://group/Project\n"
         "Storage s3://bucket\n"
     )
@@ -353,11 +353,11 @@ def test_import_schedule_get_inactive(cli, api):
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "ID: 000000000000000000000004\n"
-        "Active: False\n"
-        "Start: 2022-01-01\n"
-        "End: 2022-01-01\n"
-        "Cron: * * * * *\n"
+        "ID 000000000000000000000004\n"
+        "Active False\n"
+        "Start 2022-01-01 00:00:00\n"
+        "End 2022-01-01 00:00:00\n"
+        "Cron * * * * *\n"
         "Project fw://group/Project\n"
         "Storage s3://bucket\n"
     )

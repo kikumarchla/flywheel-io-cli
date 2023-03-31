@@ -15,6 +15,8 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 
+DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+
 
 def validate_datetime(cls, value: str | None) -> datetime | None:
     """Validate datetime value."""
@@ -141,15 +143,15 @@ def cancel_schedule(schedule_id: str, output: utils.OutputFormat) -> None:
 
 def print_schedule(schedule: dict) -> None:
     """Print schedule."""
-    rprint(Text.assemble(("ID:", "bold"), f" {schedule['_id']}"))
+    rprint(Text.assemble(("ID", "bold"), f" {schedule['_id']}"))
     if not schedule["active"]:
-        rprint(Text.assemble(("Active:", "bold"), f" {schedule['active']}"))
-    if schedule["start"]:
-        rprint(Text.assemble(("Start:", "bold"), f" {schedule['start']}"))
-    if schedule["end"]:
-        rprint(Text.assemble(("End:", "bold"), f" {schedule['end']}"))
-    if schedule["cron"]:
-        rprint(Text.assemble(("Cron:", "bold"), f" {schedule['cron']}"))
+        rprint(Text.assemble(("Active", "bold"), f" {schedule['active']}"))
+    if schedule.get("start"):
+        rprint(Text.assemble(("Start", "bold"), f" {fmt_dt(schedule['start'])}"))
+    if schedule.get("end"):
+        rprint(Text.assemble(("End", "bold"), f" {fmt_dt(schedule['end'])}"))
+    if schedule.get("cron"):
+        rprint(Text.assemble(("Cron", "bold"), f" {schedule['cron']}"))
 
     fw = get_state().fw
     prj = fw.get(f"/api/projects/{schedule['operation']['refs']['project']}")
@@ -180,6 +182,11 @@ def format_schedule_page(page: dict) -> t.Union[Text, Table]:
         cells = [s.cyan(sch["_id"]), src, dst]
         table.add_row(*cells)
     return table
+
+
+def fmt_dt(timestamp: str) -> str:
+    """Format datetime with seconds precision for text outputs."""
+    return get_datetime(timestamp).strftime(DATETIME_FORMAT)
 
 
 schedule_id_get_opt: str = Argument(
