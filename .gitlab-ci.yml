@@ -10,6 +10,11 @@ variables:
   PYVER: "3.10"
   # TODO enable publishing on pypi when ready
 
+test:pre-commit:3.8:
+  extends: .test:pre-commit
+  variables:
+    PYVER: "3.8"
+
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
   stage: publish
