@@ -1,5 +1,4 @@
 """Import data from a storage to FW."""
-
 import enum
 import gzip
 import json
