@@ -69,9 +69,8 @@ def permission(  # noqa: PLR0913
             if add:
                 if id_ not in perms:
                     perms.append(id_)
-            else:
-                if id_ in perms:
-                    perms.remove(id_)
+            elif id_ in perms:
+                perms.remove(id_)
     try:
         payload = permissions.dict()
         res = state.fw.put(f"/api/gears/{gear_name}/permissions", json=payload)

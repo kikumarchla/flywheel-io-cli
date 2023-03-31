@@ -147,7 +147,7 @@ fw = FWTyper(
 fw.add_command(login)
 fw.add_command(cp, hidden=True)
 fw.add_command(ls)
-fw.add_command(imp_cmd, name="import", hidden=True)  # TODO unhide once ready
+fw.add_command(imp_cmd, name="import")
 fw.add_command(imp_cmd, name="imports", alias_of="import")
 fw.add_command(exp_cmd)
 fw.add_command(exp_cmd, name="exports", alias_of="export")
