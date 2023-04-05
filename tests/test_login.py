@@ -88,7 +88,7 @@ def test_login_with_invalid_api_url(cli):
 
 
 def test_login_with_envvar(cli, api):
-    api_key = f"{api.url}:user"
+    api_key = f"{api.url}:key"
     auth_status = {
         "origin": {"id": "user@flywheel.io"},
         "user_is_admin": False,
@@ -105,7 +105,7 @@ def test_login_with_envvar(cli, api):
     expected_request = {
         "method": "GET",
         "url": "/api/auth/status",
-        "headers": {"Authorization": f"scitran-user {api_key}"},
+        "headers": {"Authorization": "scitran-user key"},
     }
     assert_like([expected_request], api.requests)
     expected_profile = {
