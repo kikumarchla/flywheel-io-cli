@@ -8,7 +8,7 @@ import typing as t
 from datetime import datetime
 from http import HTTPStatus
 
-from fw_client import ClientError
+from fw_client import ClientError, NotFound
 from fw_meta.exports import ExportLevel, ExportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
@@ -348,7 +348,8 @@ def get(
     fw-beta export get <EXPORT>
     """
     fw = get_state().fw
-    finished = is_final(fw.get(f"/xfer/exports/{export_id}").status)
+    exp = get_export(export_id)
+    finished = is_final(exp.status)
     if logs:  # pragma: no cover
         if finished:
             url = fw.get(f"/xfer/exports/{export_id}/logs").url
@@ -370,7 +371,7 @@ def get(
     if wait and not finished:  # pragma: no cover
         stderr_console = Console(stderr=True)
         show_export_progress(export_id, wait=wait, console=stderr_console)
-    exp = fw.get(f"/xfer/exports/{export_id}")
+    exp = get_export(export_id, join=["project", "storage"])
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(exp))
     else:
@@ -554,6 +555,15 @@ def cancel_schedule(
 # HELPERS
 
 
+def get_export(export_id: str, join: t.Optional[t.List[str]] = None) -> AttrDict:
+    """Get an export."""
+    params = {"join": join} if join else None
+    try:
+        return get_state().fw.get(f"/xfer/exports/{export_id}", params=params)
+    except NotFound as exc:
+        raise Error(exc.json()["message"]) from None
+
+
 def is_final(status: str) -> bool:
     """Return True IFF the given status is terminal."""
     return status in {"success", "failed", "canceled"}  # pragma: no cover
@@ -565,11 +575,9 @@ def show_export_progress(
     console: Console = None,
 ) -> None:
     """Display and or wait progress of an export."""
-    fw = get_state().fw
-    exp = fw.get(f"/xfer/exports/{export_id}")
-    prj = fw.get(f"/api/projects/{exp.refs.project}")
-    src = f"fw://{prj.parents.group}/{prj.label}"
-    dst = fw.get(f"/xfer/storages/{exp.refs.storage}").url
+    exp = get_export(export_id, join=["project", "storage"])
+    src = f"fw://{exp.project.parents.group}/{exp.project.label}"
+    dst = exp.storage.url
 
     def get_stats():
         return get_state().fw.get(f"/xfer/exports/{export_id}/stats")

@@ -3,7 +3,8 @@ import typing as t
 from datetime import datetime
 
 from croniter import croniter
-from fw_utils import get_datetime
+from fw_client import NotFound
+from fw_utils import AttrDict, get_datetime
 from pydantic import BaseModel, validator
 from rich import print as rprint
 from rich.table import Column, Table
@@ -82,7 +83,11 @@ def create_schedule(
 
 def get_schedule(schedule_id: str, op_type: str, output: utils.OutputFormat) -> None:
     """Get a schedule by id and type."""
-    schedule = get_state().fw.get(f"/xfer/schedules/{schedule_id}")
+    params = {"join": ["project", "storage"]}
+    try:
+        schedule = get_state().fw.get(f"/xfer/schedules/{schedule_id}", params=params)
+    except NotFound as exc:
+        raise Error(exc.json()["message"]) from None
     if (got_type := schedule.operation.type) != op_type:
         raise Error(f"Unexpected schedule operation type: {got_type}")
     if output == utils.OutputFormat.text:
@@ -95,6 +100,7 @@ def get_schedule(schedule_id: str, op_type: str, output: utils.OutputFormat) -> 
 
 def list_schedules(params: dict, output: utils.OutputFormat) -> None:
     """List schedules."""
+    params.setdefault("join", ["project", "storage"])
     page = get_state().fw.get("/xfer/schedules", params=params)
     if output == utils.OutputFormat.text:
         rprint(format_schedule_page(page))
@@ -141,7 +147,7 @@ def cancel_schedule(schedule_id: str, output: utils.OutputFormat) -> None:
         utils.autopager(utils.format_json(schedule))
 
 
-def print_schedule(schedule: dict) -> None:
+def print_schedule(schedule: AttrDict) -> None:
     """Print schedule."""
     rprint(Text.assemble(("ID", "bold"), f" {schedule['_id']}"))
     if not schedule["active"]:
@@ -153,13 +159,9 @@ def print_schedule(schedule: dict) -> None:
     if schedule.get("cron"):
         rprint(Text.assemble(("Cron", "bold"), f" {schedule['cron']}"))
 
-    fw = get_state().fw
-    prj = fw.get(f"/api/projects/{schedule['operation']['refs']['project']}")
-    project = f"fw://{prj.parents.group}/{prj.label}"
-    storage = fw.get(f"/xfer/storages/{schedule['operation']['refs']['storage']}").url
-
+    project = f"fw://{schedule.project.parents.group}/{schedule.project.label}"
     rprint(Text.assemble(("Project", "bold"), f" {project}"))
-    rprint(Text.assemble(("Storage", "bold"), f" {storage}"))
+    rprint(Text.assemble(("Storage", "bold"), f" {schedule.storage.url}"))
 
 
 def format_schedule_page(page: dict) -> t.Union[Text, Table]:
@@ -172,11 +174,10 @@ def format_schedule_page(page: dict) -> t.Union[Text, Table]:
         Column("Destination", max_width=40),
     ]
     table = Table(*cols, box=None, padding=(0, 2, 0, 0))
-    fw = get_state().fw
+    get_state().fw
     for sch in page["results"]:
-        prj = fw.get(f"/api/projects/{sch['operation']['refs']['project']}")
-        project = f"fw://{prj.parents.group}/{prj.label}"
-        storage = fw.get(f"/xfer/storages/{sch['operation']['refs']['storage']}").url
+        project = f"fw://{sch.project.parents.group}/{sch.project.label}"
+        storage = sch.storage.url
         optype = sch["operation"]["type"]
         src, dst = (storage, project) if optype == "import" else (project, storage)
         cells = [s.cyan(sch["_id"]), src, dst]

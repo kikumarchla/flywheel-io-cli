@@ -11,7 +11,7 @@ from datetime import datetime
 from functools import partial
 from threading import Lock, Thread
 
-from fw_client import ClientError
+from fw_client import ClientError, NotFound
 from fw_meta.imports import ImportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
@@ -245,7 +245,7 @@ def get(
     fw-beta import get <IMPORT>
     """
     fw = get_state().fw
-    finished = is_final(fw.get(f"/xfer/imports/{import_id}").status)
+    finished = is_final(get_import(import_id).status)
     if logs:  # pragma: no cover
         if finished:
             url = fw.get(f"/xfer/imports/{import_id}/logs").url
@@ -266,7 +266,7 @@ def get(
     if wait and not finished:  # pragma: no cover
         stderr_console = Console(stderr=True)
         show(console=stderr_console)
-    imp = fw.get(f"/xfer/imports/{import_id}")
+    imp = get_import(import_id, join=["project", "storage"])
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(imp))
     else:
@@ -477,6 +477,15 @@ class ImportCreate(BaseModel):
 # HELPERS
 
 
+def get_import(import_id: str, join: t.Optional[t.List[str]] = None) -> AttrDict:
+    """Get an import."""
+    try:
+        params = {"join": join} if join else None
+        return get_state().fw.get(f"/xfer/imports/{import_id}", params=params)
+    except NotFound as exc:
+        raise Error(exc.json()["message"]) from None
+
+
 def get_import_payload(  # noqa: PLR0913
     project: str,
     storage: str,
@@ -543,11 +552,10 @@ def show_import_progress(
     console: Console = None,
 ) -> None:
     """Display import progress and optionally wait and live-update until completion."""
-    fw = get_state().fw
-    imp = fw.get(f"/xfer/imports/{import_id}")
-    prj = fw.get(f"/api/projects/{imp.refs.project}")
+    imp = get_import(import_id, join=["project", "storage"])
+    prj = imp.project
     dst = f"fw://{prj.parents.group}/{prj.label}"
-    src = fw.get(f"/xfer/storages/{imp.refs.storage}").url
+    src = imp.storage.url
 
     event_stream = EventStream(import_id, wait)
     event_stream.start()

@@ -98,10 +98,12 @@ def test_list_storages_yaml_output(cli, api):
     assert_like(page, yaml.safe_load(result.stdout))
 
 
-def test_get_not_found(cli):
+def test_get_not_found(cli, api):
+    resp = {"message": "No such storage"}
+    api.add_response(f"/xfer/storages/{ID_0}", resp, status=404)
     result = cli.run(f"admin storage get {ID_0}")
     assert result.exit_code == 1
-    assert "Error: Storage not found" in result.stderr
+    assert "Error: No such storage" in result.stderr
 
 
 def test_get(cli, api):

@@ -187,8 +187,8 @@ def get(
     fw = get_state().fw
     try:
         storage = fw.get(f"/xfer/storages/{storage_id}")
-    except client_errors.NotFound:
-        raise Error("Storage not found") from None
+    except client_errors.NotFound as exc:
+        raise Error(exc.json()["message"]) from None
     if output == OutputFormat.text:
         rprint(format_storage(storage))
     elif output == OutputFormat.yaml:
