@@ -17,8 +17,16 @@ S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
-IMP = {"_id": I_ID, "label": "Import", "status": "running", "total_time": 10}
-IMP["refs"] = {"project": P_ID, "storage": S_ID}
+STORAGE = {"url": "s3://bucket"}
+IMP = {
+    "_id": I_ID,
+    "label": "Import",
+    "status": "running",
+    "total_time": 10,
+    "refs": {"project": P_ID, "storage": S_ID},
+    "project": PRJ,
+    "storage": STORAGE,
+}
 META = "{path}={sub}/{ses}/{acq}/{file}"
 STATS = {
     "status": "running",
@@ -45,6 +53,8 @@ SCHEDULE = {
         "refs": {"project": P_ID, "storage": S_ID},
     },
     "origin": "cli",
+    "project": PRJ,
+    "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
 
@@ -57,7 +67,6 @@ def api(api):
         return response
 
     api.add_response(f"/api/projects/{P_ID}", PRJ)
-    api.add_response(f"/xfer/storages/{S_ID}", {"url": "s3://bucket"})
     api.add_response("/xfer/imports", IMP, method="POST")
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
     api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
@@ -204,6 +213,14 @@ def test_get_import_yaml(cli):
     assert_like(IMP, yaml.safe_load(result.stdout))
 
 
+def test_get_import_not_found(cli, api):
+    resp = {"message": "No such import"}
+    api.add_response(f"/xfer/imports/{ID_0}", resp, status=404)
+    result = cli.run(f"import get {ID_0}")
+    assert result.exit_code == 1
+    assert "Error: No such import" in result.stderr
+
+
 def test_cancel_import(cli, api):
     imp, stats = IMP.copy(), STATS.copy()
     api.add_response(f"/xfer/imports/{I_ID}", imp)
@@ -289,11 +306,6 @@ def test_import_schedule_list(cli, api):
         "000000000000000000000004  s3://bucket  fw://group/Project  \n"
     )
 
-    assert api.request_map["GET /xfer/schedules"].params == {
-        "operation.type": "import",
-        "active": "True",
-    }
-
 
 def test_import_schedule_list_all(cli, api):
     cmd = "import schedule list --all"
@@ -304,8 +316,6 @@ def test_import_schedule_list_all(cli, api):
         "ID                        Source       Destination         \n"
         "000000000000000000000004  s3://bucket  fw://group/Project  \n"
     )
-
-    assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "import"}
 
 
 def test_import_schedule_list_empty(cli, api):

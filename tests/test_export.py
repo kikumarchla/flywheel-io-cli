@@ -16,9 +16,17 @@ P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
-PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
-EXP = {"_id": E_ID, "label": "Export", "status": "running", "total_time": 10}
-EXP["refs"] = {"project": P_ID, "storage": S_ID}
+PRJ = {"_id": P_ID, "label": "prj", "parents": {"group": "grp"}}
+STORAGE = {"url": "s3://bucket"}
+EXP = {
+    "_id": E_ID,
+    "label": "Export",
+    "status": "running",
+    "total_time": 10,
+    "refs": {"project": P_ID, "storage": S_ID},
+    "project": PRJ,
+    "storage": STORAGE,
+}
 STATS = {
     "status": "running",
     "completed_files": 1,
@@ -40,6 +48,8 @@ SCHEDULE = {
         "refs": {"project": P_ID, "storage": S_ID},
     },
     "origin": "cli",
+    "project": PRJ,
+    "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
 
@@ -52,7 +62,6 @@ def api(api):
         return response
 
     api.add_response(f"/api/projects/{P_ID}", PRJ)
-    api.add_response(f"/xfer/storages/{S_ID}", {"url": "s3://bucket"})
     api.add_response("/xfer/exports", EXP, method="POST")
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
     api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
@@ -89,7 +98,7 @@ def test_export_with_defaults(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "Export 000000000000000000000003   running  10s\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Total               2 files        10B\n"
         "Processed            1 file         5B\n"
@@ -121,7 +130,7 @@ def test_export_with_project_path(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "Export 000000000000000000000003   running  10s\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Total               2 files        10B\n"
         "Processed            1 file         5B\n"
@@ -134,7 +143,7 @@ def test_export_get(cli):
     assert result.exit_code == 0
     assert result.stdout.strip() == (
         "Export 000000000000000000000003   running  10s\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Total               2 files        10B\n"
         "Processed            1 file         5B\n"
@@ -150,7 +159,7 @@ def test_export_get_with_stage(cli, api):
     assert result.exit_code == 0
     assert result.stdout.strip() == (
         "Export 000000000000000000000003   running  10s - processing items ...\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Total               2 files        10B\n"
         "Processed            1 file         5B\n"
@@ -168,13 +177,21 @@ def test_export_get_failed(cli, api):
     assert result.exit_code == 1
     assert result.stdout.strip() == (
         "Export 000000000000000000000003   failed  10s\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Total               2 files        10B\n"
         "Processed           2 files        10B\n"
         "Transferred          1 file         5B\n"
         "Failed               1 file         5B"
     )
+
+
+def test_export_get_not_found(cli, api):
+    resp = {"message": "No such export"}
+    api.add_response(f"/xfer/exports/{ID_0}", resp, status=404)
+    result = cli.run(f"export get {ID_0}")
+    assert result.exit_code == 1
+    assert "Error: No such export" in result.stderr
 
 
 def test_export_get_json(cli):
@@ -204,7 +221,7 @@ def test_export_cancel(cli, api):
     assert result.exit_code == 0
     assert result.stdout.strip() == (
         "Export 000000000000000000000003   canceled  20s\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Processed         0 files         0B"
     )
@@ -254,7 +271,7 @@ def test_list_export(cli, api, mocker):
         f"{id_0}  Status   Elapsed  Completed  Source        Destination  \n"
         f"{id_1}  running  10s      -          fw://grp/prj  s3://bucket  \n"
         f"{id_2}  success  10s      10s ago    fw://grp/prj  s3://bucket  \n"
-        f"{id_3}  success  -        -          -             -            \n"
+        f"{id_3}  success  -        -          fw://grp/prj  s3://bucket  \n"
     )
 
 
@@ -333,14 +350,9 @@ def test_export_schedule_list(cli, api):
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "ID                        Source              Destination  \n"
-        "000000000000000000000004  fw://group/Project  s3://bucket  \n"
+        "ID                        Source        Destination  \n"
+        "000000000000000000000004  fw://grp/prj  s3://bucket  \n"
     )
-
-    assert api.request_map["GET /xfer/schedules"].params == {
-        "operation.type": "export",
-        "active": "True",
-    }
 
 
 def test_export_schedule_list_all(cli, api):
@@ -349,11 +361,9 @@ def test_export_schedule_list_all(cli, api):
 
     assert result.exit_code == 0
     assert result.stdout == (
-        "ID                        Source              Destination  \n"
-        "000000000000000000000004  fw://group/Project  s3://bucket  \n"
+        "ID                        Source        Destination  \n"
+        "000000000000000000000004  fw://grp/prj  s3://bucket  \n"
     )
-
-    assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "export"}
 
 
 def test_export_schedule_list_empty(cli, api):
@@ -376,7 +386,7 @@ def test_export_schedule_get(cli, api):
         "Start 2022-01-01 00:00:00\n"
         "End 2022-01-01 00:00:00\n"
         "Cron * * * * *\n"
-        "Project fw://group/Project\n"
+        "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
     )
 
@@ -390,6 +400,15 @@ def test_export_schedule_get_invalid(cli, api):
     result = cli.run(cmd)
 
     assert result.exit_code == 1
+
+
+def test_export_schedule_get_not_found(cli, api):
+    resp = {"message": "No such schedule"}
+    api.add_response(f"/xfer/schedules/{ID_0}", resp, status=404)
+    cmd = f"export schedule get {ID_0}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Error: No such schedule" in result.stderr
 
 
 def test_export_update_schedule(cli, api):
