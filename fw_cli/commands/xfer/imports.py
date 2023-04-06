@@ -72,6 +72,12 @@ label_opt: t.Optional[str] = Option(
     metavar="TXT",
     help=r"Label to assign to the import  [default: generated]",
 )
+description_opt: t.Optional[str] = Option(
+    None,
+    "--description",
+    metavar="TXT",
+    help=r"Description to assign to the import",
+)
 # TODO -c --container - rename level in xfer
 include_opt: t.List[str] = Option(
     [],
@@ -175,6 +181,7 @@ def run(  # noqa: PLR0913
     project: str = project_opt,
     storage: str = storage_opt,
     label: t.Optional[str] = label_opt,
+    description: t.Optional[str] = description_opt,
     # TODO -c --container - rename level in xfer
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
@@ -206,6 +213,7 @@ def run(  # noqa: PLR0913
         project=project,
         storage=storage,
         label=label,
+        description=description,
         include=include,
         exclude=exclude,
         mappings=mappings,
@@ -350,6 +358,7 @@ def create_schedule(  # noqa: PLR0913
     project: str = project_opt,
     storage: str = storage_opt,
     label: t.Optional[str] = label_opt,
+    description: t.Optional[str] = description_opt,
     # TODO -c --container - rename level in xfer
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
@@ -375,6 +384,7 @@ def create_schedule(  # noqa: PLR0913
         project=project,
         storage=storage,
         label=label,
+        description=description,
         include=include,
         exclude=exclude,
         mappings=mappings,
@@ -401,13 +411,20 @@ def get_schedule(
 
 
 def list_schedules(
+    filters: t.Optional[list[str]] = schedules.filters_opt,
+    after_id: t.Optional[str] = schedules.after_id_opt,
+    limit: int = schedules.limit_opt,
     all_: bool = schedules.all_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List import schedules."""
-    params: dict = {"operation.type": "import"}
+    filters = filters or []
+    filters.append("operation.type==import")
     if not all_:
-        params["active"] = True
+        filters.append("active==true")
+    params = {"filter": ",".join(filters), "limit": limit}
+    if after_id:  # pragma: no cover
+        params["after_id"] = after_id
     schedules.list_schedules(params, output)
 
 
@@ -452,6 +469,7 @@ class ImportCreate(BaseModel):
     """Import create / POST payload schema."""
 
     label: str
+    description: t.Optional[str]
     refs: Refs
     dry_run: bool
     limit: t.Optional[int]
@@ -481,6 +499,7 @@ def get_import_payload(  # noqa: PLR0913
     project: str,
     storage: str,
     label: t.Optional[str],
+    description: t.Optional[str],
     include: t.List[str],
     exclude: t.List[str],
     mappings: t.List[str],
@@ -517,6 +536,7 @@ def get_import_payload(  # noqa: PLR0913
     }
     import_payload = ImportCreate(
         label=label,
+        description=description,
         refs={"project": project_id, "storage": storage},
         rules=[rule, *rules],
         dry_run=dry_run,

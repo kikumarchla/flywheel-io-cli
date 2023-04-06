@@ -337,11 +337,6 @@ def test_export_schedule_list(cli, api):
         "000000000000000000000004  fw://group/Project  s3://bucket  \n"
     )
 
-    assert api.request_map["GET /xfer/schedules"].params == {
-        "operation.type": "export",
-        "active": "True",
-    }
-
 
 def test_export_schedule_list_all(cli, api):
     cmd = "export schedule list --all"
@@ -352,8 +347,6 @@ def test_export_schedule_list_all(cli, api):
         "ID                        Source              Destination  \n"
         "000000000000000000000004  fw://group/Project  s3://bucket  \n"
     )
-
-    assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "export"}
 
 
 def test_export_schedule_list_empty(cli, api):

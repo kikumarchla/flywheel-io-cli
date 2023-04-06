@@ -227,6 +227,25 @@ end_opt: t.Optional[str] = Option(
     help="End time to stop periodic cron runs",
 )
 
+filters_opt: t.Optional[list[str]] = Option(
+    None,
+    "--filter",
+    metavar="EXPR",
+    help="Filter schedules using expressions",
+)
+
+after_id_opt: t.Optional[str] = Option(
+    None,
+    metavar="ID",
+    help="Page token to show results after",
+)
+
+limit_opt: int = Option(
+    25,
+    metavar="INT",
+    help=r"Page limit  [default: 25]",
+)
+
 all_opt: bool = Option(
     False,
     "--all",

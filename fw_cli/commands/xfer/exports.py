@@ -58,6 +58,7 @@ class ExportCreate(BaseModel):
     """Export create / POST payload schema."""
 
     label: str
+    description: t.Optional[str]
     refs: Refs
     rules: t.List[ExportRule]
     overwrite_existing: Overwrite
@@ -105,6 +106,13 @@ label_opt: t.Optional[str] = Option(
     "--label",
     metavar="TXT",
     help=r"Label to assign to the export  [default: generated]",
+)
+
+description_opt: t.Optional[str] = Option(
+    None,
+    "--description",
+    metavar="TXT",
+    help=r"Description to assign to the export",
 )
 
 level_opt: ExportLevel = Option(
@@ -223,6 +231,7 @@ def get_export_payload(  # noqa: PLR0913
     storage: str,
     snapshot: t.Optional[str],
     label: t.Optional[str],
+    description: t.Optional[str],
     level: ExportLevel,
     include: t.List[str],
     exclude: t.List[str],
@@ -261,6 +270,7 @@ def get_export_payload(  # noqa: PLR0913
 
     export_payload = ExportCreate(
         label=label,
+        description=description,
         refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
         rules=[rule, *rules],
         overwrite_existing=overwrite_existing,
@@ -278,6 +288,7 @@ def run(  # noqa: PLR0913
     storage: str = storage_opt,
     snapshot: t.Optional[str] = snapshot_opt,
     label: t.Optional[str] = label_opt,
+    description: t.Optional[str] = description_opt,
     level: ExportLevel = level_opt,
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
@@ -308,6 +319,7 @@ def run(  # noqa: PLR0913
         storage=storage,
         snapshot=snapshot,
         label=label,
+        description=description,
         level=level,
         include=include,
         exclude=exclude,
@@ -461,6 +473,7 @@ def create_schedule(  # noqa: PLR0913
     storage: str = storage_opt,
     snapshot: t.Optional[str] = snapshot_opt,
     label: t.Optional[str] = label_opt,
+    description: t.Optional[str] = description_opt,
     level: ExportLevel = level_opt,
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
@@ -487,6 +500,7 @@ def create_schedule(  # noqa: PLR0913
         storage=storage,
         snapshot=snapshot,
         label=label,
+        description=description,
         level=level,
         include=include,
         exclude=exclude,
@@ -514,13 +528,20 @@ def get_schedule(
 
 
 def list_schedules(
+    filters: t.Optional[list[str]] = schedules.filters_opt,
+    after_id: t.Optional[str] = schedules.after_id_opt,
+    limit: int = schedules.limit_opt,
     all_: bool = schedules.all_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """List export schedules."""
-    params: dict = {"operation.type": "export"}
+    filters = filters or []
+    filters.append("operation.type==export")
     if not all_:
-        params["active"] = True
+        filters.append("active==true")
+    params = {"filter": ",".join(filters), "limit": limit}
+    if after_id:  # pragma: no cover
+        params["after_id"] = after_id
     schedules.list_schedules(params, output)
 
 

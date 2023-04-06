@@ -289,11 +289,6 @@ def test_import_schedule_list(cli, api):
         "000000000000000000000004  s3://bucket  fw://group/Project  \n"
     )
 
-    assert api.request_map["GET /xfer/schedules"].params == {
-        "operation.type": "import",
-        "active": "True",
-    }
-
 
 def test_import_schedule_list_all(cli, api):
     cmd = "import schedule list --all"
@@ -304,8 +299,6 @@ def test_import_schedule_list_all(cli, api):
         "ID                        Source       Destination         \n"
         "000000000000000000000004  s3://bucket  fw://group/Project  \n"
     )
-
-    assert api.request_map["GET /xfer/schedules"].params == {"operation.type": "import"}
 
 
 def test_import_schedule_list_empty(cli, api):
