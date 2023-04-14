@@ -244,7 +244,7 @@ after_id_opt: t.Optional[str] = Option(
 limit_opt: int = Option(
     25,
     metavar="INT",
-    help=r"Page limit  [default: 25]",
+    help=r"Page limit",
 )
 
 all_opt: bool = Option(

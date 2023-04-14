@@ -296,7 +296,7 @@ def list_(
     limit: int = Option(
         25,
         metavar="INT",
-        help=r"Page limit  [default: 25]",
+        help=r"Page limit",
     ),
     all_: bool = Option(
         False,
