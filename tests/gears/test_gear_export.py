@@ -160,11 +160,29 @@ def test_export_gear_add_gear_error(cli, api, mocker):
 def test_download(cli, api, tmp_path, mocker):
     mocker.patch("fw_cli.commands.gear.export.get_container_client")
     api.add_response("/api/gears", gear_response([("test", False)]))
-    api.add_response("/api/gears/test", gear_response([("test", False)])[0])
+    gear = gear_response([("test", False)])[0]
+    gear["exchange"] = {"rootfs-url": "docker://domain/test-gear:0.1.0"}
+    api.add_response("/api/gears/test", gear)
     res = cli.run(f"gear export test -p {tmp_path}", input="0\n")
     assert (tmp_path / "test-gear_0.1.0").is_dir()
     assert (tmp_path / "test-gear_0.1.0/manifest.json").is_file()
     assert res.exit_code == 0
+
+
+def test_download_import(cli, api, tmp_path, mocker):
+    mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    sp_run = mocker.patch("subprocess.run")
+    api.add_response("/api/gears", gear_response([("test", False)]))
+    gear = gear_response([("test", False)])[0]
+    gear["exchange"] = {"rootfs-url": "https://notdocker"}
+    api.add_response("/api/gears/test", gear)
+    res = cli.run(f"gear export test -p {tmp_path}", input="0\n")
+    assert (tmp_path / "test-gear_0.1.0").is_dir()
+    assert (tmp_path / "test-gear_0.1.0/manifest.json").is_file()
+    assert res.exit_code == 0
+    sp_run.assert_called_with(
+        ["docker", "import", "https://notdocker", f"{api.addr}/test-gear:0.1.0"]
+    )
 
 
 def test_download_no_gears(cli, api, tmp_path, mocker):
@@ -180,6 +198,7 @@ def test_gear_download_full(cli, api, mocker, tmp_path, monkeypatch):
     run = mocker.patch("fw_cli.commands.gear.export.get_container_client")
     api.add_response("/api/gears", gear_response([("test", False)]))
     gear = gear_response([("test", False)])[0]
+    gear["exchange"] = {"rootfs-url": f"docker://{api.addr}/test-gear:0.1.0"}
     gear["gear"]["custom"]["gear-builder"] = {"image": "test:0.1.0"}
     # Add invalid capabilities in response
     gear["gear"]["capabilities"] = None
