@@ -17,7 +17,7 @@ S_ID = "000000000000000000000002"
 E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "prj", "parents": {"group": "grp"}}
-STORAGE = {"url": "s3://bucket"}
+STORAGE = {"type": "s3", "url": "s3://bucket"}
 EXP = {
     "_id": E_ID,
     "label": "Export",
@@ -62,6 +62,7 @@ def api(api):
         return response
 
     api.add_response(f"/api/projects/{P_ID}", PRJ)
+    api.add_response(f"/xfer/storages/{S_ID}", STORAGE)
     api.add_response("/xfer/exports", EXP, method="POST")
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
     api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
@@ -81,7 +82,7 @@ def test_export_with_invalid_project(cli):
 def test_export_with_invalid_project_not_exists(cli):
     result = cli.run(f"export run -p {ID_0} -s storage")
     assert result.exit_code == 1
-    assert "Error: Project not found" in result.stderr
+    assert "Error: Could not find project" in result.stderr
 
 
 def test_export_with_invalid_storage(cli):

@@ -32,7 +32,7 @@ from ... import styles as s
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
-from . import schedules
+from . import schedules, storages
 
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
@@ -94,6 +94,24 @@ exclude_opt: t.List[str] = Option(
     metavar="FILT",
     show_default=False,
     help=f"Exclude any {filt_str}",
+)
+type_opt: t.Optional[str] = Option(
+    None,
+    "-t",
+    "--type",
+    metavar="TYPE",
+    help="Data type to import matching files as",
+)
+group_by_opt: t.Optional[str] = Option(
+    None,
+    "--group-by",
+    metavar="TPL",
+    help="Group and process files together based on a shared property",
+)
+zip_opt: t.Optional[bool] = Option(
+    None,
+    "--zip",
+    help="Import multiple grouped files zipped together",
 )
 mappings_opt: t.List[str] = Option(
     [],
@@ -185,6 +203,9 @@ def run(  # noqa: PLR0913
     # TODO -c --container - rename level in xfer
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
+    type: t.Optional[str] = type_opt,
+    group_by: t.Optional[str] = group_by_opt,
+    zip: t.Optional[bool] = zip_opt,
     mappings: t.List[str] = mappings_opt,
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
@@ -216,6 +237,9 @@ def run(  # noqa: PLR0913
         description=description,
         include=include,
         exclude=exclude,
+        type=type,
+        group_by=group_by,
+        zip=zip,
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
@@ -282,7 +306,7 @@ def get(
 
 
 def list_(
-    filters: t.Optional[list[str]] = Option(
+    filters: t.Optional[t.List[str]] = Option(
         None,
         "--filter",
         metavar="EXPR",
@@ -362,6 +386,9 @@ def create_schedule(  # noqa: PLR0913
     # TODO -c --container - rename level in xfer
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
+    type: t.Optional[str] = type_opt,
+    group_by: t.Optional[str] = group_by_opt,
+    zip: t.Optional[bool] = zip_opt,
     mappings: t.List[str] = mappings_opt,
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
@@ -387,6 +414,9 @@ def create_schedule(  # noqa: PLR0913
         description=description,
         include=include,
         exclude=exclude,
+        type=type,
+        group_by=group_by,
+        zip=zip,
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
@@ -411,7 +441,7 @@ def get_schedule(
 
 
 def list_schedules(
-    filters: t.Optional[list[str]] = schedules.filters_opt,
+    filters: t.Optional[t.List[str]] = schedules.filters_opt,
     after_id: t.Optional[str] = schedules.after_id_opt,
     limit: int = schedules.limit_opt,
     all_: bool = schedules.all_opt,
@@ -495,10 +525,9 @@ class ImportCreate(BaseModel):
 # HELPERS
 
 
-def get_import(import_id: str, join: t.Optional[t.List[str]] = None) -> AttrDict:
+def get_import(import_id: str, **params) -> AttrDict:
     """Get an import."""
     try:
-        params = {"join": join} if join else None
         return get_state().fw.get(f"/xfer/imports/{import_id}", params=params)
     except NotFound as exc:
         raise Error(exc.json()["message"]) from None
@@ -511,6 +540,9 @@ def get_import_payload(  # noqa: PLR0913
     description: t.Optional[str],
     include: t.List[str],
     exclude: t.List[str],
+    type: t.Optional[str],
+    group_by: t.Optional[str],
+    zip: t.Optional[bool],
     mappings: t.List[str],
     defaults: t.List[str],
     overrides: t.List[str],
@@ -522,23 +554,28 @@ def get_import_payload(  # noqa: PLR0913
     missing_meta: MissingMeta,
     storage_override: t.Optional[str],
 ) -> dict:
-    """Create ImportCreate model."""
+    """Return ImportCreate model instance."""
     if limit is not None and limit <= 0:
         # TODO consider requiring>0/ignoring=0 via model (if given)
         raise Error("Positive integer expected for --limit")  # pragma: no cover
     if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
         raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
-    if not utils.ID_RE.match(storage):
-        raise Error("Invalid storage id")
+    storage_type = storages.get_storage(storage)["type"]
+    if storage_override:
+        storage_override += f", type: {storage_type}"  # pragma: no cover
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Import - created via CLI at {timestamp}"
+
     mappings = mappings or ["path={sub}/{ses}/{acq}/{file}"]
     rule = {
         "include": include,
         "exclude": exclude,
+        "type": type,
+        "group_by": group_by,
+        "zip": zip,
         "mappings": mappings,
         "defaults": defaults,
         "overrides": overrides,
@@ -679,7 +716,7 @@ def format_progress(
 
 
 def format_events(
-    events: list[AttrDict], lines: int = 20
+    events: t.List[AttrDict], lines: int = 20
 ) -> t.Iterable[Table]:  # pragma: no cover
     """Format import event tail as a table of src/dst items."""
     files, tail = {}, []
@@ -713,7 +750,7 @@ def format_events(
 
 
 def format_tree(
-    proj: str, events: list[AttrDict], lines: int = 20
+    proj: str, events: t.List[AttrDict], lines: int = 20
 ) -> t.Iterable[Tree]:  # pragma: no cover
     """Format import event tail in the fw tree hierarchy."""
     tail = []
@@ -788,7 +825,7 @@ class EventStream(Thread):  # pragma: no cover
                 with self.lock:
                     self.events.append(attrify(json.loads(event.data)))
 
-    def read(self) -> tuple[AttrDict, list[AttrDict]]:
+    def read(self) -> t.Tuple[AttrDict, t.List[AttrDict]]:
         """Return stats and any /events buffered since the last read call."""
         # TODO get updates on the sse endpoint when available (instead of stats)
         stats = self.fw.get(f"{self.url}/stats")

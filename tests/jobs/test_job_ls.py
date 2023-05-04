@@ -131,4 +131,4 @@ def test_get_jobs_custom_filter(api, cli):
 def test_get_jobs_cant_find_project_path(cli):
     res = cli.run("job ls -p nate/test")
     assert res.exit_code == 1
-    assert "Could not find project with path 'nate/test'" in res.stderr
+    assert "Could not find project 'nate/test'" in res.stderr

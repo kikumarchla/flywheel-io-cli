@@ -29,7 +29,7 @@ from ..styles import cyan, to_ansi
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
-NAME_KEY: dict[str, str] = defaultdict(lambda: "label", group="_id", file="name")
+NAME_KEY: t.Dict[str, str] = defaultdict(lambda: "label", group="_id", file="name")
 ID_RE = re.compile(r"[0-9a-f]{24}")
 
 FWPath = t.TypeVar("FWPath", str, t.List[str])
@@ -122,9 +122,10 @@ def lookup_project_id(proj: str) -> str:
     except ValueError as exc:
         raise Error(str(exc)) from exc
     if not resp:
+        # TODO unify. this is repeated in commands/gears/permission
         raise Error(
-            f"Could not find project with path '{proj}'. "
-            "Are you sure it exists and you have access?"
+            f"Could not find project '{proj}'.\n"
+            "It may not exist or you don't have permissions to access it."
         )
     return resp.id
 

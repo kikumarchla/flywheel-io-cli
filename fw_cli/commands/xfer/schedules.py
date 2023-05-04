@@ -19,12 +19,12 @@ from .. import utils
 DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
-def validate_datetime(cls, value: str | None) -> datetime | None:
+def validate_datetime(cls, value: t.Optional[str]) -> t.Optional[datetime]:
     """Validate datetime value."""
     return get_datetime(value) if value else None
 
 
-def validate_cron(cls, value: str | None) -> str | None:
+def validate_cron(cls, value: t.Optional[str]) -> t.Optional[str]:
     """Validate cron expression."""
     if value:
         assert croniter.is_valid(value), "invalid cron expression"
@@ -228,7 +228,7 @@ end_opt: t.Optional[str] = Option(
     help="End time to stop periodic cron runs",
 )
 
-filters_opt: t.Optional[list[str]] = Option(
+filters_opt: t.Optional[t.List[str]] = Option(
     None,
     "--filter",
     metavar="EXPR",

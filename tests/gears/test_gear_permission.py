@@ -171,7 +171,7 @@ def test_gear_perms_parse_input_lookup_not_found(gear_perms, cli):
     )
     res = cli.run("gear permission -a -p test/ test")
     assert res.exit_code == 1
-    assert "Could not find project with path 'test/" in res.stderr
+    assert "Could not find project 'test/" in res.stderr
 
 
 def test_gear_perms_parse_input_lookup_unknown_failure(gear_perms, cli):

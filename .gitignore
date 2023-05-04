@@ -1,5 +1,6 @@
 *.egg-info
 .coverage
+.venv
 __pycache__
 build
 coverage.xml
