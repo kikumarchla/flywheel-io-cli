@@ -27,7 +27,7 @@ from ... import styles as s
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
-from . import schedules
+from . import schedules, storages
 
 
 class UnzipPath(str, enum.Enum):
@@ -247,16 +247,19 @@ def get_export_payload(  # noqa: PLR0913
     storage_override: t.Optional[str],
 ) -> dict:
     """Return export creation payload from CLI args w/ project lookup."""
-    try:
-        project_ = utils.lookup_project(project)
-    except ValueError as exc:
-        raise Error(str(exc)) from None
-    if not project_:
-        raise Error("Project not found")
-    if not utils.ID_RE.match(storage):
-        raise Error("Invalid storage id")
+    if limit is not None and limit <= 0:
+        # TODO consider requiring>0/ignoring=0 via model (if given)
+        raise Error("Positive integer expected for --limit")  # pragma: no cover
+    # TODO implement fail_fast for exports
+    # if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
+    #     raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
+    project_id = utils.lookup_project_id(project)
+    storage_type = storages.get_storage(storage)["type"]
+    if storage_override:
+        storage_override += f", type: {storage_type}"  # pragma: no cover
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        # TODO brainstorm session w/ PO to design default labels
         label = f"Export - created via CLI at {timestamp}"
 
     rule = {
@@ -271,7 +274,7 @@ def get_export_payload(  # noqa: PLR0913
     export_payload = ExportCreate(
         label=label,
         description=description,
-        refs={"project": project_.id, "storage": storage, "snapshot": snapshot},
+        refs={"project": project_id, "storage": storage, "snapshot": snapshot},
         rules=[rule, *rules],
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
@@ -391,7 +394,7 @@ def get(
 
 
 def list_(
-    filters: t.Optional[list[str]] = Option(
+    filters: t.Optional[t.List[str]] = Option(
         None,
         "--filter",
         metavar="EXPR",
@@ -405,7 +408,7 @@ def list_(
     limit: int = Option(
         25,
         metavar="INT",
-        help=r"Page limit",
+        help="Page limit",
     ),
     all_: bool = Option(
         False,
@@ -529,7 +532,7 @@ def get_schedule(
 
 
 def list_schedules(
-    filters: t.Optional[list[str]] = schedules.filters_opt,
+    filters: t.Optional[t.List[str]] = schedules.filters_opt,
     after_id: t.Optional[str] = schedules.after_id_opt,
     limit: int = schedules.limit_opt,
     all_: bool = schedules.all_opt,
@@ -576,9 +579,8 @@ def cancel_schedule(
 # HELPERS
 
 
-def get_export(export_id: str, join: t.Optional[t.List[str]] = None) -> AttrDict:
+def get_export(export_id: str, **params) -> AttrDict:
     """Get an export."""
-    params = {"join": join} if join else None
     try:
         return get_state().fw.get(f"/xfer/exports/{export_id}", params=params)
     except NotFound as exc:

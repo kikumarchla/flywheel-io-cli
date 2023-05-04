@@ -5,6 +5,7 @@ from datetime import datetime
 
 from fw_client import errors as client_errors
 from fw_storage import config
+from fw_utils import AttrDict
 from rich import print as rprint
 from rich.live import Live
 from rich.table import Table
@@ -14,7 +15,8 @@ from typer import Argument, Option
 from ...exceptions import Error
 from ...state import get_state
 from ...styles import cyan, status
-from ..utils import OutputFormat, autopager, format_json, format_yaml, output_arg
+from .. import utils
+from ..utils import OutputFormat, autopager, format_json, format_yaml
 
 
 def create(  # noqa: PLR0913
@@ -126,7 +128,7 @@ def create(  # noqa: PLR0913
 
 
 def list_(
-    filters: t.Optional[list[str]] = Option(
+    filters: t.Optional[t.List[str]] = Option(
         None,
         "--filter",
         metavar="EXPR",
@@ -147,7 +149,7 @@ def list_(
         metavar="INT",
         help=r"Page limit  [default: 25]",
     ),
-    output: OutputFormat = output_arg,
+    output: OutputFormat = utils.output_arg,
 ) -> None:
     """List storages.
 
@@ -177,18 +179,14 @@ def get(
         metavar="STORAGE",
         help="Storage ID to show the details for",
     ),
-    output: OutputFormat = output_arg,
+    output: OutputFormat = utils.output_arg,
 ) -> None:
     """Get storage by ID.
 
     Examples:
     fw-beta admin storage get <STORAGE>
     """
-    fw = get_state().fw
-    try:
-        storage = fw.get(f"/xfer/storages/{storage_id}")
-    except client_errors.NotFound as exc:
-        raise Error(exc.json()["message"]) from None
+    storage = get_storage(storage_id)
     if output == OutputFormat.text:
         rprint(format_storage(storage))
     elif output == OutputFormat.yaml:
@@ -210,6 +208,16 @@ def delete(
     except client_errors.NotFound:
         raise Error("Storage not found") from None
     rprint("Storage deleted")
+
+
+def get_storage(storage_id: str, **params) -> AttrDict:
+    """Get a storage."""
+    if not utils.ID_RE.match(storage_id):
+        raise Error(f"Invalid storage id: {storage_id}")
+    try:
+        return get_state().fw.get(f"/xfer/storages/{storage_id}", params=params)
+    except client_errors.NotFound as exc:
+        raise Error(exc.json()["message"]) from None
 
 
 def format_storage(storage: dict) -> Table:

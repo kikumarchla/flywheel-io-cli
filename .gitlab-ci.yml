@@ -1,24 +1,18 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 3a2f31e552cbc52387dc34597e19706524b2a330
+    ref: f73a8334e623089c2562c78eb9ef83457585cf00
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: "true"
+  DRUN_QA_CI: "true"
   PYVER: "3.10"
-  # TODO enable publishing on pypi when ready
-
-test:pre-commit:3.8:
-  extends: .test:pre-commit
-  variables:
-    PYVER: "3.8"
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
   stage: publish
-  tags: [build-cluster, no-proxy]
   rules:
     - !reference [.rules, publish]
   cache:

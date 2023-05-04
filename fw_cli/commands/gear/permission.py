@@ -95,8 +95,8 @@ def parse_input(type_: str, val: str, fw: FWClient) -> str:
     except (ClientError, ServerError) as e:
         if e.response.status_code == HTTPStatus.NOT_FOUND:
             raise Error(
-                f"Could not find project with path '{val}'. "
-                "Are you sure it exists and you have access?"
+                f"Could not find project '{val}'.\n"
+                "It may not exist or you don't have permissions to access it."
             ) from e
         raise Error(f"Error looking up project: {repr(e)}") from e
 
