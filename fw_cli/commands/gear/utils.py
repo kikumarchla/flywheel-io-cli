@@ -2,6 +2,7 @@
 import enum
 import logging
 import re
+import subprocess as sp
 import textwrap
 import typing as t
 from http import HTTPStatus
@@ -166,15 +167,24 @@ def download_gear(
     print_gear("Downloading manifest")
     gear_doc = fw.get(f"/api/gears/{gear['id']}")
     manifest = Manifest(gear_doc.gear)
+
+    # Pull the image based on rootfs-url
     print_gear("Downloading image")
-    # Pull the image based on the domain, gear name and version
-    # TODO: Inspect rootfs-url on gear doc
-    client.pull(gear_tag)
-    # Attempt to apply tag from manifest to local image.
+    rootfs_url = gear_doc.exchange["rootfs-url"]
+
+    # Attempt to get tag from manifest for local image.
+    # If im_tag, this takes precedence over gear_tag.
     im_tag = manifest.get_docker_image_name_tag()
-    if im_tag:
-        im = client.tag(gear_tag, im_tag)
-    im = client.inspect(gear_tag)
+    tag = im_tag or gear_tag
+
+    if rootfs_url.startswith("docker://"):
+        gear_image = rootfs_url.removeprefix("docker://")
+        client.pull(gear_image)
+        client.tag(gear_image, tag)
+    else:
+        sp.run(["docker", "import", rootfs_url, tag])
+
+    im = client.inspect(tag)
     print_gear(f"Local image tagged as: \n\t{im.get('RepoTags','')}")  # type: ignore
     return dict(gear_doc)
 
