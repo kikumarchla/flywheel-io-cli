@@ -17,7 +17,7 @@ S_ID = "000000000000000000000002"
 E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "prj", "parents": {"group": "grp"}}
-STORAGE = {"type": "s3", "url": "s3://bucket"}
+STORAGE = {"config": {"type": "s3"}, "url": "s3://bucket"}
 EXP = {
     "_id": E_ID,
     "label": "Export",

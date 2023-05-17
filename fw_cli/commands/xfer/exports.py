@@ -254,7 +254,7 @@ def get_export_payload(  # noqa: PLR0913
     # if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
     #     raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
-    storage_type = storages.get_storage(storage)["type"]
+    storage_type = storages.get_storage(storage)["config"]["type"]
     if storage_override:
         storage_override += f", type: {storage_type}"  # pragma: no cover
     if not label:

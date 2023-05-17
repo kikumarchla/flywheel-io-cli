@@ -17,7 +17,7 @@ S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
-STORAGE = {"type": "s3", "url": "s3://bucket"}
+STORAGE = {"config": {"type": "s3"}, "url": "s3://bucket"}
 IMP = {
     "_id": I_ID,
     "label": "Import",
