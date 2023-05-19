@@ -66,7 +66,7 @@ file's fields (eg.: `path`) into one or more Flywheel metadata fields
 The default mapping allows extracting all required metadata fields from each
 file's path, assuming that files are stored in a compatible folder hierarchy:
 
-`{path}={subject.label}/{session.label}/{acquisition.label}/{file.name}`
+`{path}={subject.label}/{session.label}/{acquisition.label}/*`
 
 If any of the required fields are missing after extracting with one or more
 mappings, the file will be marked as `failed`, but the import will continue
@@ -96,7 +96,7 @@ Combining modifiers is allowed in the order `/pat/sub >> :format >> |default`.
 #### Patterns
 
 Patterns are simplified python regexes tailored for scraping Flywheel metadata
-fields like `acquisition.label` and `file.name` from a string with capture groups.
+fields like `acquisition.label` from a string with capture groups.
 
 | Syntax            | Description                                            |
 |-------------------|--------------------------------------------------------|

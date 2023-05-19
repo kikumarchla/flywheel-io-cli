@@ -220,7 +220,7 @@ def run(  # noqa: PLR0913
         --project fw://group/Project \
         --storage d34db33fd34db33fd34db33f \
         --exclude 'path=~.DS_Store' \
-        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/{file.name}'
+        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
     """
     wait = True if wait is None else wait  # default wait on run
     import_payload = get_import_payload(
