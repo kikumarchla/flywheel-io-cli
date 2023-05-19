@@ -27,7 +27,7 @@ IMP = {
     "project": PRJ,
     "storage": STORAGE,
 }
-META = "{path}={sub}/{ses}/{acq}/{file}"
+META = "{path}={sub}/{ses}/{acq}/*"
 STATS = {
     "status": "running",
     "stage": "processing",
@@ -414,7 +414,7 @@ def test_import_cancel_schedule_raises_w_invalid_op_type(cli, api):
 
 # HELPERS
 
-TMPLT = "{subject.label}/{session.label}/{acquisition.label}/{file.name}"
+TMPLT = "{subject.label}/{session.label}/{acquisition.label}/*"
 
 
 def import_post(**kwargs):
