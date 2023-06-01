@@ -187,6 +187,23 @@ def test_run_import_with_failure(cli, api):
     )
 
 
+def test_run_import_with_invalid_yaml(cli, api):
+    rule = 'include:["path=~a"],mappings:["{path}={sub}"],type:x,zip:true'
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --rule '{rule}' --no-wait")
+    assert result.exit_code == 0
+    expected = import_post()
+    expected["rules"].append(
+        {
+            "include": ["path=~a"],
+            "mappings": [["{path}", "{subject.label}"]],
+            "type": "x",
+            "zip": True,
+        }
+    )
+
+    assert_like(expected, api.request_map["POST /xfer/imports"].json)
+
+
 def test_get_import_text(cli):
     result = cli.run(f"import get {I_ID}")
     assert result.exit_code == 0

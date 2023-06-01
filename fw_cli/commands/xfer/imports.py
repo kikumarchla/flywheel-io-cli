@@ -503,7 +503,16 @@ class ImportCreate(BaseModel):
     @classmethod
     def validate_rules(cls, val) -> t.List[dict]:
         """Load additional rules from inline YAML syntax."""
-        return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
+        rule_keys = ImportRule.__fields__.keys()
+        rule_keys_re = "|".join(rule_keys)
+        rules = []
+        for v in val:
+            if isinstance(v, str):
+                v = "{" + v.strip().strip("{}") + "}"
+                v = re.sub(rf"({rule_keys_re}) *: *", r"\1: ", v)
+                v = safe_load(v)
+            rules.append(v)
+        return rules
 
     @validator("storage_override", pre=True)
     @classmethod
