@@ -12,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 from typer import Argument, Option
 
-from ...exceptions import Error
+from ...exceptions import Error, Exit
 from ...state import get_state
 from ...styles import cyan, status
 from .. import utils
@@ -126,6 +126,10 @@ def create(  # noqa: PLR0913
             storage = fw.get(f"/xfer/storages/{storage['_id']}")
             live.update(format_storage(storage), refresh=True)
 
+    if storage.status_check == "failed":
+        raise Exit(code=1)
+    raise Exit(code=0)
+
 
 def list_(
     filters: t.Optional[t.List[str]] = Option(
@@ -193,6 +197,10 @@ def get(
         autopager(format_yaml(storage))
     else:
         autopager(format_json(storage))
+
+    if storage.status_check == "failed":
+        raise Exit(code=1)
+    raise Exit(code=0)
 
 
 def delete(
