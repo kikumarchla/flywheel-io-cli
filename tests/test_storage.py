@@ -2,6 +2,7 @@
 import json
 import re
 
+import pytest
 import yaml
 from fw_utils import assert_like
 
@@ -139,7 +140,7 @@ def test_get_storage_with_failed_status_check(cli, api):
     storage["status_check_reason"] = "failure reason"
     api.add_response(f"/xfer/storages/{ID_0}", storage)
     result = cli.run(f"admin storage get {ID_0}")
-    assert result.exit_code == 0
+    assert result.exit_code == 1
     assert result.stdout == (
         "    ID 000000000000000000000000 \n"
         "   URL fs:///tmp                \n"
@@ -161,6 +162,15 @@ def test_get_yaml_output(cli, api):
     result = cli.run(f"admin storage get {ID_0} -o yaml")
     assert result.exit_code == 0
     assert_like(STORAGE, yaml.safe_load(result.stdout))
+
+
+@pytest.mark.parametrize("status,code", [("failed", 1), ("success", 0)])
+def test_get_exit_codes(cli, api, status, code):
+    storage = STORAGE.copy()
+    storage["status_check"] = status
+    api.add_response(f"/xfer/storages/{ID_0}", storage)
+    result = cli.run(f"admin storage get {ID_0}")
+    assert result.exit_code == code
 
 
 def test_create_with_defaults(cli, api):
@@ -193,6 +203,15 @@ def test_create_with_options(cli, api):
         "url": "fs:///tmp",
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
     }
+
+
+@pytest.mark.parametrize("status,code", [("failed", 1), ("success", 0)])
+def test_create_exit_codes(cli, api, status, code):
+    storage = STORAGE.copy()
+    storage["status_check"] = status
+    api.add_response("/xfer/storages", storage, method="POST")
+    result = cli.run(f"admin storage create --url {STORAGE['url']}")
+    assert result.exit_code == code
 
 
 def test_create_gs_key_json(cli, api):
