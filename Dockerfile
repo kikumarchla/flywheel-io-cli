@@ -1,5 +1,8 @@
-FROM flywheel/python:main.9d4fcb39
+FROM flywheel/python:main.80503d82
 WORKDIR /src
+# intentionally run as root for file access on bind-mounts (utility image)
+# hadolint ignore=DL3002
+USER root
 RUN apt-get update; \
     apt-get install -y --no-install-recommends bash-completion; \
     echo ". /etc/bash_completion" >>~/.bashrc; \
