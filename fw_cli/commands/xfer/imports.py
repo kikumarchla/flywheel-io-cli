@@ -609,7 +609,7 @@ def show_import_progress(
     imp = get_import(import_id, join=["project", "storage"])
     prj = imp.project
     dst = f"fw://{prj.parents.group}/{prj.label}"
-    src = imp.storage.url
+    src = imp.get("storage", {}).get("url", "-")
 
     event_stream = EventStream(import_id, wait)
     event_stream.start()
@@ -794,7 +794,7 @@ def format_page(page: dict) -> t.Union[Text, Table]:
         if completed := imp.get("completed"):
             c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
         cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
-        cells.append(imp["storage"]["url"])
+        cells.append(imp.get("storage", {}).get("url", "-"))
         prj = imp["project"]
         cells.append(f"fw://{prj['parents']['group']}/{prj['label']}")
         table.add_row(*cells)
