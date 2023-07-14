@@ -105,6 +105,21 @@ fields like `acquisition.label` from a string with capture groups.
 | `*`               | Star to match any string of characters (like glob)     |
 | `.`               | Dot to match a literal dot (like glob)                 |
 
+### File Types
+
+Running the import with the `--type=<type>` option allows setting the `file.type`
+metadata field in Flywheel to the specified value. Populating the type is useful
+for searching and for automatically running gears that are tied to data-types.
+
+Import has additional features when importing DICOM data with `--type=dicom`:
+
+- series are grouped by directories and zipped
+- files are parsed using `pydicom`
+  - invalid DICOMs are not uploaded
+  - only one `SeriesInstanceUID`s allowed in a dir
+- [default mappings](#dicom) are available for Flywheel metadata fields
+- tags can be used to provide custom `--mappings`
+
 ### Advanced
 
 For more complex import workflows where files from multiple multiple levels
@@ -126,6 +141,46 @@ options directly:
 | `--include`    | `[]` (include all files)                        |
 | `--exclude`    | `[]` (don't exclude any file)                   |
 | `--mapping`    | `path={subject}/{session}/{acquisition}/{file}` |
+
+#### DICOM
+
+When using `--type=dicom`, import defaults the metadata fields based on DICOM tags.
+Default mappings (eg.: setting `subject.label` to the value of `PatientID`) are only
+applied if:
+
+- the field (`subject.label`) is not yet populated via a custom `--mapping`
+- the value (`PatientID`) is not empty
+
+The default mappings for DICOM:
+
+- `subject.label` - `PatientID`
+- `subject.firstname` - split from `PatientName`
+- `subject.lastname` - split from `PatientName`
+- `subject.sex` - `PatientSex`
+- `session.uid` - `StudyInstanceUID`
+- `session.label` - `StudyDescription`<br/>
+  fallback to `session.timestamp`<br/>
+  fallback to `StudyInstanceUID`
+- `session.age` - from `PatientAge` (converted to seconds)<br/>
+  fallback to delta between `acquisition.timestamp` and `PatientBirthDate`
+- `session.weight` - `PatientWeight`
+- `session.operator` - `OperatorsName`
+- `session.timestamp` - from `StudyDate` & `StudyTime`<br/>
+  fallback to `SeriesDate` & `SeriesTime`<br/>
+  fallback to `AcquisitionDateTime`<br/>
+  fallback to `AcquisitionDate` & `AcquisitionTime`<br/>
+  with respect to `TimezoneOffsetFromUTC`
+- `acquisition.uid` - `SeriesInstanceUID`
+- `acquisition.label` - `SeriesNumber - SeriesDescription`<br/>
+  fallback to `SeriesNumber - ProtocolName`<br/>
+  fallback to `acquisition.timestamp` (formatted as `%Y-%m-%dT%H:%M:%S`)<br/>
+  fallback to `SeriesInstanceUID`<br/>
+  only prefixed if `SeriesNumber` is set
+- `acquisition.timestamp` - `AcquisitionDateTime`<br/>
+  fallback to `AcquisitionDate` & `AcquisitionTime`<br/>
+  fallback to `SeriesDate` & `SeriesTime`<br/>
+  fallback to `StudyDate` & `StudyTime`<br/>
+  with respect to `TimezoneOffsetFromUTC`
 
 ## Settings
 
