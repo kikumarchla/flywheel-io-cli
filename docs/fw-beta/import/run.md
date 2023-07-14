@@ -113,12 +113,14 @@ for searching and for automatically running gears that are tied to data-types.
 
 Import has additional features when importing DICOM data with `--type=dicom`:
 
-- series are grouped by directories and zipped
-- files are parsed using `pydicom`
-  - invalid DICOMs are not uploaded
-  - only one `SeriesInstanceUID`s allowed in a dir
-- [default mappings](#dicom) are available for Flywheel metadata fields
-- tags can be used to provide custom `--mappings`
+- files are parsed using `pydicom`<br/>
+  (invalid DICOMs are treated as errors)
+- series are grouped by directory and `SeriesInstanceUID`<br/>
+  (multiple series per directory are treated as errors)
+- series are uploaded az a single zipped file<br/>
+  (except on single files, eg.: enhanced)
+- metadata fields have tag-based [default mappings](#dicom)
+- custom `--mappings` can reference DICOM tags
 
 ### Advanced
 

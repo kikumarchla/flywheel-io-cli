@@ -33,6 +33,18 @@ other versions are also available if needed:
 - `<branch>` - branch-specific builds for feature testing
 - `<tag>` - tag builds for explicitly using a specific version
 
+Establishing a version skew and making the CLI backward- and forward compatible for
+a limited number of Flywheel release versions is planned, but we aren't there yet.
+
+While in beta, if you run into any issues please use the CLI version that was released
+in tandem with a specific Flywheel release as listed below:
+
+| Flywheel | fw-beta |
+|----------|---------|
+| `17.2`   | `0.11`  |
+| `17.0`   | `0.10`  |
+| `16.19`  | `0.9`   |
+
 ## Running in Docker
 
 Alternatively the CLI can be run within the
