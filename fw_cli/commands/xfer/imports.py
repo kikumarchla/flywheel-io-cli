@@ -119,12 +119,14 @@ defaults_opt: t.List[str] = Option(
     "--default",
     metavar="DST=VAL",
     help=r"Metadata fallback defaults  \[multi allowed]",
+    hidden=True,
 )
 overrides_opt: t.List[str] = Option(
     None,
     "--override",
     metavar="DST=VAL",
     help=r"Metadata manual overrides  \[multi allowed]",
+    hidden=True,
 )
 rules_opt: t.List[str] = Option(
     [],
@@ -133,6 +135,7 @@ rules_opt: t.List[str] = Option(
     metavar="RULE",
     show_default=False,
     help=r"Additional import rules  \[inline YAML, multi allowed]",
+    hidden=True,
 )
 overwrite_existing_opt: Overwrite = Option(
     Overwrite.auto,
@@ -567,7 +570,6 @@ def get_import_payload(  # noqa: PLR0913
         # TODO brainstorm session w/ PO to design default labels
         label = f"Import - created via CLI at {timestamp}"
 
-    mappings = mappings or ["path={sub}/{ses}/{acq}/*"]
     rule = {
         "include": include,
         "exclude": exclude,
