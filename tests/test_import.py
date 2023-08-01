@@ -97,7 +97,7 @@ def test_run_import_with_invalid_storage(cli):
     assert "Error: Invalid storage id" in result.stderr
 
 
-def test_run_import_with_defaults(cli, api):
+def test_run_import_with_defaults(cli, api, import_post):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
@@ -108,10 +108,10 @@ def test_run_import_with_defaults(cli, api):
         "Processed           2 files        10B\n"
         "Transferred         2 files        10B"
     )
-    assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_run_import_with_full_stats(cli, api):
+def test_run_import_with_full_stats(cli, api, import_post):
     stats = STATS.copy()
     stats.update(
         total_files=4,
@@ -138,7 +138,7 @@ def test_run_import_with_full_stats(cli, api):
         "Skipped              1 file         5B\n"
         "Failed               1 file         5B"
     )
-    assert_like(import_post(), api.request_map["POST /xfer/imports"].json)
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
 def test_run_import_with_stage(cli, api):
@@ -187,12 +187,11 @@ def test_run_import_with_failure(cli, api):
     )
 
 
-def test_run_import_with_invalid_yaml(cli, api):
+def test_run_import_with_invalid_yaml(cli, api, import_post):
     rule = 'include:["path=~a"],mappings:["{path}={sub}"],type:x,zip:true'
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --rule '{rule}' --no-wait")
     assert result.exit_code == 0
-    expected = import_post()
-    expected["rules"].append(
+    import_post["rules"].append(
         {
             "include": ["path=~a"],
             "mappings": [["{path}", "{subject.label}"]],
@@ -200,8 +199,7 @@ def test_run_import_with_invalid_yaml(cli, api):
             "zip": True,
         }
     )
-
-    assert_like(expected, api.request_map["POST /xfer/imports"].json)
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
 def test_get_import_text(cli):
@@ -431,15 +429,12 @@ def test_import_cancel_schedule_raises_w_invalid_op_type(cli, api):
 
 # HELPERS
 
-TMPLT = "{subject.label}/{session.label}/{acquisition.label}/*"
 
-
-def import_post(**kwargs):
-    kwargs.setdefault("label", re.compile(f"Import - created via CLI at {DT_RE}"))
-    refs = kwargs.setdefault("refs", {})
-    refs.setdefault("project", P_ID)
-    refs.setdefault("storage", S_ID)
-    root_rule = kwargs.setdefault("rules", [{}])[0]
-    root_rule.setdefault("level", "acquisition")
-    root_rule.setdefault("mappings", [["{path}", TMPLT]])
-    return kwargs
+@pytest.fixture
+def import_post():
+    """Return new instance of default import POST payload expected from CLI."""
+    return {
+        "label": re.compile(f"Import - created via CLI at {DT_RE}"),
+        "refs": {"project": P_ID, "storage": S_ID},
+        "rules": [{"level": "acquisition"}],
+    }
