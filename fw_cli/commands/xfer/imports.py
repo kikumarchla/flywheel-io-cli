@@ -681,14 +681,14 @@ def format_progress(
     if show_pbar:
         pbar = utils.MultiColorProgressBar(
             width=50,
-            completed=cb,
-            skipped=sb,
-            failed=fb,
-            total=(tb or 1),
+            completed=cf,
+            skipped=sf,
+            failed=ff,
+            total=(tf or 1),
         )
         cols.append(pbar)
         # show percentage
-        percentage = f"{math.ceil(pf / tf * 100) if pf and tb else 0}%"
+        percentage = f"{math.ceil(pf / tf * 100) if pf and tf else 0}%"
         cols.append(f"{percentage:>4}")
         # show speed if available
         if stats.get("bytes_per_sec") is not None:  # pragma: no cover
