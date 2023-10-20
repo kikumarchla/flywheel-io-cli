@@ -9,7 +9,7 @@ from abc import ABC, abstractmethod
 from itertools import chain
 from pathlib import Path
 
-from .state import get_state
+from .state import Profile, get_fw_client, get_state
 
 log = logging.getLogger(__name__)
 
@@ -218,17 +218,22 @@ class ContainerClient(ABC):  # pragma: no cover
                 return digest
         return ""
 
-    def login(self):
+    def login(self, profile: t.Optional[Profile] = None):
         """Log into a remote repository."""
-        state = get_state()
-        domain = state.fw.config.baseurl.split("://")[1]  # type: ignore
+        if profile:
+            curr_profile = profile
+        else:
+            state = get_state()
+            curr_profile = state.profile
+        fw = get_fw_client(curr_profile.api_key)
+        domain = fw.config.baseurl
         cmdline = [
             *self.cmd(),
             "login",
             "-u",
-            state.profile.id,
+            curr_profile.id,
             "-p",
-            state.profile.api_key,
+            curr_profile.api_key,
             domain,
         ]
         run(cmdline, capture=True)

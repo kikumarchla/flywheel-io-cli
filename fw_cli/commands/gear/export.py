@@ -109,6 +109,8 @@ def export_gear(
                 f"[bold]({gear_name})[/] Uploading to {profile.name} "
                 f"({fw.config.baseurl})"
             )
+            # Log client into destination repo
+            client.login(profile=profile)
             upload_gear(
                 fw,
                 client,
