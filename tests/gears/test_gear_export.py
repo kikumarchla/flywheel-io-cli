@@ -51,10 +51,12 @@ def test_export_gear_full(cli, api, mocker, monkeypatch):
     add_gear = mocker.patch("fw_cli.commands.gear.export.upload_gear")
     get_gear = mocker.patch("fw_cli.commands.gear.export.download_gear")
     mocker.patch("fw_cli.commands.gear.export.Manifest")
+    client = mocker.patch("fw_cli.commands.gear.export.get_container_client")
     state = get_state()
     profile = MagicMock()
     profile.name = "mytest"
     profile.api_key = f"{api.url}:user"
+    profile.id = "test@flywheel.io"
     state.config.profiles = [profile]
     api.add_response(
         "/api/auth/status",
@@ -72,6 +74,7 @@ def test_export_gear_full(cli, api, mocker, monkeypatch):
     assert "Exporting 1 gears" in res.stdout
     assert "test-gear:0.1.0" in res.stdout
     assert len(res.stderr) == 0
+    client.return_value.login.assert_called_once_with(profile=profile)
     get_gear.assert_called_once()
     add_gear.assert_called_once()
 
@@ -82,9 +85,11 @@ def test_export_gear_full_debug(cli, api, mocker, monkeypatch):
     get_gear = mocker.patch("fw_cli.commands.gear.export.download_gear")
     mocker.patch("fw_cli.commands.gear.export.Manifest")
     state = get_state()
+    mocker.patch("fw_cli.commands.gear.export.get_container_client")
     profile = MagicMock()
     profile.name = "mytest"
     profile.api_key = f"{api.url}:user"
+    profile.id = "test@flywheel.io"
     state.config.profiles = [profile]
     api.add_response(
         "/api/auth/status",
