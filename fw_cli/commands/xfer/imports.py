@@ -7,14 +7,15 @@ import re
 import shutil
 import time
 import typing as t
+from collections import defaultdict, deque
 from datetime import datetime
 from functools import partial
-from threading import Lock, Thread
+from threading import Thread
 
 from fw_client import ClientError, NotFound
 from fw_meta.imports import ImportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
-from fw_utils import AttrDict, attrify, get_datetime, hrsize, hrtime
+from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
 from pydantic import BaseModel, Field, validator
 from rich import print as rprint
@@ -26,6 +27,7 @@ from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, Option
+from typer.models import OptionInfo
 from yaml import safe_load
 
 from ... import styles as s
@@ -50,6 +52,13 @@ class MissingMeta(str, enum.Enum):
 
     fail = "fail"
     skip = "skip"
+
+
+class ReportFormat(str, enum.Enum):
+    """Available import report formats."""
+
+    jsonl = "jsonl"
+    csv = "csv"
 
 
 project_opt: str = Option(
@@ -247,10 +256,10 @@ def run(  # noqa: PLR0913
         storage_override=storage_override,
     )
     imp = get_state().fw.post("/xfer/imports", json=import_payload)
-    get(imp["_id"], tree=tree, wait=wait, logs=None, output=output)
+    get(imp["_id"], tree=tree, wait=wait, output=output)
 
 
-def get(
+def get(  # noqa PLR0913
     import_id: str = Argument(
         ...,
         metavar="IMPORT",
@@ -258,11 +267,17 @@ def get(
     ),
     tree: bool = tree_opt,
     wait: bool = wait_opt,
+    report: t.Optional[ReportFormat] = Option(
+        None,
+        "--report",
+        metavar="FMT",
+        help=r"Print import report in the given format \[jsonl|csv]",
+    ),
     logs: t.Optional[str] = Option(
         None,
         "--logs",
         metavar="FILE",
-        help="Download finished import logs to a file",
+        help="Download finished import logs to a file (deprecated)",
     ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
@@ -273,6 +288,23 @@ def get(
     """
     fw = get_state().fw
     finished = is_final(get_import(import_id).status)
+    report = resolve_typer_option_default(report)
+    logs = resolve_typer_option_default(logs)
+    if report and not finished:
+        rprint("Reports are only available after completion")
+        return
+    # compat: return the old logs if the new report is not available yet
+    if report and not fw.head(f"/xfer/imports/{import_id}/report", raw=True):
+        return get(import_id, tree, wait, None, "-", output)  # pragma: no cover
+    if report:
+        report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
+        while not (url := fw.get(report_url).url):
+            # TODO stderr spinner / notification when generating large CSV
+            time.sleep(1)
+        with fw.get(url, stream=True) as resp, gzip.open(resp.raw, "rt") as rf:
+            for line in rf:
+                print(line, end="")
+        return
     if logs:  # pragma: no cover
         if finished:
             url = fw.get(f"/xfer/imports/{import_id}/logs").url
@@ -282,7 +314,6 @@ def get(
                 shutil.copyfileobj(rf, wf)
             rprint(f"Import logs downloaded to {logs}")
         else:
-            # TODO consider server-side handling
             rprint("Import logs only available after completion")
         return
     wait = False if wait is None else wait  # default no-wait on get
@@ -370,7 +401,7 @@ def cancel(
         if exc.response.json()["message"] == msg:
             raise Error(msg) from None
         raise
-    get(import_id, tree=False, wait=wait, logs=None, output=output)
+    get(import_id, tree=False, wait=wait, output=output)
 
 
 def create_schedule(  # noqa: PLR0913
@@ -527,6 +558,11 @@ class ImportCreate(BaseModel):
 # HELPERS
 
 
+def resolve_typer_option_default(value):
+    """Return the resolved typer option default unless set otherwise."""
+    return value.default if isinstance(value, OptionInfo) else value
+
+
 def get_import(import_id: str, **params) -> AttrDict:
     """Get an import."""
     try:
@@ -613,50 +649,49 @@ def show_import_progress(
     dst = f"fw://{prj.parents.group}/{prj.label}"
     src = imp.get("storage", {}).get("url", "-")
 
-    event_stream = EventStream(import_id, wait)
-    event_stream.start()
-    stats, events = event_stream.read()
+    progress_stream = ProgressStream(import_id, tree, wait)
+    progress_stream.start()
+    progress = next(progress_stream)
 
-    def render(stats, events):
-        yield format_status(import_id, src, dst, stats, wait)
-        yield from format_progress(stats, show_pbar=wait)
+    def render(progress):
+        yield format_status(import_id, src, dst, progress, wait)
+        yield from format_progress(progress, show_pbar=wait)
         if tree:  # pragma: no cover
-            yield from format_tree(dst, events)
+            yield from format_tree(dst, progress)
         elif wait:
-            yield from format_events(events)
+            yield from format_lines(progress)
 
-    group = Group(*render(stats, events))
+    group = Group(*render(progress))
     with Live(group, refresh_per_second=20, console=console) as live:
-        while wait and not is_final(stats.status):  # pragma: no cover
+        while wait and not is_final(progress.get("status")):  # pragma: no cover
             time.sleep(1)
-            stats, events_ = event_stream.read()
-            events.extend(events_)
-            live.update(Group(*render(stats, events)), refresh=True)
-        event_stream.join()
-        stats, events_ = event_stream.read()
-        events.extend(events_)
-        live.update(Group(*render(stats, events)), refresh=True)
-    if stats.status == "failed":
-        raise Error(stats.status_reason)
+            progress = next(progress_stream)
+            live.update(Group(*render(progress)), refresh=True)
+        progress_stream.join()
+        progress = next(progress_stream)
+        live.update(Group(*render(progress)), refresh=True)
+    if progress.get("status") == "failed":
+        reason = progress.get("status_reason") or ""
+        raise Error(reason.replace("logs", "report"))
 
 
 def format_status(
-    import_id: str, src: str, dst: str, stats: AttrDict, wait: bool
+    import_id: str, src: str, dst: str, progress: "Progress2", wait: bool
 ) -> Group:
     """Format status and source/destination lines."""
     id_line = Text.assemble(("Import", "bold"), (f" {import_id}", "cyan"))
     cols: t.Any = [id_line]
     # show spinner if status is not final
-    if wait and not is_final(stats.status):  # pragma: no cover
+    if wait and not is_final(progress.get("status")):  # pragma: no cover
         cols.append(Spinner("dots"))
     else:
         cols.append(" ")
     # show status
-    cols.append(s.status(stats.status))
-    if stats.get("total_time"):
-        cols.append(f" {hrtime(stats.total_time)}")
-    if stats.get("stage"):
-        cols.append(f"- {stats.stage.replace('_', ' ')} ...")
+    cols.append(s.status(progress.get("status", "")))
+    if elapsed_time := progress.get("elapsed_time"):
+        cols.append(f" {hrtime(elapsed_time)}")
+    if stage := progress.get("stage"):
+        cols.append(f"- {stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
     grid.add_row(*cols)
     return Group(
@@ -667,32 +702,35 @@ def format_status(
 
 
 def format_progress(
-    stats: AttrDict,
+    progress: "Progress2",
     show_pbar: bool = False,
 ) -> t.Iterable[Table]:
     """Format progress information."""
     cols: t.Any = []
-    tf, tb = stats.get("total_files"), stats.get("total_bytes")
-    pf, pb = stats.get("processed_files"), stats.get("processed_bytes")
-    cf, cb = stats.get("completed_files") or 0, stats.get("completed_bytes") or 0
-    sf, sb = stats.get("skipped_files") or 0, stats.get("skipped_bytes") or 0
-    ff, fb = stats.get("failed_files") or 0, stats.get("failed_bytes") or 0
+    totals: dict[str, int] = defaultdict(int)
+    totals.update(progress.get("totals", {}))
+    df, db = totals["discovered_files"], totals["discovered_bytes"]
+    pf, pb = totals["processed_files"], totals["processed_bytes"]
+    cf, cb = totals["success_files"], totals["success_bytes"]
+    sf, sb = totals["skipped_files"], totals["skipped_bytes"]
+    ff, fb = totals["failed_files"], totals["failed_bytes"]
     # show progress bar
     if show_pbar:
         pbar = utils.MultiColorProgressBar(
             width=50,
-            completed=cf,
-            skipped=sf,
-            failed=ff,
-            total=(tf or 1),
+            completed=cf or 0,
+            skipped=sf or 0,
+            failed=ff or 0,
+            total=df or 1,
         )
         cols.append(pbar)
         # show percentage
-        percentage = f"{math.ceil(pf / tf * 100) if pf and tf else 0}%"
+        percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
         cols.append(f"{percentage:>4}")
         # show speed if available
-        if stats.get("bytes_per_sec") is not None:  # pragma: no cover
-            cols.append(f"{hrsize(stats.bytes_per_sec)}/s")
+        bytes_per_sec = progress.get("current_speed", {}).get("bytes_per_sec")
+        if bytes_per_sec is not None:  # pragma: no cover
+            cols.append(f"{hrsize(bytes_per_sec)}/s")
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid
@@ -700,12 +738,12 @@ def format_progress(
     cols.clear()
     grid = Table.grid(padding=(0, 1))
     add_row = grid.add_row
-    if tf is not None and tb is not None:
-        add_row(s.bold("Total"), f"{q(tf, 'file'):>15}", f"{hrsize(tb):>10}")
+    if df is not None and db is not None:
+        add_row(s.bold("Discovered"), f"{q(df, 'file'):>15}", f"{hrsize(db):>10}")
     if pf is not None and pb is not None:
         add_row(s.bold("Processed"), f"{q(pf, 'file'):>15}", f"{hrsize(pb):>10}")
     if cf or cb:
-        add_row(s.green("Transferred"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
+        add_row(s.green("Success"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
     if sf or sb:
         add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
     if ff or fb:
@@ -714,24 +752,22 @@ def format_progress(
         yield grid
 
 
-def format_events(
-    events: t.List[AttrDict], lines: int = 20
+def format_lines(
+    progress: "Progress2", lines: int = 20
 ) -> t.Iterable[Table]:  # pragma: no cover
     """Format import event tail as a table of src/dst items."""
-    files, tail = {}, []
-    for event in reversed(events):
-        src_path = event.get("src_path")
-        if src_path in files:
-            continue
-
-        files[src_path] = info = AttrDict(status=event.status)
-        info["size"] = hrsize(event.src_stat.size) if event.get("src_stat") else ""
-        info["reason"] = event.get("reason") or ""
-        info["dst_path"] = event.get("dst_path")
-        tail.append(event)
+    files: dict = {}
+    for item in reversed(progress.get("items", [])):
+        stat = item.get("src_stat", {})
+        info = AttrDict(
+            status=item.get("status"),
+            size=hrsize(stat.get("size")) if stat else "",
+            dst_path=item.get("dst_path"),
+            reason=item.get("reason"),
+        )
+        files.setdefault(item.get("src_path"), info)
         if len(files) >= lines:
             break
-    events[:] = reversed(tail)
     if not files:
         return
     col = partial(Column, no_wrap=True)
@@ -749,13 +785,13 @@ def format_events(
 
 
 def format_tree(
-    proj: str, events: t.List[AttrDict], lines: int = 20
+    proj: str, progress: "Progress2", lines: int = 20
 ) -> t.Iterable[Tree]:  # pragma: no cover
     """Format import event tail in the fw tree hierarchy."""
-    tail = []
     root = Node(name=proj)
-    for event in reversed(events):
-        status, dst_stat = event.get("status"), event.get("dst_stat")
+    for item in reversed(progress.get("items", [])):
+        item = AttrDict(item)
+        status, dst_stat = item.get("status"), item.get("dst_stat", {})
         if not is_final(status) or not dst_stat:
             continue
         node = root
@@ -766,10 +802,8 @@ def format_tree(
                 if acq := dst_stat.get("acquisition"):
                     node = node.add(acq)
         node.add(dst_stat.file)
-        tail.append(event)
         if root.count() >= lines:
             break
-    events[:] = reversed(tail)
     if root:
         yield root.tree()
 
@@ -803,35 +837,82 @@ def format_page(page: dict) -> t.Union[Text, Table]:
     return table
 
 
-class EventStream(Thread):  # pragma: no cover
-    """Thread to read import events from a stream asynchronously."""
+class Progress2(AttrDict):
+    """Semi-formal progress2 model with stats/events backwards-compat."""
 
-    def __init__(self, import_id: str, wait: bool):
-        """Init with an empty event buffer."""
+    def __init__(self, *args, **kw) -> None:
+        """Init progress2 with an empty items deque capped at 100."""
+        super().__init__(*args, **kw)
+        self.setdefault("items", deque(maxlen=100))
+
+    def set_progress(self, progress: dict) -> None:
+        """Apply updates from an xfer progress2 model."""
+        self.pop("stage", None)
+        self["items"].extend(progress.pop("items", []))
+        self.update(progress)
+
+    def set_stats(self, stats: dict) -> None:
+        """Apply updates from an xfer stats model."""
+        self.pop("stage", None)
+        for old_key, new_key in self.compat_map.items():
+            node = self
+            while "." in new_key:
+                prefix, new_key = new_key.split(".", maxsplit=1)
+                node = node.setdefault(prefix, {})
+            node[new_key] = stats.get(old_key)
+
+    compat_map = {
+        "status": "status",
+        "status_reason": "status_reason",
+        "stage": "stage",
+        "total_time": "elapsed_time",
+        "total_files": "totals.discovered_files",
+        "total_bytes": "totals.discovered_bytes",
+        "completed_files": "totals.success_files",
+        "completed_bytes": "totals.success_bytes",
+        "skipped_files": "totals.skipped_files",
+        "skipped_bytes": "totals.skipped_bytes",
+        "failed_files": "totals.failed_files",
+        "failed_bytes": "totals.failed_bytes",
+        "processed_files": "totals.processed_files",
+        "processed_bytes": "totals.processed_bytes",
+        "files_per_sec": "current_speed.files_per_sec",
+        "bytes_per_sec": "current_speed.bytes_per_sec",
+    }
+
+
+class ProgressStream(Thread):
+    """Thread to stream import progress asynchronously."""
+
+    def __init__(self, import_id: str, tree: bool, wait: bool):
+        """Init with an empty progress."""
         super().__init__(daemon=True)
-        self.lock = Lock()
-        self.events: t.List[AttrDict] = []
+        self.prog = Progress2()
+        self.tree = tree
+        self.wait = wait
         self.fw = get_state().fw
         self.url = f"/xfer/imports/{import_id}"
-        self.wait = wait
+        self.compat = not self.fw.head(f"{self.url}/progress2", raw=True)
 
-    def run(self):
-        """Stream GET /events and append events to the event buffer."""
-        with self.fw.get(f"{self.url}/events?wait={self.wait}", stream=True) as resp:
+    def run(self) -> None:
+        """Run progress streaming thread."""
+        url = f"{self.url}/progress2/sse?tree={self.tree}"
+        if self.compat:
+            url = f"{self.url}/events?wait={self.wait}"
+        with self.fw.get(url, stream=True) as resp:
             for event in resp.iter_events():
-                if event.type != "item":
-                    continue
-                with self.lock:
-                    self.events.append(attrify(json.loads(event.data)))
+                if event.type == "progress":
+                    prog = json.loads(event.data)
+                    self.prog.set_progress(prog)
+                if event.type == "item" and self.compat:  # pragma: no cover
+                    item = json.loads(event.data)
+                    self.prog["items"].append(item)
 
-    def read(self) -> t.Tuple[AttrDict, t.List[AttrDict]]:
-        """Return stats and any /events buffered since the last read call."""
-        # TODO get updates on the sse endpoint when available (instead of stats)
-        stats = self.fw.get(f"{self.url}/stats")
-        with self.lock:
-            events = self.events.copy()
-            self.events.clear()
-        return stats, events
+    def __next__(self) -> Progress2:
+        """Return progress totals and items since the last call."""
+        if self.compat:
+            self.prog.set_stats(self.fw.get(f"{self.url}/stats"))
+        return self.prog
 
 
 class Node(dict):  # pragma: no cover
