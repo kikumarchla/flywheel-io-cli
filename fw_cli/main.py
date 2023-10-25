@@ -62,7 +62,8 @@ def global_options(
         "-c",
         "--container-client",
         envvar=f"{ENV_PREFIX}_CONTAINER_CLIENT",
-        help="Override default container client.",
+        help="Override default container client",
+        hidden=True,
     ),
     completion: bool = Option(
         False,

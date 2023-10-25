@@ -1,8 +1,11 @@
 """Test import."""
 import copy
+import gzip
 import json
 import re
 from datetime import datetime, timedelta
+from io import BytesIO
+from itertools import chain, repeat
 
 import fw_utils
 import pytest
@@ -28,19 +31,102 @@ IMP = {
     "storage": STORAGE,
 }
 META = "{path}={sub}/{ses}/{acq}/*"
-STATS = {
+STATS_0 = {
+    "status": "pending",
+    "total_time": 0,
+    "total_files": 0,
+    "total_bytes": 0,
+    "processed_files": 0,
+    "processed_bytes": 0,
+    "completed_files": 0,
+    "completed_bytes": 0,
+}
+STATS_1 = {
     "status": "running",
     "stage": "processing",
+    "total_time": 10,
     "total_files": 4,
     "total_bytes": 20,
     "processed_files": 2,
     "processed_bytes": 10,
     "completed_files": 2,
     "completed_bytes": 10,
-    "total_time": 10,
-    "bytes_per_sec": 10,
+    "bytes_per_sec": 1,
+}
+STATS_2 = {
+    "status": "success",
+    "total_time": 20,
+    "total_files": 4,
+    "total_bytes": 20,
+    "processed_files": 4,
+    "processed_bytes": 20,
+    "completed_files": 3,
+    "completed_bytes": 15,
+    "skipped_files": 1,
+    "skipped_bytes": 5,
 }
 SSE_HEADERS = {"content-type": "text/event-stream"}
+PROG_0 = {
+    "status": "pending",
+    "elapsed_time": 0,
+    "totals": {
+        "discovered_files": 0,
+        "discovered_bytes": 0,
+        "success_files": 0,
+        "success_bytes": 0,
+        "skipped_files": 0,
+        "skipped_bytes": 0,
+        "failed_files": 0,
+        "failed_bytes": 0,
+        "processed_files": 0,
+        "processed_bytes": 0,
+    },
+    "current_speed": {
+        "files_per_sec": None,
+        "bytes_per_sec": None,
+    },
+}
+PROG_1 = {
+    "status": "running",
+    "stage": "processing",
+    "elapsed_time": 10,
+    "totals": {
+        "discovered_files": 4,
+        "discovered_bytes": 20,
+        "success_files": 2,
+        "success_bytes": 10,
+        "skipped_files": 0,
+        "skipped_bytes": 0,
+        "failed_files": 0,
+        "failed_bytes": 0,
+        "processed_files": 2,
+        "processed_bytes": 10,
+    },
+    "current_speed": {
+        "files_per_sec": 0.2,
+        "bytes_per_sec": 1,
+    },
+}
+PROG_2 = {
+    "status": "success",
+    "elapsed_time": 20,
+    "totals": {
+        "discovered_files": 4,
+        "discovered_bytes": 20,
+        "success_files": 3,
+        "success_bytes": 15,
+        "skipped_files": 1,
+        "skipped_bytes": 5,
+        "failed_files": 0,
+        "failed_bytes": 0,
+        "processed_files": 4,
+        "processed_bytes": 20,
+    },
+    "current_speed": {
+        "files_per_sec": None,
+        "bytes_per_sec": None,
+    },
+}
 SCHEDULE = {
     "_id": SC_ID,
     "active": True,
@@ -70,7 +156,8 @@ def api(api):
     api.add_response(f"/xfer/storages/{S_ID}", STORAGE)
     api.add_response("/xfer/imports", IMP, method="POST")
     api.add_response(f"/xfer/imports/{I_ID}", IMP)
-    api.add_response(f"/xfer/imports/{I_ID}/stats", STATS)
+    iter_stats = iter(chain([STATS_0, STATS_1], repeat(STATS_2)))
+    api.add_callback(f"/xfer/imports/{I_ID}/stats", lambda: next(iter_stats))
     api.add_response(f"/xfer/imports/{I_ID}/events", "", headers=SSE_HEADERS)
     api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
     api.add_response("/xfer/schedules", SCHEDULE, method="POST")
@@ -104,70 +191,24 @@ def test_run_import_with_defaults(cli, api, import_post):
         "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "Total               4 files        20B\n"
-        "Processed           2 files        10B\n"
-        "Transferred         2 files        10B"
+        "Discovered         4 files        20B\n"
+        "Processed          2 files        10B\n"
+        "Success            2 files        10B"
     )
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
-
-
-def test_run_import_with_full_stats(cli, api, import_post):
-    stats = STATS.copy()
-    stats.update(
-        total_files=4,
-        total_bytes=20,
-        processed_files=4,
-        processed_bytes=20,
-        completed_files=2,
-        completed_bytes=10,
-        skipped_files=1,
-        skipped_bytes=5,
-        failed_files=1,
-        failed_bytes=5,
-    )
-    api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
-    assert result.exit_code == 0
-    assert result.stdout == (
-        "Import 000000000000000000000003   running  10s - processing ...\n"
-        "Storage s3://bucket\n"
-        "Project fw://group/Project\n"
-        "Total               4 files        20B\n"
-        "Processed           4 files        20B\n"
-        "Transferred         2 files        10B\n"
-        "Skipped              1 file         5B\n"
-        "Failed               1 file         5B"
-    )
-    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
-
-
-def test_run_import_with_stage(cli, api):
-    import_ = {"stage": "processing", **IMP}
-    api.add_response(f"/xfer/imports/{I_ID}", import_)
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
-    assert result.exit_code == 0
-    assert result.stdout == (
-        "Import 000000000000000000000003   running  10s - processing ...\n"
-        "Storage s3://bucket\n"
-        "Project fw://group/Project\n"
-        "Total               4 files        20B\n"
-        "Processed           2 files        10B\n"
-        "Transferred         2 files        10B"
-    )
 
 
 def test_run_import_with_failure(cli, api):
     stats = {
         "status": "failed",
+        "status_reason": "oof",
         "total_time": 20,
         "total_files": 4,
         "total_bytes": 20,
         "processed_files": 4,
         "processed_bytes": 20,
-        "completed_files": 2,
-        "completed_bytes": 10,
-        "skipped_files": 1,
-        "skipped_bytes": 5,
+        "completed_files": 3,
+        "completed_bytes": 15,
         "failed_files": 1,
         "failed_bytes": 5,
     }
@@ -178,12 +219,11 @@ def test_run_import_with_failure(cli, api):
         "Import 000000000000000000000003   failed  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
-        "Total               4 files        20B\n"
-        "Processed           4 files        20B\n"
-        "Transferred         2 files        10B\n"
-        "Skipped              1 file         5B\n"
-        "Failed               1 file         5B"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
+        "Discovered         4 files        20B\n"
+        "Processed          4 files        20B\n"
+        "Success            3 files        15B\n"
+        "Failed              1 file         5B"
     )
 
 
@@ -209,9 +249,45 @@ def test_get_import_text(cli):
         "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "Total               4 files        20B\n"
-        "Processed           2 files        10B\n"
-        "Transferred         2 files        10B"
+        "Discovered         4 files        20B\n"
+        "Processed          2 files        10B\n"
+        "Success            2 files        10B"
+    )
+
+
+def test_get_import_wait(cli):
+    result = cli.run(f"import get {I_ID} --wait")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "Import 000000000000000000000003   success  20s\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
+        "Discovered         4 files        20B\n"
+        "Processed          4 files        20B\n"
+        "Success            3 files        15B\n"
+        "Skipped             1 file         5B"
+    )
+
+
+def test_get_import_tree(cli, api):
+    # TODO integrate progress2 into the api fixture (then drop compat/events/stats)
+    # TODO improve test to not just cover progress2 handling, but verify output
+    sse = ""
+    for idx, data in enumerate([PROG_0, PROG_1, PROG_2]):
+        sse += f"id: {idx}\nevent: progress\ndata: {json.dumps(data)}\n\n"
+    api.add_response(f"/xfer/imports/{I_ID}/progress2", "", method="HEAD")
+    api.add_response(f"/xfer/imports/{I_ID}/progress2/sse", sse, headers=SSE_HEADERS)
+    result = cli.run(f"import get {I_ID} --tree")
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "Import 000000000000000000000003   success  20s\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
+        "Discovered         4 files        20B\n"
+        "Processed          4 files        20B\n"
+        "Success            3 files        15B\n"
+        "Skipped             1 file         5B"
     )
 
 
@@ -229,6 +305,33 @@ def test_get_import_yaml(cli):
     assert_like(IMP, yaml.safe_load(result.stdout))
 
 
+def test_get_import_report(cli, api, mocker):
+    mocker.patch("time.sleep")
+    report = "foo,bar,baz\nx,z,y\n"
+    report_gz = BytesIO()
+    gzip.open(report_gz, "w").write(report.encode("ascii"))
+    responses = [
+        ("", 200, {}),  # for HEAD
+        ({"url": None}, 202, {}),
+        ({"url": f"{api.url}/download"}, 200, {}),
+    ]
+    response_it = iter(responses)
+    api.add_response(f"/xfer/imports/{I_ID}", {**IMP, "status": "success"})
+    api.add_callback(f"/xfer/imports/{I_ID}/report", lambda: next(response_it))
+    api.add_response("/download", report_gz.getvalue())
+
+    result = cli.run(f"import get {I_ID} --report=csv")
+
+    assert result.exit_code == 0
+    assert result.stdout == report
+
+
+def test_get_import_report_before_completion(cli):
+    result = cli.run(f"import get {I_ID} --report=jsonl")
+    assert result.exit_code == 0
+    assert result.stdout == "Reports are only available after completion\n"
+
+
 def test_get_import_not_found(cli, api):
     resp = {"message": "No such import"}
     api.add_response(f"/xfer/imports/{ID_0}", resp, status=404)
@@ -238,7 +341,7 @@ def test_get_import_not_found(cli, api):
 
 
 def test_cancel_import(cli, api):
-    imp, stats = IMP.copy(), STATS.copy()
+    imp, stats = IMP.copy(), STATS_1.copy()
     api.add_response(f"/xfer/imports/{I_ID}", imp)
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
 
@@ -250,15 +353,15 @@ def test_cancel_import(cli, api):
     api.add_callback(f"/xfer/imports/{I_ID}/cancel", cancel_cb, methods=["POST"])
     result = cli.run(f"import cancel {I_ID} --no-wait")
     assert result.exit_code == 0
-    expected = STATS.copy()
+    expected = STATS_1.copy()
     expected.update(status="canceling", stage=None)
     assert result.stdout == (
         "Import 000000000000000000000003   canceling  10s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "Total               4 files        20B\n"
-        "Processed           2 files        10B\n"
-        "Transferred         2 files        10B"
+        "Discovered         4 files        20B\n"
+        "Processed          2 files        10B\n"
+        "Success            2 files        10B"
     )
 
 
