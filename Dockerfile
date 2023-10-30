@@ -1,4 +1,4 @@
-FROM flywheel/python:main.fe2d4f70
+FROM flywheel/python:main.b636f90d
 WORKDIR /src
 # intentionally run as root for file access on bind-mounts (utility image)
 # hadolint ignore=DL3002
