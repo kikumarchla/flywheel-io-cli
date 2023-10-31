@@ -28,6 +28,7 @@ from .styles import cyan, to_ansi
 
 log = logging.getLogger(__name__)
 banner = f"Flywheel CLI (beta) {cyan(__version__)}"
+wrap_errors = True
 
 
 def show_version(version_option: bool) -> None:
@@ -135,7 +136,9 @@ class FWRoot(FWGroup):
             log.error(msg, exc_info=True)
             # TODO show trace when verbose?
             # TODO offer uploading last run log.tar.gz?
-            raise Error(msg) from None
+            if wrap_errors:
+                raise Error(msg) from None
+            raise  # pragma: no cover
 
 
 fw = FWTyper(
