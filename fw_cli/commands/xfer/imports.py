@@ -396,12 +396,36 @@ def cancel(
     try:
         get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
     except ClientError as exc:  # pragma: no cover
-        msg = "Cannot cancel finished imports"
-        # TODO consider loading error api responses and proxying attrs on exc
-        if exc.response.json()["message"] == msg:
+        msg = exc.response.json()["message"]
+        if msg.startswith("Cannot cancel"):
             raise Error(msg) from None
         raise
     get(import_id, tree=False, wait=wait, output=output)
+
+
+def rerun(
+    import_id: str = Argument(
+        ...,
+        metavar="IMPORT",
+        help="Import ID to re-run",
+    ),
+    wait: bool = wait_opt,
+    output: utils.OutputFormat = utils.output_arg,
+) -> None:
+    """Re-run an import by ID.
+
+    Examples:
+    fw-beta import rerun <ID>
+    """
+    wait = True if wait is None else wait  # default wait on rerun
+    try:
+        imp = get_state().fw.post(f"/xfer/imports/{import_id}/rerun")
+    except ClientError as exc:  # pragma: no cover
+        msg = exc.response.json()["message"]
+        if msg.startswith("Cannot re-run"):
+            raise Error(msg) from None
+        raise
+    get(imp["_id"], tree=False, wait=wait, output=output)
 
 
 def create_schedule(  # noqa: PLR0913

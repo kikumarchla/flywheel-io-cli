@@ -459,14 +459,39 @@ def cancel(
     """Cancel an export by ID.
 
     Examples:
-    fw-beta export cancel <EXPORT>
+    fw-beta export cancel <ID>
     """
     wait = True if wait is None else wait  # default wait on cancel
     try:
         exp = get_state().fw.post(f"/xfer/exports/{export_id}/cancel")
     except ClientError as exc:  # pragma: no cover
-        msg = "Cannot cancel finished exports"
-        if exc.response.json()["message"] == msg:
+        msg = exc.response.json()["message"]
+        if msg.startswith("Cannot cancel"):
+            raise Error(msg) from None
+        raise
+    get(exp["_id"], wait=wait, logs=None, output=output)
+
+
+def rerun(
+    export_id: str = Argument(
+        ...,
+        metavar="EXPORT",
+        help="Export ID to re-run",
+    ),
+    wait: bool = wait_opt,
+    output: utils.OutputFormat = utils.output_arg,
+) -> None:
+    """Rerun an export by ID.
+
+    Examples:
+    fw-beta export rerun <ID>
+    """
+    wait = True if wait is None else wait  # default wait on rerun
+    try:
+        exp = get_state().fw.post(f"/xfer/exports/{export_id}/rerun")
+    except ClientError as exc:  # pragma: no cover
+        msg = exc.response.json()["message"]
+        if msg.startswith("Cannot re-run"):
             raise Error(msg) from None
         raise
     get(exp["_id"], wait=wait, logs=None, output=output)

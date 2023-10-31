@@ -228,6 +228,21 @@ def test_export_cancel(cli, api):
     )
 
 
+def test_export_rerun(cli, api):
+    api.add_response(f"/xfer/exports/{E_ID}/rerun", EXP, method="POST")
+    result = cli.run(f"export rerun {E_ID} --no-wait")
+    assert api.request_log[0] == f"POST /xfer/exports/{E_ID}/rerun"
+    assert result.exit_code == 0
+    assert result.stdout.strip() == (
+        "Export 000000000000000000000003   running  10s\n"
+        "Project fw://grp/prj\n"
+        "Storage s3://bucket\n"
+        "Total               2 files        10B\n"
+        "Processed            1 file         5B\n"
+        "Transferred          1 file         5B"
+    )
+
+
 def test_export_path_escape_curly(cli, api):
     result = cli.run(f"{EXPORT_CMD} --path " + r"'{acq}\{\}'")
     assert result.exit_code == 0

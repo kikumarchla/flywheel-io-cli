@@ -340,7 +340,7 @@ def test_get_import_not_found(cli, api):
     assert "Error: No such import" in result.stderr
 
 
-def test_cancel_import(cli, api):
+def test_import_cancel(cli, api):
     imp, stats = IMP.copy(), STATS_1.copy()
     api.add_response(f"/xfer/imports/{I_ID}", imp)
     api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
@@ -365,7 +365,22 @@ def test_cancel_import(cli, api):
     )
 
 
-def test_list_imports(cli, api, mocker):
+def test_import_rerun(cli, api):
+    api.add_response(f"/xfer/imports/{I_ID}/rerun", IMP, method="POST")
+    result = cli.run(f"import rerun {I_ID} --no-wait")
+    assert api.request_log[0] == f"POST /xfer/imports/{I_ID}/rerun"
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "Import 000000000000000000000003   running  10s - processing ...\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
+        "Discovered         4 files        20B\n"
+        "Processed          2 files        10B\n"
+        "Success            2 files        10B"
+    )
+
+
+def test_import_list(cli, api, mocker):
     now = datetime.now()
     mocker.patch("fw_utils.get_datetime", now)
     id_0 = f"{'ID':<24}"  # header

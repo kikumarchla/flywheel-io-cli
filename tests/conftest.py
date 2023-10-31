@@ -10,6 +10,7 @@ import rich
 import yaml
 from typer.testing import CliRunner
 
+import fw_cli.main
 import fw_cli.state
 from fw_cli.main import fw
 from fw_cli.state import get_fw_client, get_state
@@ -18,6 +19,12 @@ pytest_plugins = "fw_http_testserver"
 assets = Path(__file__).parent / "assets"
 # patch retry backoff to avoid hanging tests
 fw_cli.state.RETRY_BACKOFF_FACTOR = 0
+
+
+@pytest.fixture(scope="session", autouse=True)
+def wrap_errors(pytestconfig):
+    fw_cli.main.wrap_errors = "--pdb" not in pytestconfig.invocation_params.args
+    return fw_cli.main.wrap_errors
 
 
 @pytest.fixture
