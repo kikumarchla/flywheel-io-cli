@@ -2,7 +2,6 @@
 import re
 import subprocess
 import webbrowser
-from datetime import datetime
 from functools import partial
 from typing import List
 
@@ -10,8 +9,6 @@ import rich
 import typer
 import typer.main
 from click import Command, Context, Group, HelpFormatter, Option, Parameter, formatting
-from fw_utils import format_datetime
-from pydantic.json import ENCODERS_BY_TYPE
 from typer.completion import completion_init
 from typer.core import TyperCommand, TyperGroup, _typer_format_options
 
@@ -22,6 +19,7 @@ completion_init()
 DOCS_URL = "https://flywheel-io.gitlab.io/tools/app/cli"
 
 # TODO rework patching (consider more subclassing) after updating typer
+# or, even better: ditch typer and use argparse w/ custom help formatting
 
 
 class FWTyper(typer.Typer):
@@ -183,5 +181,3 @@ typer.main.get_group = get_group  # type: ignore
 TyperGroup.format_options = typer_format_options  # type: ignore
 
 rich.reconfigure(highlighter=None, soft_wrap=True)
-
-ENCODERS_BY_TYPE[datetime] = format_datetime

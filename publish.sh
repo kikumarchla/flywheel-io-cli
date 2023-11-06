@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eEuo pipefail
+set -Eeuo pipefail
 . /qa-ci/scripts/utils.sh
 test -z "${DEBUG:-}" || set -x
 

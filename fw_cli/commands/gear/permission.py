@@ -72,7 +72,7 @@ def permission(  # noqa: PLR0913
             elif id_ in perms:
                 perms.remove(id_)
     try:
-        payload = permissions.dict()
+        payload = permissions.model_dump()
         res = state.fw.put(f"/api/gears/{gear_name}/permissions", json=payload)
         out = GearPermissions(**(res.permissions or {}))
         rprint(green("Success! Result: "))

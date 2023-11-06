@@ -171,6 +171,7 @@ def test_export_get_with_stage(cli, api):
 def test_export_get_failed(cli, api):
     stats_resp = STATS.copy()
     stats_resp["status"] = "failed"
+    stats_resp["status_reason"] = "oops"
     stats_resp["failed_files"] = 1
     stats_resp["failed_bytes"] = 5
     api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
@@ -427,7 +428,7 @@ def test_export_schedule_get_not_found(cli, api):
     assert "Error: No such schedule" in result.stderr
 
 
-def test_export_update_schedule(cli, api):
+def test_export_schedule_update(cli, api):
     cmd = f"export schedule update {SC_ID} --cron '*/5 * * * *' --start null"
     result = cli.run(cmd)
     assert result.exit_code == 0
@@ -437,7 +438,7 @@ def test_export_update_schedule(cli, api):
     )
 
 
-def test_export_update_schedule_raises_w_invalid_op_type(cli, api):
+def test_export_schedule_update_raises_w_invalid_op_type(cli, api):
     schedule = {"_id": SC_ID, "operation": {"type": "import"}}
     api.add_response(f"/xfer/schedules/{SC_ID}", schedule)
     cmd = f"export schedule update {SC_ID} --cron '*/5 * * * *'"
@@ -446,7 +447,7 @@ def test_export_update_schedule_raises_w_invalid_op_type(cli, api):
     assert "Unexpected schedule operation type" in result.stderr
 
 
-def test_export_cancel_schedule(cli, api):
+def test_export_schedule_cancel(cli, api):
     cmd = f"export schedule cancel {SC_ID}"
     result = cli.run(cmd)
     assert result.exit_code == 0
@@ -455,7 +456,7 @@ def test_export_cancel_schedule(cli, api):
     )
 
 
-def test_export_cancel_schedule_raises_w_invalid_op_type(cli, api):
+def test_export_schedule_cancel_raises_w_invalid_op_type(cli, api):
     schedule = {"_id": SC_ID, "operation": {"type": "import"}}
     api.add_response(f"/xfer/schedules/{SC_ID}", schedule)
     cmd = f"export schedule cancel {SC_ID}"

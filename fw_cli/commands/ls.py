@@ -2,9 +2,9 @@
 import datetime
 import re
 import typing as t
+from functools import cache
 
 from fw_utils import hrsize
-from memoization import cached
 from pydantic import BaseModel
 from rich import print as rprint
 from rich.table import Column, Table
@@ -147,7 +147,7 @@ def get_rwd_perms(child, perm) -> Permissions:
     return perms
 
 
-@cached
+@cache
 def get_actions(role_id: str) -> t.Set[str]:
     """Return the set of actions for the given role."""
     return set(get_state().fw.get(f"/api/roles/{role_id}").actions)

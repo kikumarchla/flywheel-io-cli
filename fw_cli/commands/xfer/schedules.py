@@ -1,11 +1,10 @@
 """Xfer schedule models and helpers."""
 import typing as t
-from datetime import datetime
 
 from croniter import croniter
 from fw_client import NotFound
 from fw_utils import AttrDict, get_datetime
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, field_validator
 from rich import print as rprint
 from rich.table import Column, Table
 from rich.text import Text
@@ -19,11 +18,6 @@ from .. import utils
 DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
-def validate_datetime(cls, value: t.Optional[str]) -> t.Optional[datetime]:
-    """Validate datetime value."""
-    return get_datetime(value) if value else None
-
-
 def validate_cron(cls, value: t.Optional[str]) -> t.Optional[str]:
     """Validate cron expression."""
     if value:
@@ -34,26 +28,22 @@ def validate_cron(cls, value: t.Optional[str]) -> t.Optional[str]:
 class ScheduleCreate(BaseModel):
     """Schedule POST payload schema."""
 
-    start: t.Optional[datetime]
-    end: t.Optional[datetime]
-    cron: t.Optional[str]
+    start: t.Optional[utils.DateTime] = None
+    end: t.Optional[utils.DateTime] = None
+    cron: t.Optional[str] = None
     operation: dict
 
-    validate_start = validator("start", pre=True, allow_reuse=True)(validate_datetime)
-    validate_end = validator("end", pre=True, allow_reuse=True)(validate_datetime)
-    validate_cron = validator("cron", allow_reuse=True)(validate_cron)
+    validate_cron = field_validator("cron")(validate_cron)
 
 
 class ScheduleUpdate(BaseModel):
     """Schedule PATCH payload schema."""
 
-    start: t.Optional[datetime]
-    end: t.Optional[datetime]
-    cron: t.Optional[str]
+    start: t.Optional[utils.DateTime] = None
+    end: t.Optional[utils.DateTime] = None
+    cron: t.Optional[str] = None
 
-    validate_start = validator("start", pre=True, allow_reuse=True)(validate_datetime)
-    validate_end = validator("end", pre=True, allow_reuse=True)(validate_datetime)
-    validate_cron = validator("cron", allow_reuse=True)(validate_cron)
+    validate_cron = field_validator("cron")(validate_cron)
 
 
 def create_schedule(
@@ -70,7 +60,7 @@ def create_schedule(
         cron=cron,
         operation=operation,
     )
-    payload = schedule_create.dict(exclude_none=True)
+    payload = schedule_create.model_dump(exclude_none=True)
     schedule = get_state().fw.post("/xfer/schedules", json=payload)
     # TODO design text output
     if output == utils.OutputFormat.text:
@@ -122,7 +112,7 @@ def update_schedule(
     update_dict = {k: v for k, v in update_dict.items() if v is not None}
     update_dict = {k: v if v != "null" else None for k, v in update_dict.items()}
     update = ScheduleUpdate(**update_dict)
-    payload = update.dict(exclude_unset=True)
+    payload = update.model_dump(exclude_unset=True)
     schedule = get_state().fw.patch(f"/xfer/schedules/{schedule_id}", json=payload)
     # TODO design text output
     if output == utils.OutputFormat.text:
