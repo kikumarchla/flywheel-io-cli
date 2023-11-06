@@ -17,7 +17,7 @@ from fw_meta.imports import ImportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, model_validator
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -28,7 +28,6 @@ from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, Option
 from typer.models import OptionInfo
-from yaml import safe_load
 
 from ... import styles as s
 from ...exceptions import Error
@@ -551,32 +550,25 @@ class ImportCreate(BaseModel):
     refs: Refs
     dry_run: bool
     limit: t.Optional[int]
-    fail_fast: t.Optional[str]
+    fail_fast: t.Optional[str] = None
     rules: t.List[ImportRule]
     overwrite_existing: Overwrite
-    missing_meta: t.Optional[MissingMeta]
-    storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
+    missing_meta: t.Optional[MissingMeta] = None
+    storage_override: t.Optional[StorageConfigOverride] = Field(
+        None, discriminator="type"
+    )
 
-    @validator("rules", pre=True)
+    @model_validator(mode="before")
     @classmethod
-    def validate_rules(cls, val) -> t.List[dict]:
-        """Load additional rules from inline YAML syntax."""
-        rule_keys = ImportRule.__fields__.keys()
-        rule_keys_re = "|".join(rule_keys)
-        rules = []
-        for v in val:
-            if isinstance(v, str):
-                v = "{" + v.strip().strip("{}") + "}"
-                v = re.sub(rf"({rule_keys_re}) *: *", r"\1: ", v)
-                v = safe_load(v)
-            rules.append(v)
-        return rules
-
-    @validator("storage_override", pre=True)
-    @classmethod
-    def validate_storage_override(cls, val) -> t.Optional[dict]:
-        """Load storage override from inline YAML syntax."""
-        return safe_load(f"{{{val}}}") if val else None
+    def validate_model(cls, values: dict) -> dict:
+        """Load extra rules / storage overrides provided as inline YAML."""
+        if rules := values.get("rules"):
+            load_rule = partial(utils.load_model, ImportRule)
+            values["rules"] = [load_rule(rule) for rule in rules]
+        if override := values.get("storage_override"):  # pragma: no cover
+            load_override = partial(utils.load_model, StorageConfigOverride)
+            values["storage_override"] = load_override(override)
+        return values
 
 
 # HELPERS
@@ -653,7 +645,7 @@ def get_import_payload(  # noqa: PLR0913
         **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
 
-    return import_payload.dict(exclude_none=True)
+    return import_payload.model_dump(exclude_none=True)
 
 
 def is_final(status: t.Optional[str]) -> bool:
@@ -695,8 +687,7 @@ def show_import_progress(
         progress = next(progress_stream)
         live.update(Group(*render(progress)), refresh=True)
     if progress.get("status") == "failed":
-        reason = progress.get("status_reason") or ""
-        raise Error(reason.replace("logs", "report"))
+        raise Error(progress.get("status_reason") or "Unknown error")
 
 
 def format_status(

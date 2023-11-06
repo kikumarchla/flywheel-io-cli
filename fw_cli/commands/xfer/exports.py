@@ -6,6 +6,7 @@ import shutil
 import time
 import typing as t
 from datetime import datetime
+from functools import partial
 from http import HTTPStatus
 
 from fw_client import ClientError, NotFound
@@ -13,7 +14,7 @@ from fw_meta.exports import ExportLevel, ExportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, model_validator
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -21,7 +22,6 @@ from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
 from typer import Argument, Option
-from yaml import safe_load
 
 from ... import styles as s
 from ...exceptions import Error
@@ -68,17 +68,17 @@ class ExportCreate(BaseModel):
     ignore_conflicts: bool
     storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
 
-    @validator("rules", pre=True)
+    @model_validator(mode="before")
     @classmethod
-    def validate_rules(cls, val) -> t.List[dict]:
-        """Load additional rules from inline YAML syntax."""
-        return [safe_load(f"{{{v}}}") if isinstance(v, str) else v for v in val]
-
-    @validator("storage_override", pre=True)
-    @classmethod
-    def validate_storage_override(cls, val) -> t.Optional[dict]:
-        """Load storage override from inline YAML syntax."""
-        return safe_load(f"{{{val}}}") if val else None
+    def validate_model(cls, values: dict) -> dict:
+        """Load extra rules / storage overrides provided as inline YAML."""
+        if rules := values.get("rules"):
+            load_rule = partial(utils.load_model, ExportRule)
+            values["rules"] = [load_rule(rule) for rule in rules]
+        if override := values.get("storage_override"):  # pragma: no cover
+            load_override = partial(utils.load_model, StorageConfigOverride)
+            values["storage_override"] = load_override(override)
+        return values
 
 
 project_opt: str = Option(
@@ -283,7 +283,7 @@ def get_export_payload(  # noqa: PLR0913
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
     )
-    return export_payload.dict(exclude_none=True)
+    return export_payload.model_dump(exclude_none=True)
 
 
 def run(  # noqa: PLR0913

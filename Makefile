@@ -1,6 +1,6 @@
 PLATFORM ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
 SHELL    := bash
-SHELLOPT := -euo pipefail
+SHELLOPT := -Eeuo pipefail
 XZ_OPT   := -9eT 0
 
 PYTHON_VERSION   := $(shell cat PYTHON_VERSION)
@@ -30,10 +30,10 @@ PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64.*unknown-linux-gnu-pgo%2Blt
 PLATFORM_WHEEL  := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_10_9_universal2
+PLATFORM_WHEEL  := macosx_10_7_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_10_9_universal2
+PLATFORM_WHEEL  := macosx_11_0_arm64
 endif
 
 

@@ -4,6 +4,7 @@ import json
 import re
 import typing as t
 from collections import defaultdict
+from datetime import datetime
 from difflib import get_close_matches
 from http import HTTPStatus
 from itertools import chain, islice
@@ -12,7 +13,8 @@ from shutil import get_terminal_size
 
 import yaml
 from fw_client import ClientError
-from fw_utils import AttrDict
+from fw_utils import AttrDict, format_datetime, get_datetime
+from pydantic import BaseModel, BeforeValidator, PlainSerializer
 from rich import get_console
 from rich import print as rprint
 from rich.console import Console, ConsoleOptions, RenderableType, RenderResult
@@ -31,8 +33,13 @@ from ..styles import cyan, to_ansi
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
 NAME_KEY: t.Dict[str, str] = defaultdict(lambda: "label", group="_id", file="name")
 ID_RE = re.compile(r"[0-9a-f]{24}")
-
 FWPath = t.TypeVar("FWPath", str, t.List[str])
+ModelType = t.TypeVar("ModelType", bound=BaseModel)
+DateTime = t.Annotated[
+    datetime,
+    BeforeValidator(get_datetime),
+    PlainSerializer(format_datetime),
+]
 
 
 class OutputFormat(str, enum.Enum):
@@ -69,6 +76,17 @@ def format_yaml(data: dict) -> t.Union[Text, Syntax]:
     if console.is_terminal:  # pragma: no cover
         return Syntax(text, "yaml", theme="ansi_dark")
     return Text(text)
+
+
+def load_model(cls: t.Type[ModelType], data: t.Union[dict, str]) -> ModelType:
+    """Return pydantic model from a dict or an inline YAML string."""
+    if isinstance(data, str):
+        keys = cls.model_fields.keys()
+        keys_re = "|".join(keys)
+        data = "{" + data.strip("{ }") + "}"
+        data = re.sub(rf"({keys_re}) *: *", r"\1: ", data)
+        data = yaml.safe_load(data)
+    return cls(**t.cast(dict, data))
 
 
 yaml.SafeDumper.add_representer(AttrDict, yaml.SafeDumper.represent_dict)

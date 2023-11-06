@@ -97,7 +97,7 @@ class State:
         # TODO handle perm err?
         self.config_file.parent.mkdir(parents=True, exist_ok=True)
         with open(self.config_file, "w", encoding="utf8") as file:
-            yaml.safe_dump(self.config.dict(), file)
+            yaml.safe_dump(self.config.model_dump(), file)
 
     @property
     def has_profile(self) -> bool:

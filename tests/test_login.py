@@ -1,4 +1,6 @@
 """Test login and logout."""
+import re
+
 import pytest
 from fw_utils import AttrDict, assert_like
 
@@ -78,13 +80,7 @@ def test_login_with_invalid_api_key_format(cli):
 def test_login_with_invalid_api_url(cli):
     result = cli.run("login --api-key flywheel.test:key")
     assert result.exit_code == 1
-    assert result.stderr.endswith(
-        "Error: GET https://flywheel.test/api/auth/status - "
-        "[Errno -2] Name or service not known\n"
-    ) or result.stderr.endswith(
-        "Error: GET https://flywheel.test/api/auth/status - "
-        "[Errno 8] nodename nor servname provided, or not known\n"
-    )
+    assert re.search(r"(?i)name .* not known", result.stderr)
 
 
 def test_login_with_envvar(cli, api):

@@ -507,7 +507,7 @@ def test_import_schedule_get_inactive(cli, api):
     )
 
 
-def test_import_update_schedule(cli, api):
+def test_import_schedule_update(cli, api):
     cmd = f"import schedule update {SC_ID} --cron '*/5 * * * *' --start null"
     result = cli.run(cmd)
     assert result.exit_code == 0
@@ -517,7 +517,7 @@ def test_import_update_schedule(cli, api):
     )
 
 
-def test_import_update_schedule_raises_w_invalid_op_type(cli, api):
+def test_import_schedule_update_raises_w_invalid_op_type(cli, api):
     schedule = {"_id": SC_ID, "operation": {"type": "export"}}
     api.add_response(f"/xfer/schedules/{SC_ID}", schedule)
     cmd = f"import schedule update {SC_ID} --cron '*/5 * * * *'"
@@ -526,7 +526,7 @@ def test_import_update_schedule_raises_w_invalid_op_type(cli, api):
     assert "Unexpected schedule operation type" in result.stderr
 
 
-def test_import_cancel_schedule(cli, api):
+def test_import_schedule_cancel(cli, api):
     cmd = f"import schedule cancel {SC_ID}"
     result = cli.run(cmd)
     assert result.exit_code == 0
@@ -536,7 +536,7 @@ def test_import_cancel_schedule(cli, api):
     )
 
 
-def test_import_cancel_schedule_raises_w_invalid_op_type(cli, api):
+def test_import_schedule_cancel_raises_w_invalid_op_type(cli, api):
     schedule = {"_id": SC_ID, "operation": {"type": "export"}}
     api.add_response(f"/xfer/schedules/{SC_ID}", schedule)
     cmd = f"import schedule cancel {SC_ID}"

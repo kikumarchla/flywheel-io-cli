@@ -10,18 +10,17 @@ documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 [tool.poetry.dependencies]
 python = "^3.11"
 
-croniter = "^1.3.8"
+croniter = "^2.0.1"
 flywheel-gear-toolkit = ">=0.6.12"
 fw-client = "^0"
-fw-logging = ">=1.0.9"
+fw-logging = "^1.0.9"
 fw-meta = ">=4.0.0"
 fw-storage = ">=3.0.0"
 fw-utils = "^4.0.0"
 jinja2 = "^3.0.3"
-memoization = "^0"
-pydantic = "^1.6.1"
+pydantic = "^2.4.2"
 pyyaml = ">=5.4.1"
-rich = ">=12.2.0, <14"
+rich = ">=12.2.0"
 shellingham = "1.5.0.post1"  # pin for now since 1.5.1 bug
 # TODO revisit typer/click patches and move to typer>=0.6
 typer = {version = "^0, <0.6", extras = ["all"]}
@@ -36,7 +35,7 @@ mkdocs = "^1.2.3"
 mkdocs-material = "^9.0.2"
 mkdocs-minify-plugin = "^0"
 mkdocs-redirects = "^1.1.0"
-mypy = "=1.0.1"
+mypy = "^1.6.1"
 pytest = "^7.1.1"
 pytest-cov = "^4.0.0"
 pytest-mock = "^3.3.1"
@@ -46,6 +45,9 @@ fw-beta = "fw_cli.main:fw"
 
 [tool.poetry.plugins."mkdocs.plugins"]
 fw-cli-docs = "fw_cli.docs:FWCliPlugin"
+
+[tool.mypy]
+plugins = "pydantic.mypy"
 
 [tool.coverage.run]
 omit = ["fw_cli/docs.py", "tests/*"]
