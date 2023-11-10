@@ -11,6 +11,7 @@ from itertools import chain, islice
 from pathlib import Path
 from shutil import get_terminal_size
 
+import fw_storage.config
 import yaml
 from fw_client import ClientError
 from fw_utils import AttrDict, format_datetime, get_datetime
@@ -78,15 +79,21 @@ def format_yaml(data: dict) -> t.Union[Text, Syntax]:
     return Text(text)
 
 
-def load_model(cls: t.Type[ModelType], data: t.Union[dict, str]) -> ModelType:
-    """Return pydantic model from a dict or an inline YAML string."""
-    if isinstance(data, str):
-        keys = cls.model_fields.keys()
-        keys_re = "|".join(keys)
-        data = "{" + data.strip("{ }") + "}"
-        data = re.sub(rf"({keys_re}) *: *", r"\1: ", data)
-        data = yaml.safe_load(data)
-    return cls(**t.cast(dict, data))
+def load_model(cls: t.Type[ModelType], data: str) -> dict:
+    """Return pydantic model dict loaded from an inline YAML string."""
+    keys = cls.model_fields.keys()
+    data = re.sub(r"^\s*\{?\s*", "{", data)
+    data = re.sub(r"\s*\}?\s*$", "}", data)
+    data = re.sub(rf"({'|'.join(keys)})\s*:\s*", r"\1: ", data)
+    return yaml.safe_load(data)
+
+
+def load_storage_override(type: str, data: str) -> dict:
+    """Return storage config override dict from an inline YAML string."""
+    cls = getattr(fw_storage.config, f"{type.upper()}ConfigOverride")
+    data_dict = load_model(cls, data)
+    data_dict["type"] = type
+    return data_dict
 
 
 yaml.SafeDumper.add_representer(AttrDict, yaml.SafeDumper.represent_dict)

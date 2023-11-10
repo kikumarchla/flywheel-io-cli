@@ -1,5 +1,4 @@
 """Gear config module."""
-
 import json
 import logging
 import shutil

@@ -31,8 +31,6 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
         client_version=__version__,
-        connect_timeout=5.0,
-        read_timeout=10.0,
         retry_backoff_factor=RETRY_BACKOFF_FACTOR,
         **kwargs,
     )

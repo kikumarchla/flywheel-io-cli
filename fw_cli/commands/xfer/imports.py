@@ -17,7 +17,7 @@ from fw_meta.imports import ImportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -293,7 +293,7 @@ def get(  # noqa PLR0913
         rprint("Reports are only available after completion")
         return
     # compat: return the old logs if the new report is not available yet
-    if report and not fw.head(f"/xfer/imports/{import_id}/report", raw=True):
+    if report and not has_api_endpoint(f"/xfer/imports/{import_id}/report"):
         return get(import_id, tree, wait, None, "-", output)  # pragma: no cover
     if report:
         report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
@@ -311,7 +311,8 @@ def get(  # noqa PLR0913
             logs = "/dev/stdout" if logs == "-" else logs
             with gzip.open(response.raw) as rf, open(logs, "wb") as wf:
                 shutil.copyfileobj(rf, wf)
-            rprint(f"Import logs downloaded to {logs}")
+            if logs != "/dev/stdout":
+                rprint(f"Import logs downloaded to {logs}")
         else:
             rprint("Import logs only available after completion")
         return
@@ -558,18 +559,6 @@ class ImportCreate(BaseModel):
         None, discriminator="type"
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def validate_model(cls, values: dict) -> dict:
-        """Load extra rules / storage overrides provided as inline YAML."""
-        if rules := values.get("rules"):
-            load_rule = partial(utils.load_model, ImportRule)
-            values["rules"] = [load_rule(rule) for rule in rules]
-        if override := values.get("storage_override"):  # pragma: no cover
-            load_override = partial(utils.load_model, StorageConfigOverride)
-            values["storage_override"] = load_override(override)
-        return values
-
 
 # HELPERS
 
@@ -577,6 +566,11 @@ class ImportCreate(BaseModel):
 def resolve_typer_option_default(value):
     """Return the resolved typer option default unless set otherwise."""
     return value.default if isinstance(value, OptionInfo) else value
+
+
+def has_api_endpoint(endpoint: str) -> bool:
+    """Return True if the HTTP API response status is other than NotFound."""
+    return get_state().fw.head(endpoint, raw=True).status_code != 404
 
 
 def get_import(import_id: str, **params) -> AttrDict:
@@ -615,14 +609,14 @@ def get_import_payload(  # noqa: PLR0913
         raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
     storage_type = storages.get_storage(storage)["config"]["type"]
+    override_dict: t.Optional[dict] = None
     if storage_override:
-        storage_override += f", type: {storage_type}"  # pragma: no cover
+        override_dict = utils.load_storage_override(storage_type, storage_override)
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Import - created via CLI at {timestamp}"
-
-    rule = {
+    first_rule = {
         "include": include,
         "exclude": exclude,
         "type": type,
@@ -631,16 +625,18 @@ def get_import_payload(  # noqa: PLR0913
         "defaults": defaults,
         "overrides": overrides,
     }
+    rule_dicts = [utils.load_model(ImportRule, rule) for rule in rules]
+    rule_dicts.insert(0, first_rule)
     import_payload = ImportCreate(
         label=label,
         description=description,
         refs={"project": project_id, "storage": storage},
-        rules=[rule, *rules],
+        rules=rule_dicts,
         dry_run=dry_run,
         limit=limit,
         fail_fast=fail_fast,
         overwrite_existing=overwrite_existing,
-        storage_override=storage_override,
+        storage_override=override_dict,
         # NOTE only pass non-default value for backwards-compatibility
         **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
@@ -687,7 +683,9 @@ def show_import_progress(
         progress = next(progress_stream)
         live.update(Group(*render(progress)), refresh=True)
     if progress.get("status") == "failed":
-        raise Error(progress.get("status_reason") or "Unknown error")
+        status_msg = progress.get("status_reason") or "Unknown error"
+        report_cmd = f"fw-beta import get {import_id} --report=csv"
+        raise Error(f"{status_msg.replace('logs', 'report')}\n" f"> {report_cmd}")
 
 
 def format_status(
@@ -743,7 +741,8 @@ def format_progress(
         percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
         cols.append(f"{percentage:>4}")
         # show speed if available
-        bytes_per_sec = progress.get("current_speed", {}).get("bytes_per_sec")
+        current_speed = progress.get("current_speed") or {}
+        bytes_per_sec = current_speed.get("bytes_per_sec")
         if bytes_per_sec is not None:  # pragma: no cover
             cols.append(f"{hrsize(bytes_per_sec)}/s")
         grid = Table.grid(padding=(0, 1))
@@ -907,21 +906,34 @@ class ProgressStream(Thread):
         self.wait = wait
         self.fw = get_state().fw
         self.url = f"/xfer/imports/{import_id}"
-        self.compat = not self.fw.head(f"{self.url}/progress2", raw=True)
+        self.compat = not has_api_endpoint(f"{self.url}/progress2/sse")
+        self.running = False
 
     def run(self) -> None:
         """Run progress streaming thread."""
-        url = f"{self.url}/progress2/sse?tree={self.tree}"
+        self.running = True
+        url = f"{self.url}/progress2/sse?wait={self.wait}&tree={self.tree}"
         if self.compat:
             url = f"{self.url}/events?wait={self.wait}"
         with self.fw.get(url, stream=True) as resp:
             for event in resp.iter_events():
+                # TODO fix performance - capping items in xfer at 25 for now
+                # NOTE w/ 100, the progress display lagged 2x behind actual
+                # NOTE release new http client, try new chunksize or go jsonl
                 if event.type == "progress":
                     prog = json.loads(event.data)
                     self.prog.set_progress(prog)
                 if event.type == "item" and self.compat:  # pragma: no cover
                     item = json.loads(event.data)
                     self.prog["items"].append(item)
+                if not self.running:  # pragma: no cover
+                    break
+            self.running = False
+
+    def join(self, timeout: t.Optional[float] = None) -> None:
+        """Set the running flag to false and wait until the thread terminates."""
+        self.running = False
+        super().join(timeout)
 
     def __next__(self) -> Progress2:
         """Return progress totals and items since the last call."""

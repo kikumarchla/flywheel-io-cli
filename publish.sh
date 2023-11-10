@@ -19,18 +19,26 @@ main() {
             gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$FILE*"
         fi
     done
-    INSTALLERS=${CI_COMMIT_REF_NAME/$CI_DEFAULT_BRANCH/latest}
-    if echo "$CI_COMMIT_TAG" | grep -Eqx "[0-9]+\.[0-9]+\.[0-9]"; then
-        STABLE=$(curl -fLSs "$FLYWHEEL_DIST_URL/stable/install.sh" \
-            | grep -E "^CLI_VERSION=" | sed "s/CLI_VERSION=//")
-        NEWER=$(echo -e "$CI_COMMIT_TAG\n$STABLE" | sort -V | tail -1)
-        test "$STABLE" = "$NEWER" || INSTALLERS+=" stable"
+    INSTALLERS=$CI_COMMIT_REF_NAME
+    if [[ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]]; then
+        INSTALLERS=latest  # main -> latest (assumes no ci reruns on older commits)
+    elif [[ "$CI_COMMIT_REF_NAME" = "$CI_COMMIT_TAG" ]]; then
+        vadd_newer() { verlt "$CI_COMMIT_TAG" "$(vget "$1")" || INSTALLERS+=" $1"; }
+        vadd_newer "${CI_COMMIT_TAG%.*}"  # 1.2.3 -> 1.2 (if existing 1.2 <= 1.2.3)
+        vadd_newer stable                 # 1.2.3 -> stable (if existing stable <= 1.2.3)
     fi
     for INSTALLER in $INSTALLERS; do
         log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.sh"
         gs cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.sh"
         gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.sh"
     done
+}
+
+vget() {
+    curl -fLSs "$FLYWHEEL_DIST_URL/$1/install.sh" \
+        | grep -E "^CLI_VERSION=" \
+        | sed -E "s/CLI_VERSION=//" \
+        || echo "0.0.0"
 }
 
 gs() {

@@ -182,7 +182,7 @@ def download_gear(
         client.pull(gear_image)
         client.tag(gear_image, tag)
     else:
-        sp.run(["docker", "import", rootfs_url, tag])
+        sp.run(["docker", "import", rootfs_url, tag])  # noqa: PLW1510
 
     im = client.inspect(tag)
     print_gear(f"Local image tagged as: \n\t{im.get('RepoTags','')}")  # type: ignore

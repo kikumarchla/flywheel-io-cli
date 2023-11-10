@@ -191,6 +191,30 @@ def test_create_with_defaults(cli, api):
     assert_like(expected, request.json)
 
 
+def test_create_for_import_only(cli, api):
+    api.add_response("/xfer/storages", STORAGE, method="POST")
+    result = cli.run(f"admin storage create --url {STORAGE['url']} -m import")
+    assert result.exit_code == 0
+    request = api.pop_first()
+    expected = {
+        "imports_enabled": True,
+        "exports_enabled": False,
+    }
+    assert_like(expected, request.json)
+
+
+def test_create_for_export_only(cli, api):
+    api.add_response("/xfer/storages", STORAGE, method="POST")
+    result = cli.run(f"admin storage create --url {STORAGE['url']} -m export")
+    assert result.exit_code == 0
+    request = api.pop_first()
+    expected = {
+        "imports_enabled": False,
+        "exports_enabled": True,
+    }
+    assert_like(expected, request.json)
+
+
 def test_create_with_options(cli, api):
     api.add_response("/xfer/storages", STORAGE, method="POST")
     cmd = "admin storage create --url fs:///tmp --label label"

@@ -187,6 +187,7 @@ def test_run_import_with_invalid_storage(cli):
 def test_run_import_with_defaults(cli, api, import_post):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
     assert result.exit_code == 0
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
     assert result.stdout == (
         "Import 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
@@ -195,6 +196,24 @@ def test_run_import_with_defaults(cli, api, import_post):
         "Processed          2 files        10B\n"
         "Success            2 files        10B"
     )
+
+
+def test_run_import_with_storage_override(cli, api, import_post):
+    import_post["storage_override"] = {"type": "s3", "prefix": "test"}
+    cmd = f"import run -p {P_ID} -s {S_ID} --no-wait --storage-config prefix:test"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
+
+
+def test_run_import_with_dicom_mappings(cli, api, import_post):
+    cmd = f"import run -p {P_ID} -s {S_ID} -t dicom -m PatientName=sub --no-wait"
+    import_post["rules"][0] = {
+        "type": "dicom",
+        "mappings": [["{PatientName}", "{subject.label}"]],
+    }
+    result = cli.run(cmd)
+    assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
@@ -229,8 +248,6 @@ def test_run_import_with_failure(cli, api):
 
 def test_run_import_with_invalid_yaml(cli, api, import_post):
     rule = 'include:["path=~a"],mappings:["{path}={sub}"],type:x,zip:true'
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --rule '{rule}' --no-wait")
-    assert result.exit_code == 0
     import_post["rules"].append(
         {
             "include": ["path=~a"],
@@ -239,6 +256,8 @@ def test_run_import_with_invalid_yaml(cli, api, import_post):
             "zip": True,
         }
     )
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --rule '{rule}' --no-wait")
+    assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
@@ -276,14 +295,15 @@ def test_get_import_tree(cli, api):
     sse = ""
     for idx, data in enumerate([PROG_0, PROG_1, PROG_2]):
         sse += f"id: {idx}\nevent: progress\ndata: {json.dumps(data)}\n\n"
-    api.add_response(f"/xfer/imports/{I_ID}/progress2", "", method="HEAD")
+    api.add_response(f"/xfer/imports/{I_ID}/progress2/sse", "", method="HEAD")
     api.add_response(f"/xfer/imports/{I_ID}/progress2/sse", sse, headers=SSE_HEADERS)
-    result = cli.run(f"import get {I_ID} --tree")
+    result = cli.run(f"import get {I_ID} --wait --tree")
     assert result.exit_code == 0
     assert result.stdout == (
         "Import 000000000000000000000003   success  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
         "Discovered         4 files        20B\n"
         "Processed          4 files        20B\n"
         "Success            3 files        15B\n"
@@ -311,12 +331,12 @@ def test_get_import_report(cli, api, mocker):
     report_gz = BytesIO()
     gzip.open(report_gz, "w").write(report.encode("ascii"))
     responses = [
-        ("", 200, {}),  # for HEAD
         ({"url": None}, 202, {}),
         ({"url": f"{api.url}/download"}, 200, {}),
     ]
     response_it = iter(responses)
     api.add_response(f"/xfer/imports/{I_ID}", {**IMP, "status": "success"})
+    api.add_response(f"/xfer/imports/{I_ID}/report", "", method="HEAD")
     api.add_callback(f"/xfer/imports/{I_ID}/report", lambda: next(response_it))
     api.add_response("/download", report_gz.getvalue())
 
