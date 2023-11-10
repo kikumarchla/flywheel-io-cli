@@ -1,4 +1,5 @@
 """Manage external storages for hosted exports."""
+import enum
 import time
 import typing as t
 from datetime import datetime
@@ -17,6 +18,14 @@ from ...state import get_state
 from ...styles import cyan, status
 from .. import utils
 from ..utils import OutputFormat, autopager, format_json, format_yaml
+
+
+class StorageMode(str, enum.Enum):
+    """Storage mode - enabling imports, exports."""
+
+    auto = "auto"
+    imp = "import"
+    exp = "export"
 
 
 def create(  # noqa: PLR0913
@@ -56,6 +65,17 @@ def create(  # noqa: PLR0913
         metavar="ID",
         help="Connector to attach the storage to",
     ),
+    mode: StorageMode = Option(
+        StorageMode.auto,
+        "-m",
+        "--mode",
+        metavar="M",
+        show_default=False,
+        help=(
+            "Set mode to allow only imports or exports"
+            f"  [{cyan('auto')}|import|export]"
+        ),
+    ),
     wait: bool = Option(
         True,
         "--wait/--no-wait",
@@ -88,12 +108,10 @@ def create(  # noqa: PLR0913
         raise Error("Cannot specify both --url and --provider")
     if not (url or provider):
         raise Error("Either --url or --provider required")
-
     if not label:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         label = f"Created via CLI at {timestamp}"
-
-    payload = {
+    payload: dict = {
         "label": label,
         "refs": {
             "group": group,
@@ -101,7 +119,6 @@ def create(  # noqa: PLR0913
             "connector": connector,
         },
     }
-
     if url:
         # TODO implement proper factory in fw-storage
         CONFIG_CLASSES = {
@@ -116,6 +133,12 @@ def create(  # noqa: PLR0913
         payload["url"] = storage_cfg.full_url
     else:
         payload["provider"] = provider
+    if mode == "import":
+        payload["imports_enabled"] = True
+        payload["exports_enabled"] = False
+    if mode == "export":
+        payload["imports_enabled"] = False
+        payload["exports_enabled"] = True
 
     fw = get_state().fw
     storage = fw.post("/xfer/storages", json=payload)

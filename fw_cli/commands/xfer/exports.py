@@ -6,7 +6,6 @@ import shutil
 import time
 import typing as t
 from datetime import datetime
-from functools import partial
 from http import HTTPStatus
 
 from fw_client import ClientError, NotFound
@@ -14,7 +13,7 @@ from fw_meta.exports import ExportLevel, ExportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 from rich import print as rprint
 from rich.console import Console, Group
 from rich.live import Live
@@ -67,18 +66,6 @@ class ExportCreate(BaseModel):
     limit: t.Optional[int]
     ignore_conflicts: bool
     storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
-
-    @model_validator(mode="before")
-    @classmethod
-    def validate_model(cls, values: dict) -> dict:
-        """Load extra rules / storage overrides provided as inline YAML."""
-        if rules := values.get("rules"):
-            load_rule = partial(utils.load_model, ExportRule)
-            values["rules"] = [load_rule(rule) for rule in rules]
-        if override := values.get("storage_override"):  # pragma: no cover
-            load_override = partial(utils.load_model, StorageConfigOverride)
-            values["storage_override"] = load_override(override)
-        return values
 
 
 project_opt: str = Option(
@@ -255,14 +242,14 @@ def get_export_payload(  # noqa: PLR0913
     #     raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
     storage_type = storages.get_storage(storage)["config"]["type"]
+    override_dict: t.Optional[dict] = None
     if storage_override:
-        storage_override += f", type: {storage_type}"  # pragma: no cover
+        override_dict = utils.load_storage_override(storage_type, storage_override)
     if not label:
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Export - created via CLI at {timestamp}"
-
-    rule = {
+    first_rule = {
         "level": level,
         "include": include,
         "exclude": exclude,
@@ -270,18 +257,19 @@ def get_export_payload(  # noqa: PLR0913
         "unzip": unzip,
         "unzip_path": unzip_path,
     }
-
+    rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
+    rule_dicts.insert(0, first_rule)
     export_payload = ExportCreate(
         label=label,
         description=description,
         refs={"project": project_id, "storage": storage, "snapshot": snapshot},
-        rules=[rule, *rules],
+        rules=rule_dicts,
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
         dry_run=dry_run,
         limit=limit,
         ignore_conflicts=ignore_conflicts,
-        storage_override=storage_override,
+        storage_override=override_dict,
     )
     return export_payload.model_dump(exclude_none=True)
 

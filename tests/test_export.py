@@ -86,7 +86,7 @@ def test_export_with_invalid_project_not_exists(cli):
 
 
 def test_export_with_invalid_storage(cli):
-    result = cli.run(f"export run -p {P_ID} -s storage")
+    result = cli.run(f"export run -p {P_ID} -s storage --no-wait")
     assert result.exit_code == 1
     assert "Error: Invalid storage id" in result.stderr
 
@@ -121,6 +121,13 @@ def test_export_with_extra_rule(cli, api):
     result = cli.run(f"{EXPORT_CMD} --rule 'level: subject'")
     assert result.exit_code == 0
     expected = export_post(rules=[{}, {"level": "subject"}])
+    assert_like(expected, api.request_map["POST /xfer/exports"].json)
+
+
+def test_export_with_storage_override(cli, api):
+    result = cli.run(f"{EXPORT_CMD} --storage-config prefix:test")
+    assert result.exit_code == 0
+    expected = export_post(storage_override={"type": "s3", "prefix": "test"})
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
