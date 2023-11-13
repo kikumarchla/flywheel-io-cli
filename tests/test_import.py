@@ -26,7 +26,7 @@ IMP = {
     "label": "Import",
     "status": "running",
     "total_time": 10,
-    "refs": {"project": P_ID, "storage": S_ID},
+    "refs": {"project": P_ID, "storage": S_ID, "report": None},
     "project": PRJ,
     "storage": STORAGE,
 }
@@ -336,7 +336,6 @@ def test_get_import_report(cli, api, mocker):
     ]
     response_it = iter(responses)
     api.add_response(f"/xfer/imports/{I_ID}", {**IMP, "status": "success"})
-    api.add_response(f"/xfer/imports/{I_ID}/report", "", method="HEAD")
     api.add_callback(f"/xfer/imports/{I_ID}/report", lambda: next(response_it))
     api.add_response("/download", report_gz.getvalue())
 

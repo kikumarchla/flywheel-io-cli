@@ -286,15 +286,16 @@ def get(  # noqa PLR0913
     fw-beta import get <IMPORT>
     """
     fw = get_state().fw
-    finished = is_final(get_import(import_id).status)
+    imp = get_import(import_id)
+    finished = is_final(imp.status)
     report = resolve_typer_option_default(report)
     logs = resolve_typer_option_default(logs)
     if report and not finished:
         rprint("Reports are only available after completion")
         return
     # compat: return the old logs if the new report is not available yet
-    if report and not has_api_endpoint(f"/xfer/imports/{import_id}/report"):
-        return get(import_id, tree, wait, None, "-", output)  # pragma: no cover
+    if report and "report" not in imp["refs"]:
+        report, logs = None, "-"  # pragma: no cover
     if report:
         report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
         while not (url := fw.get(report_url).url):
