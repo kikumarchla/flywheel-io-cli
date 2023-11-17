@@ -23,7 +23,7 @@ pyyaml = ">=5.4.1"
 rich = ">=12.2.0"
 shellingham = "1.5.0.post1"  # pin for now since 1.5.1 bug
 # TODO revisit typer/click patches and move to typer>=0.6
-typer = {version = "^0, <0.6", extras = ["all"]}
+typer = {version = "0.4.2", extras = ["all"]}
 typing-extensions = "^4.0.0"
 
 [tool.poetry.group.dev.dependencies]
