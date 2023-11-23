@@ -946,14 +946,22 @@ class ProgressStream(Thread):
 class Node(dict):  # pragma: no cover
     """Minimal fw hierarchy node for drawing rich trees."""
 
-    upsert_colors = {"create": "green", "skip": "yellow", "update": "magenta"}
+    upsert_colors = {
+        "create": "green",
+        "created": "green",
+        "skip": "yellow",
+        "skipped": "yellow",
+        "update": "magenta",
+        "updated": "magenta",
+    }
 
     def __init__(self, stat: dict = None, **kwargs):
         """Init node from an import event dst_stat or kwargs."""
         stat = stat or {}
         stat |= kwargs
         self.name = stat.get("label") or stat.get("name") or ""
-        self.upsert = stat.get("upsert")
+        self.upsert = stat.get("upsert_result") or stat.get("upsert_intent")
+        self.upsert = self.upsert or stat.get("upsert")
 
     def __str__(self) -> str:
         """Return string representation."""
