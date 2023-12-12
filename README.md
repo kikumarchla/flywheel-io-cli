@@ -35,7 +35,8 @@ The `fw-beta` command is available if you enter a `poetry shell`.
 
 ## Docs
 
-Docs are generated from markdown files under `docs/` using `mkdocs`.
+Docs are generated from markdown files under `docs/` using `mkdocs`
+and [published to GitLab Pages](https://flywheel-io.gitlab.io/tools/app/cli).
 Start the live-reload server to see the generated HTML while editing:
 
 ```bash
