@@ -4,8 +4,9 @@ set -Eeuo pipefail
 test -z "${DEBUG:-}" || set -x
 
 main() {
+    export FORCE_COLOR=1
+    install_deps
     make
-    pip show gsutil &>/dev/null || pip install gsutil
     cd dist
     for FILE in $(find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort); do
         FILE_SHA=$FILE.sha256
@@ -33,6 +34,21 @@ main() {
         gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.sh"
     done
 }
+
+install_deps() {
+    which cargo &>/dev/null || install_cargo
+    which gsutil &>/dev/null || pip install gsutil
+}
+
+install_cargo() {(
+    cd /etc/apt/apt.conf.d
+    rm -f docker-clean
+    echo >cache "dir::cache        $APT_CACHE_DIR;"
+    echo >cache "dir::state::lists $APT_CACHE_DIR/lists;"
+    mkdir -p "$APT_CACHE_DIR"/{archives,lists}/partial
+    apt-get update
+    apt-get install -qy --no-install-recommends cargo
+)}
 
 vget() {
     curl -fLSs "$FLYWHEEL_DIST_URL/$1/install.sh" \
