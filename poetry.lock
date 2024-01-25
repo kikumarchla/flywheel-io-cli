@@ -429,12 +429,12 @@ urllib3 = ">=1.15"
 
 [[package]]
 name = "fw-client"
-version = "0.7.1"
+version = "0.7.3"
 description = "Flywheel HTTP API client."
 optional = false
 python-versions = ">=3.8,<4.0"
 files = [
-    {file = "fw_client-0.7.1-py3-none-any.whl", hash = "sha256:b55e1b51df36c4177f1ef796b352ae410894da24d94adc8d238d9915a78c365b"},
+    {file = "fw_client-0.7.3-py3-none-any.whl", hash = "sha256:121af02d6978d2305f101e1c6dcef94b174eb01fbd13369bafdf5dd01a780f46"},
 ]
 
 [package.dependencies]
@@ -446,12 +446,12 @@ urllib3 = ">=1.26"
 
 [[package]]
 name = "fw-http-client"
-version = "1.7.0"
+version = "1.7.2"
 description = "Prod-ready HTTP client with timeout and retries"
 optional = false
 python-versions = ">=3.8,<4.0"
 files = [
-    {file = "fw_http_client-1.7.0-py3-none-any.whl", hash = "sha256:a8d4c2f9f4844d549a6331492bce95271fddeee50d60ffe3104a7e872226709a"},
+    {file = "fw_http_client-1.7.2-py3-none-any.whl", hash = "sha256:cf0d635a306b9027f61653377abda5dbd754dce5ac52744d35d3e809fac4cd05"},
 ]
 
 [package.dependencies]
@@ -510,12 +510,12 @@ pydantic = ">=2.1.1,<3.0.0"
 
 [[package]]
 name = "fw-storage"
-version = "3.2.4"
+version = "3.2.5"
 description = "Unified storage interface."
 optional = false
 python-versions = ">=3.8,<4.0"
 files = [
-    {file = "fw_storage-3.2.4-py3-none-any.whl", hash = "sha256:da38df9f1062ca8071fbcdcbacae990b517180b7e2fb5da06c2216478de94273"},
+    {file = "fw_storage-3.2.5-py3-none-any.whl", hash = "sha256:b8543ed1e5521aff9ad0affd598b20f4688c219385503e7640468a553d904139"},
 ]
 
 [package.dependencies]
@@ -1017,13 +1017,13 @@ test = ["appdirs (==1.4.4)", "covdefaults (>=2.3)", "pytest (>=7.4)", "pytest-co
 
 [[package]]
 name = "pluggy"
-version = "1.3.0"
+version = "1.4.0"
 description = "plugin and hook calling mechanisms for python"
 optional = false
 python-versions = ">=3.8"
 files = [
-    {file = "pluggy-1.3.0-py3-none-any.whl", hash = "sha256:d89c696a773f8bd377d18e5ecda92b7a3793cbe66c87060a6fb58c7b6e1061f7"},
-    {file = "pluggy-1.3.0.tar.gz", hash = "sha256:cf61ae8f126ac6f7c451172cf30e3e43d3ca77615509771b3a984a0730651e12"},
+    {file = "pluggy-1.4.0-py3-none-any.whl", hash = "sha256:7db9f7b503d67d1c5b95f59773ebb58a8c1c288129a88665838012cfb07b8981"},
+    {file = "pluggy-1.4.0.tar.gz", hash = "sha256:8c85c2876142a764e5b7548e7d9a0e0ddb46f5185161049a79b7e974454223be"},
 ]
 
 [package.extras]
@@ -1333,6 +1333,7 @@ files = [
     {file = "PyYAML-6.0.1-cp311-cp311-win_amd64.whl", hash = "sha256:bf07ee2fef7014951eeb99f56f39c9bb4af143d8aa3c21b1677805985307da34"},
     {file = "PyYAML-6.0.1-cp312-cp312-macosx_10_9_x86_64.whl", hash = "sha256:855fb52b0dc35af121542a76b9a84f8d1cd886ea97c84703eaa6d88e37a2ad28"},
     {file = "PyYAML-6.0.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:40df9b996c2b73138957fe23a16a4f0ba614f4c0efce1e9406a184b6d07fa3a9"},
+    {file = "PyYAML-6.0.1-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:a08c6f0fe150303c1c6b71ebcd7213c2858041a7e01975da3a99aed1e7a378ef"},
     {file = "PyYAML-6.0.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:6c22bec3fbe2524cde73d7ada88f6566758a8f7227bfbf93a408a9d86bcc12a0"},
     {file = "PyYAML-6.0.1-cp312-cp312-musllinux_1_1_x86_64.whl", hash = "sha256:8d4e9c88387b0f5c7d5f281e55304de64cf7f9c0021a3525bd3b1c542da3b0e4"},
     {file = "PyYAML-6.0.1-cp312-cp312-win32.whl", hash = "sha256:d483d2cdf104e7c9fa60c544d92981f12ad66a457afae824d146093b8c294c54"},
