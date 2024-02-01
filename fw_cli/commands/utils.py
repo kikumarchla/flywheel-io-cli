@@ -43,7 +43,7 @@ DateTime = t.Annotated[
 ]
 
 
-class OutputFormat(str, enum.Enum):
+class OutputFormat(enum.StrEnum):
     """Output formats."""
 
     text = "text"

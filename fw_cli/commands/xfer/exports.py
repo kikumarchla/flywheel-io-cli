@@ -29,7 +29,7 @@ from .. import utils
 from . import schedules, storages
 
 
-class UnzipPath(str, enum.Enum):
+class UnzipPath(enum.StrEnum):
     """Unzip member naming strategies."""
 
     original = "original"
@@ -37,7 +37,7 @@ class UnzipPath(str, enum.Enum):
     basename = "basename"
 
 
-class Overwrite(str, enum.Enum):
+class Overwrite(enum.StrEnum):
     """Existing file overwrite strategies."""
 
     never = "never"

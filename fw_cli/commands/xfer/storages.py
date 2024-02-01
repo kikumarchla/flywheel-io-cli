@@ -20,7 +20,7 @@ from .. import utils
 from ..utils import OutputFormat, autopager, format_json, format_yaml
 
 
-class StorageMode(str, enum.Enum):
+class StorageMode(enum.StrEnum):
     """Storage mode - enabling imports, exports."""
 
     auto = "auto"
