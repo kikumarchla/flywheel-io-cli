@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 ID_REGEX = re.compile(r"^[0-9a-fA-F]{24}$")
 
 
-class StrEnum(str, enum.Enum):
+class StrEnum(enum.StrEnum):
     """Class of helpers for enumerated strings."""
 
     @classmethod

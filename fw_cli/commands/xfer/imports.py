@@ -38,22 +38,23 @@ from . import schedules, storages
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
-class Overwrite(str, enum.Enum):
-    """Existing file overwrite strategies."""
+class ConflictStrategy(enum.StrEnum):
+    """Action to perform on conflict."""
 
-    never = "never"
-    auto = "auto"
-    always = "always"
+    skip = "skip"
+    update = "update"
+    force_update = "force_update"  # not advertized
+    review = "review"
 
 
-class MissingMeta(str, enum.Enum):
+class MissingMeta(enum.StrEnum):
     """Action to perform on missing metadata."""
 
     fail = "fail"
     skip = "skip"
 
 
-class ReportFormat(str, enum.Enum):
+class ReportFormat(enum.StrEnum):
     """Available import report formats."""
 
     jsonl = "jsonl"
@@ -145,12 +146,12 @@ rules_opt: t.List[str] = Option(
     help=r"Additional import rules  \[inline YAML, multi allowed]",
     hidden=True,
 )
-overwrite_existing_opt: Overwrite = Option(
-    Overwrite.auto,
-    "--overwrite",
-    metavar="WHEN",
+conflict_strategy_opt: t.Optional[ConflictStrategy] = Option(
+    None,
+    "--conflict-strategy",
+    metavar="S",
     show_default=False,
-    help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
+    help=f"Conflict strategy  [{s.cyan('skip')}|update|review]",
 )
 dry_run_opt: bool = Option(
     False,
@@ -173,7 +174,7 @@ fail_fast_opt: t.Optional[str] = Option(
 missing_meta_opt: MissingMeta = Option(
     MissingMeta.fail,
     "--missing-meta",
-    metavar="ACT",
+    metavar="MODE",
     show_default=False,
     help=f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
 )
@@ -214,7 +215,7 @@ def run(  # noqa: PLR0913
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
     rules: t.List[str] = rules_opt,
-    overwrite_existing: Overwrite = overwrite_existing_opt,
+    conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
     limit: t.Optional[int] = limit_opt,
     fail_fast: t.Optional[str] = fail_fast_opt,
@@ -247,7 +248,7 @@ def run(  # noqa: PLR0913
         defaults=defaults,
         overrides=overrides,
         rules=rules,
-        overwrite_existing=overwrite_existing,
+        conflict_strategy=conflict_strategy,
         dry_run=dry_run,
         limit=limit,
         fail_fast=fail_fast,
@@ -443,7 +444,7 @@ def create_schedule(  # noqa: PLR0913
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
     rules: t.List[str] = rules_opt,
-    overwrite_existing: Overwrite = overwrite_existing_opt,
+    conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
     limit: t.Optional[int] = limit_opt,
     fail_fast: t.Optional[str] = fail_fast_opt,
@@ -470,7 +471,7 @@ def create_schedule(  # noqa: PLR0913
         defaults=defaults,
         overrides=overrides,
         rules=rules,
-        overwrite_existing=overwrite_existing,
+        conflict_strategy=conflict_strategy,
         dry_run=dry_run,
         limit=limit,
         fail_fast=fail_fast,
@@ -554,7 +555,7 @@ class ImportCreate(BaseModel):
     limit: t.Optional[int]
     fail_fast: t.Optional[str] = None
     rules: t.List[ImportRule]
-    overwrite_existing: Overwrite
+    conflict_strategy: t.Optional[ConflictStrategy] = None
     missing_meta: t.Optional[MissingMeta] = None
     storage_override: t.Optional[StorageConfigOverride] = Field(
         None, discriminator="type"
@@ -595,7 +596,7 @@ def get_import_payload(  # noqa: PLR0913
     defaults: t.List[str],
     overrides: t.List[str],
     rules: t.List[str],
-    overwrite_existing: Overwrite,
+    conflict_strategy: t.Optional[ConflictStrategy],
     dry_run: bool,
     limit: t.Optional[int],
     fail_fast: t.Optional[str],
@@ -628,7 +629,7 @@ def get_import_payload(  # noqa: PLR0913
     }
     rule_dicts = [utils.load_model(ImportRule, rule) for rule in rules]
     rule_dicts.insert(0, first_rule)
-    import_payload = ImportCreate(
+    imp = ImportCreate(
         label=label,
         description=description,
         refs={"project": project_id, "storage": storage},
@@ -636,13 +637,23 @@ def get_import_payload(  # noqa: PLR0913
         dry_run=dry_run,
         limit=limit,
         fail_fast=fail_fast,
-        overwrite_existing=overwrite_existing,
+        conflict_strategy=conflict_strategy,
         storage_override=override_dict,
         # NOTE only pass non-default value for backwards-compatibility
         **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
-
-    return import_payload.model_dump(exclude_none=True)
+    # NOTE fill overwrite_existing for backwards-compat (new cli, old site)
+    payload = imp.model_dump(mode="json", exclude_none=True)
+    conflict_strategy = payload.get("conflict_strategy")
+    overwrite_existing_compat = {
+        "skip": "never",
+        "update": "auto",
+        "force_update": "always",
+        "review": "never",  # new strategy, safety fallback
+        None: "never",  # changed to safer default, effective w/ cli update
+    }
+    payload["overwrite_existing"] = overwrite_existing_compat[conflict_strategy]
+    return payload
 
 
 def is_final(status: t.Optional[str]) -> bool:

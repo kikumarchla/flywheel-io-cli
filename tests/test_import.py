@@ -200,14 +200,24 @@ def test_run_import_with_defaults(cli, api, import_post):
 
 def test_run_import_with_storage_override(cli, api, import_post):
     import_post["storage_override"] = {"type": "s3", "prefix": "test"}
-    cmd = f"import run -p {P_ID} -s {S_ID} --no-wait --storage-config prefix:test"
+    cmd = f"import run -p{P_ID} -s{S_ID} --no-wait --storage-config prefix:test"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
+def test_run_import_with_conflict_strategy(cli, api, import_post):
+    import_post["conflict_strategy"] = "update"
+    cmd = f"import run -p{P_ID} -s{S_ID} --no-wait --conflict-strategy update"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    payload = api.request_map["POST /xfer/imports"].json
+    assert_like(import_post, payload)
+    assert payload["overwrite_existing"] == "auto"  # compat
+
+
 def test_run_import_with_dicom_mappings(cli, api, import_post):
-    cmd = f"import run -p {P_ID} -s {S_ID} -t dicom -m PatientName=sub --no-wait"
+    cmd = f"import run -p{P_ID} -s{S_ID} --no-wait -tdicom -mPatientName=sub"
     import_post["rules"][0] = {
         "type": "dicom",
         "mappings": [["{PatientName}", "{subject.label}"]],
@@ -429,7 +439,7 @@ def test_list_imports_empty(cli, api):
 
 
 def test_import_schedule_create(cli, api):
-    cmd = f"import schedule create -p {P_ID} -s {S_ID} "
+    cmd = f"import schedule create -p{P_ID} -s{S_ID} "
     cmd += "--start 2022-01-01 --end 2022-01-02 --cron '* * * * *'"
     result = cli.run(cmd)
 
