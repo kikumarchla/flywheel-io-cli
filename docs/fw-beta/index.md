@@ -43,6 +43,7 @@ in tandem with a specific Flywheel release as listed below:
 
 | Flywheel | fw-beta |
 |----------|---------|
+| `18.0`   | `0.14`  |
 | `17.6`   | `0.13`  |
 | `17.3`   | `0.12`  |
 | `17.2`   | `0.11`  |
