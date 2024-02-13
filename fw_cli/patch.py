@@ -3,7 +3,7 @@ import re
 import subprocess
 import webbrowser
 from functools import partial
-from typing import List
+from typing import List, Optional
 
 import rich
 import typer
@@ -46,7 +46,8 @@ class FWTyper(typer.Typer):
         else:
             name = kwargs.setdefault("name", typer.main.get_command_name(cmd.__name__))
             cls = partial(FWCommand, alias_of=kwargs.pop("alias_of", None))
-            self.command(cls=FWCommand, **kwargs)(cmd)
+            self.command(cls=cls, **kwargs)(cmd)
+
         assert name, f"Cannot get command name for {cmd}"
         self.cmd_names.append(name)
 
@@ -82,10 +83,8 @@ class CommandMixin(Command):
     """Mixin to add --docs option and alias support."""
 
     def __init__(self, alias_of: str = None, **kwargs):
-        """Hide the command if an alias."""
+        """Add command alias."""
         self.alias_of = alias_of
-        if alias_of:
-            kwargs["hidden"] = True
         super().__init__(**kwargs)
 
     def get_params(self, ctx: Context) -> List[Parameter]:
@@ -96,6 +95,24 @@ class CommandMixin(Command):
 
 class FWGroup(CommandMixin, TyperGroup):
     """Group with added --docs option and alias support."""
+
+    def __init__(self, alias_of: str = None, **kwargs):
+        """Hide the command if an alias."""
+        # TODO fix awkward aliasing w/ typer replacement/upgrade
+        # current usage: add_command(cmd, name='list', alias_of='ls')
+        # where list is displayed in help texts, and ls is the alias
+        if alias_of:
+            kwargs["hidden"] = True
+        super().__init__(alias_of=alias_of, **kwargs)
+
+    def get_command(self, ctx: Context, cmd_name: str) -> Optional[Command]:
+        """Get command by alias if not found."""
+        if cmd := self.commands.get(cmd_name):
+            return cmd
+        for cmd in self.commands.values():
+            if getattr(cmd, "alias_of", None) == cmd_name:
+                return cmd
+        return None
 
 
 class FWCommand(CommandMixin, TyperCommand):

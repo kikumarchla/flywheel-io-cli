@@ -26,9 +26,9 @@ def gear_upload(
         ),
     ),
 ) -> None:
-    """Upload gear.
+    """Build, tag and upload a gear to the Flywheel registry.
 
-    Docker build, tag and push to Flywheel intance registry with configuration
+    Docker build, tag and push to Flywheel instance registry with configuration
     extracted from manifest.json, register gear to Flywheel instance.
     """
     state = get_state()

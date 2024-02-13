@@ -45,3 +45,9 @@ def test_docs(cli, mocker):
     web.open.assert_called_once_with(expected)
     assert res.exit_code == 0
     assert "Opening docs in your browser" in res.stdout
+
+
+def test_cmd_not_found(cli):
+    result = cli.run("abc")
+    assert result.exit_code == 2
+    assert "No such command 'abc'" in result.stderr

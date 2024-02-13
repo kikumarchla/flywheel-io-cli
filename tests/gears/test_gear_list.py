@@ -4,23 +4,21 @@ from .conftest import gear_response
 
 
 @pytest.mark.parametrize(
-    "arg_or_param,filter_",
+    "cmd, args, expected_filter",
     [
-        ("--filter gear.name=test", "gear.name=test"),
-        ("test", "gear.name=~test"),
-        ("--filter gear.name=test test", "gear.name=test"),
+        ("list", "test", "gear.name=~test"),
+        ("ls", "--filter=gear.name=test", "gear.name=test"),
+        ("ls", "--filter=gear.name=test test", "gear.name=test"),
     ],
 )
-def test_gear_list(cli, api, arg_or_param, filter_):
+def test_gear_list(cli, api, cmd, args, expected_filter):
     api.add_response("/api/gears", gear_response([("test", False), ("test1", True)]))
-    res = cli.run(f"gear ls {arg_or_param} -a -d -l 1000")
+    res = cli.run(f"gear {cmd} {args} -a -d -l 1000")
     assert res.exit_code == 0
-    api_resp = api.pop_first()
-    assert set(api_resp["params"]) == set(
-        {
-            "filter": filter_,
-            "all_versions": True,
-            "include_invalid": True,
-            "limit": 1000,
-        }
-    )
+    api_request = api.pop_first()
+    assert api_request["params"] == {
+        "filter": expected_filter,
+        "all_versions": "True",
+        "include_invalid": "True",
+        "limit": "1000",
+    }
