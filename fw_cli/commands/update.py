@@ -1,4 +1,5 @@
 """Update the CLI."""
+
 import os
 import subprocess
 

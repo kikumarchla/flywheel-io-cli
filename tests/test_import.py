@@ -1,4 +1,5 @@
 """Test import."""
+
 import copy
 import gzip
 import json

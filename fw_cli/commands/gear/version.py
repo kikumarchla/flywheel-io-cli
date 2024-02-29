@@ -1,4 +1,5 @@
 """Gear version module."""
+
 import logging
 import re
 import typing as t

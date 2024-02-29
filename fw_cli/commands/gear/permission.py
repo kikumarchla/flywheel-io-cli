@@ -1,4 +1,5 @@
 """Gear permission module."""
+
 import logging
 import re
 import typing as t

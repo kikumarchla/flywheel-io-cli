@@ -1,4 +1,5 @@
 """Common gear option commands."""
+
 import logging
 import typing as t
 from pathlib import Path

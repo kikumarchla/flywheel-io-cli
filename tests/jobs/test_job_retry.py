@@ -1,4 +1,5 @@
 """Tests for job retry."""
+
 import pytest
 from fw_utils import assert_like
 

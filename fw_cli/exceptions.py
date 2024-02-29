@@ -1,4 +1,5 @@
 """Error classes."""
+
 import typing as t
 
 from click.exceptions import ClickException, get_text_stderr

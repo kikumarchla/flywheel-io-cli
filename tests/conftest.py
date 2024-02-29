@@ -1,4 +1,5 @@
 """Shared test fixtures."""
+
 import os
 import shlex
 import shutil

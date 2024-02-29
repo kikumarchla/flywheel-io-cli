@@ -1,4 +1,5 @@
 """Mkdocs plugin for FLywheel CLI."""
+
 import base64
 import multiprocessing
 import re

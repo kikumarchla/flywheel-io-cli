@@ -1,4 +1,5 @@
 """Main CLI entrypoint for the top-level fw command."""
+
 import logging
 import platform
 import sys

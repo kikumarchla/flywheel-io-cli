@@ -1,4 +1,5 @@
 """Gear list module."""
+
 from rich import print as rprint
 from typer import Argument, Option
 

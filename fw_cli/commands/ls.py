@@ -1,4 +1,5 @@
 """List command."""
+
 import datetime
 import re
 import typing as t

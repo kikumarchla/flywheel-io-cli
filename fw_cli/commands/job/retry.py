@@ -1,4 +1,5 @@
 """Job Pull module."""
+
 import logging
 import typing as t
 from http import HTTPStatus

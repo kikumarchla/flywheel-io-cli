@@ -1,4 +1,5 @@
 """Storage admin commands tests."""
+
 import json
 import re
 
