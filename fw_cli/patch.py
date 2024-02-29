@@ -1,4 +1,5 @@
 """Patch Click and Typer for customized help texts."""
+
 import re
 import subprocess
 import webbrowser

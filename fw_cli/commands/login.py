@@ -1,4 +1,5 @@
 """Login and logout commands."""
+
 from pydantic import ValidationError
 from rich import print as rprint
 from typer import Context, Exit, Option

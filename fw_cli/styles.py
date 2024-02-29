@@ -1,4 +1,5 @@
 """Styling shorthands."""
+
 import typing as t
 from collections import defaultdict
 from functools import partial

@@ -84,12 +84,12 @@ Templates are similar to python f-strings for formatting metadata associated
 with a file as a single string. Currently only the `path` source field
 is available but it will be extended in the future.
 
-| Syntax            | Description                                             |
-|-------------------|---------------------------------------------------------|
-| `{field}`         | Curly braces for referencing metadata fields            |
-| `{field/pat/sub}` | `re.sub` pattern for substituting parts of the value    |
-| `{field:format}`  | `f-string` format spec (`strftime` for timestamps)      |
-| `{field|default}` | Default to use instead of `"UNKNOWN"` (for `""`/`None`) |
+| Syntax             | Description                                             |
+|--------------------|---------------------------------------------------------|
+| `{field}`          | Curly braces for referencing metadata fields            |
+| `{field/pat/sub}`  | `re.sub` pattern for substituting parts of the value    |
+| `{field:format}`   | `f-string` format spec (`strftime` for timestamps)      |
+| `{field\|default}` | Default to use instead of `"UNKNOWN"` (for `""`/`None`) |
 
 Combining modifiers is allowed in the order `/pat/sub >> :format >> |default`.
 

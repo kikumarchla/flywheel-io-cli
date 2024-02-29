@@ -1,4 +1,5 @@
 """Manage site configuration and resources."""
+
 from ..patch import FWTyper
 from .xfer import storage_cmd
 

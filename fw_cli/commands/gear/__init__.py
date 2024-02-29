@@ -1,4 +1,5 @@
 """Build and interact with FW gears."""
+
 from ...patch import FWGroup, FWTyper
 from . import (
     build,

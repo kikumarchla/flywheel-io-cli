@@ -1,4 +1,5 @@
 """Job list module."""
+
 import json
 import typing as t
 from datetime import timedelta

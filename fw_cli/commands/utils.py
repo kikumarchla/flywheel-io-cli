@@ -1,4 +1,5 @@
 """Utilities shared across multiple commands."""
+
 import enum
 import json
 import re

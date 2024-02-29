@@ -1,4 +1,5 @@
 """Global state."""
+
 import functools
 import logging
 import os
