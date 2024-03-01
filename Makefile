@@ -30,7 +30,7 @@ PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64.*unknown-linux-gnu-pgo%2Blt
 PLATFORM_WHEEL  := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_10_7_x86_64
+PLATFORM_WHEEL  := macosx_10_12_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
 PLATFORM_WHEEL  := macosx_11_0_arm64
@@ -83,7 +83,10 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
-		--platform $(PLATFORM_WHEEL) --requirement requirements.txt
+		--platform=$(PLATFORM_WHEEL) \
+		--python-version=$(PYTHON_VERSION) \
+		--only-binary=:all: \
+		--requirement=requirements.txt
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
