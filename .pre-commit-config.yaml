@@ -12,8 +12,8 @@ repos:
       - id: yamllint
       - id: shellcheck
       - id: hadolint
-      - id: black
       - id: mypy
       - id: ruff
+      - id: ruff_format
       - id: ruff_tests
       - id: pytest
