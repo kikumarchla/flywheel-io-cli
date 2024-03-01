@@ -130,8 +130,12 @@ def create(  # noqa: PLR0913
         }
         config_cls = CONFIG_CLASSES.get(url[:2])
         # cls.from_url handles env loading & validation
-        storage_cfg = config_cls.from_url(url)  # type: ignore
-        payload["url"] = storage_cfg.full_url
+        conf = config_cls.from_url(url)  # type: ignore
+        payload["url"] = conf.full_url
+        # fs:// should use an absolute path in remote/connector context
+        # TODO revisit when/where relpaths are resolved (and defer it)
+        if url.startswith("fs://") and url[5] != "/":
+            raise Error("Absolute fs:// storage path required")
     else:
         payload["provider"] = provider
     if mode == "import":

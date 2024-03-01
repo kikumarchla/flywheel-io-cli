@@ -161,7 +161,9 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
             except ValueError as err:
                 raise Error(str(err))
             populate_input_map(
-                path, str(val), config.inputs[name]["location"]["path"]  # type: ignore
+                path,
+                str(val),
+                config.inputs[name]["location"]["path"],  # type: ignore
             )
     if config_items:
         conf_update = {}

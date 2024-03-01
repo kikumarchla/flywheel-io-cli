@@ -230,6 +230,12 @@ def test_create_with_options(cli, api):
     }
 
 
+def test_create_fs_w_relative_path_raises(cli):
+    result = cli.run("admin storage create --url=fs://tmp --label=label")
+    assert result.exit_code == 1
+    assert "Absolute fs:// storage path required" in result.stderr
+
+
 @pytest.mark.parametrize("status,code", [("failed", 1), ("success", 0)])
 def test_create_exit_codes(cli, api, status, code):
     storage = STORAGE.copy()
