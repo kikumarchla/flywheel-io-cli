@@ -242,7 +242,14 @@ def get_export_payload(  # noqa: PLR0913
     # if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
     #     raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
-    storage_type = storages.get_storage(storage)["config"]["type"]
+    try:
+        storage_type = storages.get_storage(storage)["config"]["type"]
+    except ClientError as exc:  # pragma: no cover
+        msg = exc.response.json()["message"]
+        if msg.startswith("imports_manage or exports_manage"):
+            new_msg = msg.replace("imports_manage or exports_manage", "exports_manage")
+            raise Error(new_msg) from None
+        raise
     override_dict: t.Optional[dict] = None
     if storage_override:
         override_dict = utils.load_storage_override(storage_type, storage_override)
