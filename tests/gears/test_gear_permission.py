@@ -11,9 +11,9 @@ def gear_perms(api):
             "applied_fixes": {},
         }
         if enabled:
-            version["applied_fixes"][
-                "fix_add_gear_series_for_all_gears"
-            ] = "2019-02-08T00:02:42.873000+00:00"
+            version["applied_fixes"]["fix_add_gear_series_for_all_gears"] = (
+                "2019-02-08T00:02:42.873000+00:00"
+            )
         api.add_response("/api/version", version)
         return api
 

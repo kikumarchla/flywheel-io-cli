@@ -1,6 +1,6 @@
 repos:
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
-    rev: 062e90909576014e453865f6e49240fb07310092
+    rev: f47f107929809c56e423685a85194fce5124c385
     hooks:
       - id: poetry_export
       - id: docker_build
