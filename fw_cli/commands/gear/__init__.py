@@ -7,6 +7,7 @@ from . import (
     config,
     create,
     export,
+    install,
     ls,
     permission,
     run,
@@ -23,12 +24,13 @@ gear = FWTyper(
 )
 
 
-gear.add_command(create.gear_create, name="create")
-gear.add_command(config.gear_config, name="config")
 gear.add_command(build.gear_build, name="build")
+gear.add_command(config.gear_config, name="config")
+gear.add_command(create.gear_create, name="create")
+gear.add_command(export.export_gear, name="export")
+gear.add_command(install.gear_install, name="install")
+gear.add_command(ls.list_gears, name="list", alias_of="ls")
+gear.add_command(permission.permission, name="permission")
 gear.add_command(run.run_gear, name="run")
 gear.add_command(upload.gear_upload, name="upload")
-gear.add_command(ls.list_gears, name="list", alias_of="ls")
-gear.add_command(export.export_gear, name="export")
-gear.add_command(permission.permission, name="permission")
 gear.add_command(version.gear_version, name="version")
