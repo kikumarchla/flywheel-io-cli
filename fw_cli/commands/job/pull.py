@@ -34,9 +34,6 @@ def job_pull(
 ):
     """Pull job assets and generate docker command to run job locally."""
     state = get_state()
-    if not state.profile.is_admin:
-        raise Error("Job pull requires site-admin privileges!")
-
     rprint(f"Getting job {job_id}")
     # Get the job
     job = state.fw.get(f"/api/jobs/{job_id}")
