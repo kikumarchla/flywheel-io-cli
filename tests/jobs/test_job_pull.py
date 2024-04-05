@@ -4,14 +4,8 @@ from pathlib import Path
 import pytest
 
 
-def test_user_not_admin(cli):
-    res = cli.run("job pull test test")
-    assert res.exit_code == 1
-    assert "Job pull requires site-admin" in res.stderr
-
-
 @pytest.mark.parametrize("version", [None, 2])
-def test_success(cli_admin, api, tmp_path, mocker, version):
+def test_success(cli, api, tmp_path, mocker, version):
     run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
     job = {
         "id": "test",
@@ -46,7 +40,7 @@ def test_success(cli_admin, api, tmp_path, mocker, version):
             }
         },
     )
-    res = cli_admin.run(f"job pull test {tmp_path}")
+    res = cli.run(f"job pull test {tmp_path}")
     base_dir = tmp_path / "test-gear-0.1.0-test"
     endpoint = "GET /api/acquisitions/test/files/test-file"
     assert api.request_map[endpoint]["params"] == ({"version": "2"} if version else {})
