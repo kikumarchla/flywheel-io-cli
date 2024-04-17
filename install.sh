@@ -21,7 +21,7 @@ INST_DIR=$DIR/inst
 main() {
     echo "$*" | grep -Eqvx "help|-h|--help" || { echo "$USAGE"; exit; }
     PLATFORM=$(uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
-    echo "$PLATFORM" | grep -Eqx "linux-x86_64|darwin-x86_64|darwin-arm64" \
+    echo "$PLATFORM" | grep -Eqx "linux-aarch64|linux-x86_64|darwin-x86_64|darwin-arm64" \
         || die "Unsupported platform: $PLATFORM"
     for DEP in $DEPS; do
         which "$DEP" >/dev/null || die "Missing required bin: $DEP"
