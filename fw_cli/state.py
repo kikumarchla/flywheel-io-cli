@@ -102,11 +102,11 @@ class State:
     def secure_config(self) -> None:
         """Ensure secure config file permissions."""
         if self.app_dir.exists():
-            self.app_dir.chmod(0x700)
+            self.app_dir.chmod(0o700)
         if self.config_file.exists():
-            self.config_file.chmod(0x600)
+            self.config_file.chmod(0o600)
         for logfile in self.app_dir.glob("logs/fw.log*"):
-            logfile.chmod(0x600)  # pragma: no cover
+            logfile.chmod(0o600)  # pragma: no cover
 
     @property
     def has_profile(self) -> bool:
