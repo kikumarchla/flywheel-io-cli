@@ -57,7 +57,7 @@ def env(app_dir, mocker):
     env = {
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
-        "FW_CLI_INSTALL_DIR": str(app_dir),
+        "FW_CLI_CONFIG_DIR": str(app_dir),
         "FW_CLI_DEBUG": "true",
         "COLUMNS": "100",
     }

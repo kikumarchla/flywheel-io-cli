@@ -6,6 +6,7 @@ include:
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
+  DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
   PUBLISH_PAGES: "true"
   DRUN_QA_CI: "true"
 

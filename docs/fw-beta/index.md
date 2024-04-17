@@ -6,7 +6,7 @@ site configuration within the
 
 ## Installing locally
 
-The `stable` version can be installed on OSX and Linux using a bootstrap script:
+The `stable` version can be installed on Linux and OSX using a bootstrap script:
 
 ```bash
 curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | bash
@@ -57,9 +57,10 @@ Alternatively the CLI can be run within the
 image:
 
 ```bash
-docker run --rm -itv $HOME:$HOME -w $HOME \
-    -e FW_UID=$(id -u) -e FW_GID=$(id -g) \
-    -h cli flywheel/cli fw-beta --help
+docker run --rm -itv$HOME:$HOME -w$HOME \
+    -eFW_UID=$(id -u) -eFW_GID=$(id -g) \
+    -hfw-beta flywheel/cli \
+    fw-beta --help
 ```
 
 {{usage}}
