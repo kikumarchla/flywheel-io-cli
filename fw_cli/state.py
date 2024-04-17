@@ -74,8 +74,8 @@ def get_profile(config: Config, profile_name: str) -> Profile:
 class State:
     """CLI state."""
 
-    profile_name = "default"
     debug = False
+    profile_name = "default"
     container_client: str = "docker"
 
     config = Cached(get_config, fork_safe=True)
@@ -84,19 +84,29 @@ class State:
 
     fw = Cached(lambda profile: get_fw_client(api_key=profile.api_key))
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize state."""
-        install_dir = os.getenv("FW_CLI_INSTALL_DIR", "~/.fw")
-        self.app_dir = Path(install_dir).expanduser().resolve()
+        app_dir = os.getenv("FW_CLI_CONFIG_DIR", "~/.fw")
+        self.app_dir = Path(app_dir).expanduser().resolve()
         self.config_file = self.app_dir / "config.yml"
         self.log_file = self.app_dir / "logs/fw.log"
+        self.secure_config()
 
-    def save_config(self):
+    def save_config(self) -> None:
         """Save the CLI config to disk."""
-        # TODO handle perm err?
-        self.config_file.parent.mkdir(parents=True, exist_ok=True)
+        self.app_dir.mkdir(parents=True, exist_ok=True)
         with open(self.config_file, "w", encoding="utf8") as file:
             yaml.safe_dump(self.config.model_dump(), file)
+        self.secure_config()
+
+    def secure_config(self) -> None:
+        """Ensure secure config file permissions."""
+        if self.app_dir.exists():
+            self.app_dir.chmod(0x700)
+        if self.config_file.exists():
+            self.config_file.chmod(0x600)
+        for logfile in self.app_dir.glob("logs/fw.log*"):
+            logfile.chmod(0x600)  # pragma: no cover
 
     @property
     def has_profile(self) -> bool:

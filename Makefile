@@ -1,6 +1,6 @@
-PLATFORM ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
 SHELL    := bash
 SHELLOPT := -Eeuo pipefail
+PLATFORM ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
 XZ_OPT   := -9eT 0
 
 PYTHON_VERSION   := $(shell cat PYTHON_VERSION)
@@ -26,8 +26,11 @@ CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.xz
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 
 ifeq ($(PLATFORM),linux-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64.*unknown-linux-gnu-pgo%2Blto
+PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
 PLATFORM_WHEEL  := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
+else ifeq ($(PLATFORM),linux-aarch64)
+PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
+PLATFORM_WHEEL  := manylinux_2_17_aarch64
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
 PLATFORM_WHEEL  := macosx_10_12_x86_64
@@ -37,9 +40,9 @@ PLATFORM_WHEEL  := macosx_11_0_arm64
 endif
 
 
-all: linux-x86_64 darwin-x86_64 darwin-arm64  ## Create all-platform dist/ folder
+all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64  ## Create all-platform dist/ folder
 	make dist test
-linux-x86_64 darwin-x86_64 darwin-arm64:
+linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64:
 	PLATFORM=$@ make build
 
 build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE)  ## Build python and cli for PLATFORM
@@ -47,8 +50,9 @@ build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE)  ## Build python and cli for PLATFORM
 dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	cp install.sh dist && cd dist; \
 	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=$(CLI_VERSION)/" install.sh; \
-	for FILE in `find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort`;  do \
-		shasum -a256 $$FILE >$$FILE.sha256; \
+	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
+	for FILE in `find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort`; do \
+		$$SHA_CMD $$FILE >$$FILE.sha256; \
 	done
 
 test: dist  ## Test cli install and --version
@@ -81,6 +85,7 @@ $(PYTHON_ARCHIVE):
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
+	poetry run pip install --upgrade pip
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
 		--platform=$(PLATFORM_WHEEL) \
