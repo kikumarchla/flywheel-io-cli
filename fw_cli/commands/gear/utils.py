@@ -88,7 +88,7 @@ def validate_config(
         if err:
             raise Error(
                 "A config must be present.  If you want to create a config for "
-                "your gear, please run `gear config --create`"
+                "your gear, please run `gear config --new`"
             )
         return None
     try:

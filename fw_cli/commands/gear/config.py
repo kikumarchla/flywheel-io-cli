@@ -9,6 +9,7 @@ import typing as t
 from pathlib import Path
 
 from flywheel_gear_toolkit.utils.config import Config
+from flywheel_gear_toolkit.utils.file import File
 from fw_client import ClientError, FWClient, ServerError
 from fw_utils import pluralize
 from rich import print as rprint
@@ -29,8 +30,8 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
         Path.cwd(),
         help="Path to folder with manifest",
     ),
-    create: bool = Option(
-        False, "-c", "--create", help="Create config from manifest in `directory`."
+    new: bool = Option(
+        False, "-n", "--new", help="Create a new config from manifest in `directory`."
     ),
     show: bool = Option(
         False, "-s", "--show", help="Show all config and input options."
@@ -67,8 +68,8 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
     """Build config.json for local gear running/testing.
 
     Examples:
-        `gear config --create`
-            Create config from default options in manifest.
+        `gear config --new`
+            Create a new config from default options in manifest.
 
         `gear config --show`
             Show possible configuration and input options
@@ -79,11 +80,11 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
         `gear config -i api_key=$my_api_key`
             Set input api key from environment
     """
-    # Gear config create or update
+    # Gear config new or update
     config = None
     state = get_state()
     manifest = validate_manifest(path, err=False)
-    if create:
+    if new:
         if not manifest:
             raise Error(f"A manifest is required in directory {path}")
         saved = save_backup(path / "config.json")
@@ -151,13 +152,14 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
             if name not in manifest.inputs:
                 rprint(yellow(f"Input '{name}' not in manifest, skipping."))
                 continue
-            if val.startswith("fw://"):
-                val = add_fw_input(state.fw, val)
+            if fw_input := val.startswith("fw://"):
+                val, info = add_fw_input(state.fw, val)
             rprint(f"Adding input {name} at {str(val)}")
             base = manifest.inputs.get(name, {}).get("base", "file")
             try:
                 rprint(f"Setting {name} input in {config._path}")  # type: ignore
-                config.add_input(name, str(val), type_=base)  # type: ignore
+                file_ = File.from_sdk(info) if fw_input else None
+                config.add_input(name, str(val), type_=base, file_=file_)  # type: ignore
             except ValueError as err:
                 raise Error(str(err))
             populate_input_map(
@@ -200,7 +202,7 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
         rprint(green(f"Config written to {write_path}"))
 
 
-def add_fw_input(client: FWClient, val: str) -> Path:
+def add_fw_input(client: FWClient, val: str) -> tuple[Path, dict]:
     """Add input from an Fw path.
 
     Args:
@@ -209,6 +211,7 @@ def add_fw_input(client: FWClient, val: str) -> Path:
 
     Returns:
         Path: path to downloaded file
+        dict: file metadata from Flywheel
     """
     path = val.replace("fw://", "").split("/")
     result = client.post("/api/resolve", json={"path": path})
@@ -230,7 +233,9 @@ def add_fw_input(client: FWClient, val: str) -> Path:
             for data in resp.iter_content():
                 dest_file.write(data)
                 progress.update(task_id, advance=len(data))
-    return dest_path / file_.name
+    info_url = f"/api/{container}/{parent._id}/files/{file_.name}/info"
+    info = client.get(info_url)
+    return (dest_path / file_.name), info
 
 
 def format_val(name: str, val: t.Dict[str, str]) -> str:
