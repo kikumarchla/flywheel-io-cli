@@ -11,14 +11,14 @@ pytest.importorskip("flywheel_gear_toolkit")
 def test_create_no_manifest(cli, default_man):
     tmp_path = default_man()
     (tmp_path / "manifest.json").unlink()
-    res = cli.run(f"gear config --create {tmp_path}")
+    res = cli.run(f"gear config --new {tmp_path}")
     assert res.exit_code == 1
     assert "A manifest is required" in res.stderr
 
 
 def test_create_config(cli, tmp_path):
     shutil.copy(assets / "dcm2niix.json", tmp_path / "manifest.json")
-    res = cli.run(f"gear config --create {tmp_path}")
+    res = cli.run(f"gear config --new {tmp_path}")
     assert res.exit_code == 0
     assert (tmp_path / "config.json").exists()
     assert (tmp_path / "config.json").is_file()
@@ -33,7 +33,7 @@ def test_create_config(cli, tmp_path):
 
 def test_create_config_saves_backup(cli, default_man):
     tmp_path = default_man()
-    res = cli.run(f"gear config --create {tmp_path}")
+    res = cli.run(f"gear config --new {tmp_path}")
     assert res.exit_code == 0
     assert (tmp_path / "config.json").exists()
     assert (tmp_path / "config.json").is_file()
@@ -159,6 +159,9 @@ def test_add_input_from_fw_path_success(setup_add_input_from_path, api, cli):
     tmp_path = setup_add_input_from_path
     resolve(api)
     api.add_response("/api/acquisitions/test/files/nifti.nii.gz", {}, status=200)
+    api.add_response(
+        "/api/acquisitions/test/files/nifti.nii.gz/info", {"type": "dicom"}
+    )
     res = cli.run(
         f"gear config -i dcm2niix_input=fw://g/p/sub/ses/acq/nifti.nii.gz {tmp_path}"
     )
@@ -169,6 +172,9 @@ def test_add_input_from_fw_path_success(setup_add_input_from_path, api, cli):
         assert input_map["/flywheel/v0/input/dcm2niix_input/nifti.nii.gz"] == str(
             tmp_path / "test/downloads/nifti.nii.gz"
         )
+    with open(tmp_path / "config.json", "r") as fp:
+        config = json.load(fp)
+        assert config["inputs"]["dcm2niix_input"]["object"]["type"] == "dicom"
 
 
 def test_add_input_from_fw_path_resolve_not_a_file(setup_add_input_from_path, api, cli):

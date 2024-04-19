@@ -31,3 +31,8 @@ config` command populates a file in your current directory called `.input_map.js
 stores a dictionary mapping the location of the file on your computer to where it should
 be mounted to the gear.  When you use `gear run --prepare`, this `.input_map.json` file
 is used to populate the gear run directory.
+
+Local filepaths and Flywheel filepaths are both valid. A Flywheel filepath is of the
+form `fw://<group>/<project>/<subject>/<session>/<acquisition>/<file>`. When a
+Flywheel filepath is supplied, the file will be downloaded and its metadata will
+be populated in the `config.json`.  
