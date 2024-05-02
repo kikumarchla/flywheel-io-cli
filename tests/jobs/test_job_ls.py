@@ -1,4 +1,8 @@
+import json
+
 import pytest
+import yaml
+from fw_utils import assert_like
 from rich.console import Console, ConsoleDimensions
 
 JOB_RESPONSE = {
@@ -132,3 +136,17 @@ def test_get_jobs_cant_find_project_path(cli):
     res = cli.run("job ls -p nate/test")
     assert res.exit_code == 1
     assert "Could not find project 'nate/test'" in res.stderr
+
+
+def test_job_list_json(cli, api):
+    result = cli.run("job ls -ojson")
+    assert result.exit_code == 0
+    assert result.stdout[0] == "["
+    assert_like([JOB_RESPONSE], json.loads(result.stdout))
+
+
+def test_job_list_yaml(cli, api):
+    result = cli.run("job ls -oyaml")
+    assert result.exit_code == 0
+    assert result.stdout[0] != "["
+    assert_like([JOB_RESPONSE], yaml.safe_load(result.stdout))
