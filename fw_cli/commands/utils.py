@@ -131,7 +131,7 @@ def lookup_project(path_or_id: str):
         try:
             response = get_state().fw.get(f"/api/projects/{path[0]}")
         except ClientError as exc:
-            if exc.status_code == HTTPStatus.NOT_FOUND:
+            if exc.status_code in [HTTPStatus.NOT_FOUND, HTTPStatus.FORBIDDEN]:
                 return None
             raise  # pragma: no cover
         response["node_type"] = "project"
@@ -164,7 +164,7 @@ def lookup(path: FWPath) -> t.Optional[Node]:
     try:
         response = get_state().fw.post("/api/lookup", json={"path": path})
     except ClientError as exc:  # pragma: no cover
-        if exc.status_code == HTTPStatus.NOT_FOUND:
+        if exc.status_code in [HTTPStatus.NOT_FOUND, HTTPStatus.FORBIDDEN]:
             return None
         raise
     return Node(response)
