@@ -13,7 +13,7 @@ from typer import Option
 
 from ...exceptions import Error
 from ...state import get_state
-from ..utils import autopager, lookup_project_id
+from .. import utils
 
 
 def render_state(state: str) -> str:  # pragma: no cover
@@ -100,6 +100,7 @@ def job_ls(  # noqa: PLR0913
     ascending: bool = Option(
         False, "-a", "--ascending", help="Sort jobs ascending by creation date"
     ),
+    output: utils.OutputFormat = utils.output_arg,
 ):
     """List jobs on Flywheel.
 
@@ -127,7 +128,12 @@ def job_ls(  # noqa: PLR0913
                 },
                 stream=True,
             ).json()
-        autopager(job_table(jobs, DEFAULT_FIELDS))
+        if output == utils.OutputFormat.text:
+            utils.autopager(job_table(jobs, DEFAULT_FIELDS))
+        if output == utils.OutputFormat.yaml:
+            utils.autopager(utils.format_yaml(jobs))
+        else:
+            utils.autopager(utils.format_json(jobs))
     except (ClientError, ServerError, json.JSONDecodeError) as e:
         raise Error(f"Could not get list of jobs: {repr(e)}") from e
 
@@ -173,7 +179,7 @@ def build_filter(
         component("state", state),
         component(
             "parents.project",
-            [lookup_project_id(proj) for proj in project],
+            [utils.lookup_project_id(proj) for proj in project],
         ),
     ]
     return ",".join([c for c in components if c])

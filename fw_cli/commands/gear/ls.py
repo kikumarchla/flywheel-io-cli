@@ -5,11 +5,11 @@ from typer import Argument, Option
 
 from ...state import get_state
 from ...styles import yellow
-from ..utils import autopager
+from .. import utils
 from .utils import gear_table, get_gears_by_filter
 
 
-def list_gears(
+def list_gears(  # noqa: PLR0913
     simple_filter: str = Argument(
         "",
         help="Simple gear name filter, equivalent to `-f gear.name=~<value>`",
@@ -28,6 +28,7 @@ def list_gears(
     disabled: bool = Option(
         False, "-d", "--disabled", help="Include disabled gears as well."
     ),
+    output: utils.OutputFormat = utils.output_arg,
 ):
     """List installed gears with a simple or full filter.
 
@@ -59,15 +60,16 @@ def list_gears(
             filter_ = f_filter
     else:
         filter_ = f_filter
-    gear_dict = dict(
-        enumerate(
-            get_gears_by_filter(
-                filter_,
-                state.fw,
-                limit=limit,
-                all_versions=all_versions,
-                include_invalid=disabled,
-            )
-        )
+    gears = get_gears_by_filter(
+        filter_,
+        state.fw,
+        limit=limit,
+        all_versions=all_versions,
+        include_invalid=disabled,
     )
-    autopager(gear_table(gear_dict))
+    if output == utils.OutputFormat.text:
+        utils.autopager(gear_table(dict(enumerate(gears))))
+    if output == utils.OutputFormat.yaml:
+        utils.autopager(utils.format_yaml(gears))
+    else:
+        utils.autopager(utils.format_json(gears))
