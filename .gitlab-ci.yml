@@ -1,7 +1,7 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 4cf4c57a8ceeacef6306064a7002c0f4480cacb8
+    ref: da2b61a81c9993090941e224fb823c9ae76a9440
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
@@ -14,13 +14,14 @@ variables:
 publish:cli:
   stage: publish
   rules:
-    - !reference [.rules, publish]
+    - !reference [.rules:not-on-automation]
+    - when: on_success
   cache:
     - key: publish
       paths: [.cache]
     - key: $CI_COMMIT_REF_SLUG
       paths: [dist]
   script:
-    - /qa-ci/scripts/run.sh ./publish.sh
+    - /qa-ci/scripts/run.sh job ./publish.sh
   artifacts:
     paths: [dist]

@@ -1,15 +1,15 @@
-FROM flywheel/python:main.f87e1ce3
+FROM flywheel/python:main.3ac7cc50
+SHELL ["/bin/bash", "-Eeuxo", "pipefail", "-c"]
 WORKDIR /src
-# intentionally run as root for file access on bind-mounts (utility image)
-# hadolint ignore=DL3002
-USER root
-RUN apt-get update; \
-    apt-get install -y --no-install-recommends bash-completion; \
+RUN apt-get update -yq; \
+    apt-get install -yq --no-install-recommends bash-completion; \
     echo ". /etc/bash_completion" >>~/.bashrc; \
     rm -rf /var/lib/apt/lists/*
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN uv pip install --no-cache --system -r requirements.txt
 COPY . .
-RUN pip install --no-cache-dir --no-deps -e .; \
-    fw-beta --completion >/etc/bash_completion.d/fw-beta
-ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
+# TODO fix completion (shell detection) on arm64
+RUN uv pip install --no-cache --system --no-deps -e .; \
+    fw-beta --completion >/etc/bash_completion.d/fw-beta || :
+ENV FW_GOSU=false \
+    FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
