@@ -52,3 +52,15 @@ def test_cmd_not_found(cli):
     result = cli.run("abc")
     assert result.exit_code == 2
     assert "No such command 'abc'" in result.stderr
+
+
+def test_timeout_config_arg(cli, mocker, env):
+    fw_mock = mocker.patch("fw_cli.state.get_fw_client", side_effect=Exception("test"))
+    env["FW_CLI_HTTP_READ_TIMEOUT"] = "20"
+    cli.run("--read-timeout 15 gear list")
+    assert fw_mock.call_args.kwargs["connect_timeout"] == 10
+    assert fw_mock.call_args.kwargs["read_timeout"] == 15
+
+    cli.run("gear list")
+    assert fw_mock.call_args.kwargs["connect_timeout"] == 10
+    assert fw_mock.call_args.kwargs["read_timeout"] == 20

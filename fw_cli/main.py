@@ -40,7 +40,7 @@ def show_version(version_option: bool) -> None:
     raise Exit()
 
 
-def global_options(
+def global_options(  # noqa: PLR0913
     profile: str = Option(
         "default",
         "--profile",
@@ -67,6 +67,24 @@ def global_options(
         help="Override default container client",
         hidden=True,
     ),
+    connect_timeout: Optional[int] = Option(
+        10,
+        "--connect-timeout",
+        envvar=f"{ENV_PREFIX}_HTTP_CONNECT_TIMEOUT",
+        help="Override default HTTP connect timeout",
+        show_envvar=False,
+        show_default=False,
+        hidden=True,
+    ),
+    read_timeout: Optional[int] = Option(
+        30,
+        "--read-timeout",
+        envvar=f"{ENV_PREFIX}_HTTP_READ_TIMEOUT",
+        help="Override default HTTP read timeout",
+        show_envvar=False,
+        show_default=False,
+        hidden=True,
+    ),
     completion: bool = Option(
         False,
         "--completion",
@@ -90,6 +108,8 @@ def global_options(
     state = get_state()
     state.profile_name = profile
     state.debug = debug
+    state.connect_timeout = connect_timeout
+    state.read_timeout = read_timeout
     if container_client:
         state.container_client = container_client
     if debug:

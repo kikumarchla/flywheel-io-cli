@@ -77,12 +77,20 @@ class State:
     debug = False
     profile_name = "default"
     container_client: str = "docker"
+    connect_timeout: int = 10
+    read_timeout: int = 30
 
     config = Cached(get_config, fork_safe=True)
     profile = Cached(get_profile, fork_safe=True)
     user_id = Cached(lambda profile: profile.id, fork_safe=True)
 
-    fw = Cached(lambda profile: get_fw_client(api_key=profile.api_key))
+    fw = Cached(
+        lambda profile, connect_timeout, read_timeout: get_fw_client(
+            api_key=profile.api_key,
+            connect_timeout=connect_timeout,
+            read_timeout=read_timeout,
+        )
+    )
 
     def __init__(self) -> None:
         """Initialize state."""
