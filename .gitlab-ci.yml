@@ -1,12 +1,12 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: da2b61a81c9993090941e224fb823c9ae76a9440
+    ref: 1134a1fc4e60c3d8d99e69ce5424ddcf0257267f
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
-  DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
+  # DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
   PUBLISH_PAGES: "true"
   DRUN_QA_CI: "true"
 
