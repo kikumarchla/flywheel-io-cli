@@ -1,6 +1,6 @@
 repos:
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
-    rev: da2b61a81c9993090941e224fb823c9ae76a9440
+    rev: 1134a1fc4e60c3d8d99e69ce5424ddcf0257267f
     hooks:
       - id: hadolint
       - id: jsonlint
