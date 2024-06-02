@@ -64,7 +64,11 @@ def update_gear_version(manifest: Manifest, version):
     name = manifest.name
     existing_version = manifest.version
     if image:
-        name, _ = image.split(":")
+        if ":" not in image:
+            rprint(yellow("Warning: 'custom.gear-builder.image' field has no version"))
+            name = image
+        else:
+            name, _ = image.split(":")
     manifest.manifest.update({"version": version})
     manifest.manifest.setdefault("custom", {}).setdefault("gear-builder", {}).update(
         {"image": f"{name}:{version}"}
