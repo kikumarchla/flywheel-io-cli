@@ -320,7 +320,17 @@ def handle_config_def(name: str, val_str: str, definition: dict) -> t.Any:
     if type_def == "string":
         val = str(val_str)
     elif type_def == "boolean":
-        val = bool(val_str)
+        bool_dict = {"false": False, "true": True, "f": False, "t": True}
+        try:
+            val = bool_dict[val_str.lower()]
+        except KeyError:
+            msg = (
+                f"Cannot convert '{name}' with value '{val_str}' to "
+                "bool, setting to False.\n"
+                "Acceptable values: True, False, true, false, T, F, t, f."
+            )
+            rprint(red(msg))
+            val = False
     # Number can be float or int in python, try converting as int first, then
     # fallback to float, finally to string.
     elif type_def == "number":
