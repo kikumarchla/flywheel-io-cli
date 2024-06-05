@@ -212,6 +212,12 @@ def test_add_config_cant_parse(default_man, cli):
     assert "Could not parse config test_input:true" in res.stderr
 
 
+def test_add_config_invalid_bool(default_man, cli):
+    tmp_path = default_man()
+    res = cli.run(f"gear config -c coil_combine=fdsfs {tmp_path}")
+    assert "setting to False" in res.stdout
+
+
 def test_config_option_manifest_not_present(default_man, cli):
     tmp_path = default_man()
     (tmp_path / "manifest.json").unlink()

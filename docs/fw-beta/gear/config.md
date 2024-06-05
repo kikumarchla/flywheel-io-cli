@@ -18,6 +18,7 @@ passed in config options, meaning you can set config options that
 have various types, such as:
 
 * boolean   `gear config -c my_bool=true`
+  * Valid options: `True`, `true`, `T`, `t`, `False`, `false`, `F`, `f`
 * string    `gear config -c my_str='my long string'`
 * numbers   `gear config -c my_int=2` OR `gear config -c my_float=2.45`
 * arrays    `gear config -c my_array=1,2,3`
