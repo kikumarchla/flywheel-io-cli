@@ -1,7 +1,7 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 1134a1fc4e60c3d8d99e69ce5424ddcf0257267f
+    ref: 1cb9609887bcf36d0a28124473936a9b3df041bd
 
 variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
