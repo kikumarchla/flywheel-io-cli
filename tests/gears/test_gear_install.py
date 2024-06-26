@@ -50,9 +50,9 @@ def get_exc(gitlab):
                                 "version": "1.0.1",
                                 "exchange-path": "test-gear-1",
                                 "latest": true,
-                                "custom": 
+                                "custom":
                                     {
-                                        "gear-builder": 
+                                        "gear-builder":
                                             {
                                                 "category": "utility"
                                             }

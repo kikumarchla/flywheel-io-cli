@@ -36,4 +36,4 @@ is used to populate the gear run directory.
 Local filepaths and Flywheel filepaths are both valid. A Flywheel filepath is of the
 form `fw://<group>/<project>/<subject>/<session>/<acquisition>/<file>`. When a
 Flywheel filepath is supplied, the file will be downloaded and its metadata will
-be populated in the `config.json`.  
+be populated in the `config.json`.
