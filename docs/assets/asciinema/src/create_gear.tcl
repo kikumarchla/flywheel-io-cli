@@ -1,5 +1,5 @@
 run_command "fw-beta gear create --author \"Flywheel <support@flywheel.io>\""
-expect "Label" 
+expect "Label"
 send_text_to_interactive_process "DICOM Modifier\r"
 expect "Name"
 send_text_to_interactive_process "dicom-modifier\r"

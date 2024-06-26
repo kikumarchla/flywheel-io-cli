@@ -67,7 +67,7 @@ def global_options(  # noqa: PLR0913
         help="Override default container client",
         hidden=True,
     ),
-    connect_timeout: Optional[int] = Option(
+    connect_timeout: int = Option(
         10,
         "--connect-timeout",
         envvar=f"{ENV_PREFIX}_HTTP_CONNECT_TIMEOUT",
@@ -76,7 +76,7 @@ def global_options(  # noqa: PLR0913
         show_default=False,
         hidden=True,
     ),
-    read_timeout: Optional[int] = Option(
+    read_timeout: int = Option(
         30,
         "--read-timeout",
         envvar=f"{ENV_PREFIX}_HTTP_READ_TIMEOUT",

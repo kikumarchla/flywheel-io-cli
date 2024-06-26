@@ -12,7 +12,7 @@ key used for CLI login.
 ## Gear selection
 
 Gear installation requires a user specified `name` argument that is matched against the
-"name" field of every manifest on the exchange to identify a match.  
+"name" field of every manifest on the exchange to identify a match.
 
 The `version` argument for this command is optional. If not specified, the latest
 version of the gear will be found and installed. However, if specified, the argument

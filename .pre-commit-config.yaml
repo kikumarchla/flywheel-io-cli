@@ -2,6 +2,7 @@ repos:
   - repo: https://gitlab.com/flywheel-io/tools/etc/qa-ci
     rev: 1cb9609887bcf36d0a28124473936a9b3df041bd
     hooks:
+      - id: eolfix
       - id: hadolint
       - id: jsonlint
       - id: linkcheck

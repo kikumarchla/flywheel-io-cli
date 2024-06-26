@@ -62,6 +62,15 @@ class ReportFormat(enum.StrEnum):
     csv = "csv"
 
 
+class UIDScope(enum.StrEnum):
+    """UID scope."""
+
+    site = enum.auto()
+    group = enum.auto()
+    project = enum.auto()
+    none = enum.auto()
+
+
 project_opt: str = Option(
     ...,
     "-p",
@@ -185,6 +194,12 @@ storage_override_opt: t.Optional[str] = Option(
     metavar="CFG",
     help=r"Override default storage config \[inline YAML]",
 )
+uid_scope_opt: UIDScope | None = Option(
+    None,
+    "--uid-scope",
+    metavar="SCOPE",
+    help=r"Scope of UID uniqueness \[site|group|project|none]",
+)
 
 
 tree_opt = Option(
@@ -222,6 +237,7 @@ def run(  # noqa: PLR0913
     fail_fast: t.Optional[str] = fail_fast_opt,
     missing_meta: MissingMeta = missing_meta_opt,
     storage_override: t.Optional[str] = storage_override_opt,
+    uid_scope: t.Optional[UIDScope] = uid_scope_opt,
     tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
@@ -255,6 +271,7 @@ def run(  # noqa: PLR0913
         fail_fast=fail_fast,
         missing_meta=missing_meta,
         storage_override=storage_override,
+        uid_scope=uid_scope,
     )
     imp = get_state().fw.post("/xfer/imports", json=import_payload)
     get(imp["_id"], tree=tree, wait=wait, output=output)
@@ -451,6 +468,7 @@ def create_schedule(  # noqa: PLR0913
     fail_fast: t.Optional[str] = fail_fast_opt,
     missing_meta: MissingMeta = missing_meta_opt,
     storage_override: t.Optional[str] = storage_override_opt,
+    uid_scope: t.Optional[UIDScope] = uid_scope_opt,
     cron: t.Optional[str] = schedules.cron_opt,
     start: t.Optional[str] = schedules.start_opt,
     end: t.Optional[str] = schedules.end_opt,
@@ -478,6 +496,7 @@ def create_schedule(  # noqa: PLR0913
         fail_fast=fail_fast,
         missing_meta=missing_meta,
         storage_override=storage_override,
+        uid_scope=uid_scope,
     )
     operation["type"] = "import"
     schedules.create_schedule(cron, start, end, operation, output)
@@ -561,6 +580,7 @@ class ImportCreate(BaseModel):
     storage_override: t.Optional[StorageConfigOverride] = Field(
         None, discriminator="type"
     )
+    uid_scope: UIDScope | None = None
 
 
 # HELPERS
@@ -603,6 +623,7 @@ def get_import_payload(  # noqa: PLR0913
     fail_fast: t.Optional[str],
     missing_meta: MissingMeta,
     storage_override: t.Optional[str],
+    uid_scope: t.Optional[UIDScope],
 ) -> dict:
     """Return ImportCreate model instance."""
     if limit is not None and limit <= 0:
@@ -647,6 +668,7 @@ def get_import_payload(  # noqa: PLR0913
         fail_fast=fail_fast,
         conflict_strategy=conflict_strategy,
         storage_override=override_dict,
+        uid_scope=uid_scope,
         # NOTE only pass non-default value for backwards-compatibility
         **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
     )
