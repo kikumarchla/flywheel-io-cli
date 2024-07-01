@@ -170,6 +170,39 @@ which I can do with [`gear build`](./build.md):
 
 {{asciinema("build_gear.rec", rows="30")}}
 
+#### Running the gear locally
+
+Now that I've built my gear, I want to run it locally to debug and test it.
+
+Before running a gear locally, I need to create and populate a `config.json` file.
+This file tells the gear where input files are located and stores configuration
+options. I first create an new `config.json` file.
+
+```bash
+fw-beta gear config --new
+```
+
+I next populate my `config.json` with any input files (if any). My example gear
+takes in one input file named `input-file`. On my local machine, the test file I
+want to use is located at `/Users/user/Desktop/test-dicom.dcm`.
+
+```bash
+fw-beta gear config -i input-file="/Users/user/Desktop/test-dicom.dcm"
+```
+
+After the `config.json` is populated with any file inputs and/or config options I
+need to setup the proper directory structure. To do this, I run the following command
+in the gear directory.
+
+{{asciinema("gear_run_prepare.rec", rows="12")}}
+
+The output of this command tells me where the gear directory was created on my local
+machine. I'll copy this directory path to my clipboard and am now ready to run my gear.
+
+```bash
+fw-beta gear run /var/folders/by/b710ry_x51vcbjxfs1zf9fjw0000gp/T/gear/dicom-modifier_0.1.0
+```
+
 #### Uploading the gear
 
 Finally, now that the gear is built, I can upload it to my site:

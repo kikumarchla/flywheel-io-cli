@@ -1,0 +1,7 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1719414750, "env": {"SHELL": "/bin/zsh", "TERM": "xterm-256color"}}
+[0.011827, "o", "\u001b[1;32m❯\u001b[0m fw-beta gear run --prepare\r\n"]
+[0.93565, "o", "Building gear structure in /var/folders/by/b710ry_x51vcbjxfs1zf9fjw0000gp/T/gear/dicom-modifier_0.1.0.\r\n"]
+[0.936806, "o", "Populating inputs.\r\n"]
+[0.937521, "o", "\u001b[32m* Found file input with source path: ~/D/f/000045.dcm, \u001b[0m\r\n\u001b[32m        \u001b[0m\u001b[32mcopying to destination: /v/f/b/b/T/g/d/i/i/000045.dcm\u001b[0m\r\n\r\n"]
+[0.938018, "o", "\u001b[32mSuccess! Prepared gear structure in /var/folders/by/b710ry_x51vcbjxfs1zf9fjw0000gp/T/gear/dicom-modifier_0.1.0\u001b[0m\r\n"]
+[1.24631, "o", "\u001b[1;32m❯\u001b[0m \r\n"]
