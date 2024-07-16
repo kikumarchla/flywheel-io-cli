@@ -277,10 +277,11 @@ class AutoPager(SystemPager):
 class MultiColorProgressBar(ProgressBar):
     """Custom progress bar to display skipped/failed with different colors."""
 
-    def __init__(self, *args, skipped=0, failed=0, **kwargs):
+    def __init__(self, *args, skipped=0, failed=0, review=0, **kwargs):
         """Initialize progress bar with extra skipped and failed values."""
         self.skipped = skipped
         self.failed = failed
+        self.review = review
         super().__init__(*args, **kwargs)
 
     def __rich_console__(
@@ -296,17 +297,21 @@ class MultiColorProgressBar(ProgressBar):
         style = console.get_style(self.style)
         complete_style = console.get_style("green")
         skipped_style = console.get_style("yellow")
+        review_style = console.get_style("cyan")
         failed_style = console.get_style("red")
 
         total = self.total or 0
         completed = min(total, max(0, self.completed))
         skipped = min(total, max(0, self.skipped))
+        review = min(total, max(0, self.review))
         failed = min(total, max(0, self.failed))
 
         complete_halves = int(width * 2 * completed / total) if total else width * 2
         complete_bar_count = complete_halves // 2 + complete_halves % 2
         skipped_halves = int(width * 2 * skipped / total) if total else width * 2
         skipped_bar_count = skipped_halves // 2 + skipped_halves % 2
+        review_halves = int(width * 2 * review / total) if total else width * 2
+        review_bar_count = review_halves // 2 + review_halves % 2
         failed_halves = int(width * 2 * failed / total) if total else width * 2
         failed_bar_count = failed_halves // 2
         failed_half_bar_count = failed_halves % 2
@@ -317,6 +322,9 @@ class MultiColorProgressBar(ProgressBar):
         if skipped_bar_count:
             yield Segment(bar * (skipped_bar_count - 1), skipped_style)
             yield Segment(half_bar_right, skipped_style)
+        if review_bar_count:
+            yield Segment(bar * (review_bar_count - 1), review_style)
+            yield Segment(half_bar_right, review_style)
         if failed_bar_count:
             yield Segment(bar * failed_bar_count, failed_style)
         if failed_half_bar_count:
