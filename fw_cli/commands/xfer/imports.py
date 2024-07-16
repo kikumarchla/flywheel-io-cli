@@ -644,9 +644,9 @@ def get_import_payload(  # noqa: PLR0913
     if storage_override:
         override_dict = utils.load_storage_override(storage_type, storage_override)
     if not label:
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = datetime.utcnow().strftime("%m/%d/%Y %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
-        label = f"Import - created via CLI at {timestamp}"
+        label = f"Import via CLI from {timestamp}"
     first_rule = {
         "include": include,
         "exclude": exclude,
@@ -768,6 +768,7 @@ def format_progress(
     pf, pb = totals["processed_files"], totals["processed_bytes"]
     cf, cb = totals["success_files"], totals["success_bytes"]
     sf, sb = totals["skipped_files"], totals["skipped_bytes"]
+    rf, rb = totals["review_files"], totals["review_bytes"]
     ff, fb = totals["failed_files"], totals["failed_bytes"]
     # show progress bar
     if show_pbar:
@@ -776,6 +777,7 @@ def format_progress(
             completed=cf or 0,
             skipped=sf or 0,
             failed=ff or 0,
+            review=rf or 0,
             total=df or 1,
         )
         cols.append(pbar)
@@ -802,6 +804,8 @@ def format_progress(
         add_row(s.green("Success"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
     if sf or sb:
         add_row(s.yellow("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
+    if rf or rb:
+        add_row(s.yellow("Review"), f"{q(rf, 'file'):>15}", f"{hrsize(rb):>10}")
     if ff or fb:
         add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     if grid.rows:

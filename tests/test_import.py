@@ -14,7 +14,7 @@ import yaml
 from fw_utils import assert_like, format_datetime, get_datetime
 
 ID_0 = "000000000000000000000000"
-DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
+DT_RE = r"\d\d/\d\d/\d\d\d\d \d\d:\d\d:\d\d"
 
 P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
@@ -112,16 +112,18 @@ PROG_2 = {
     "status": "success",
     "elapsed_time": 20,
     "totals": {
-        "discovered_files": 4,
-        "discovered_bytes": 20,
+        "discovered_files": 5,
+        "discovered_bytes": 26,
         "success_files": 3,
         "success_bytes": 15,
         "skipped_files": 1,
         "skipped_bytes": 5,
         "failed_files": 0,
         "failed_bytes": 0,
-        "processed_files": 4,
-        "processed_bytes": 20,
+        "processed_files": 5,
+        "processed_bytes": 26,
+        "review_files": 1,
+        "review_bytes": 5,
     },
     "current_speed": {
         "files_per_sec": None,
@@ -314,11 +316,12 @@ def test_get_import_tree(cli, api):
         "Import 000000000000000000000003   success  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
-        "Discovered         4 files        20B\n"
-        "Processed          4 files        20B\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━╸━━━━━━━━━╸ 100%\n"
+        "Discovered         5 files        26B\n"
+        "Processed          5 files        26B\n"
         "Success            3 files        15B\n"
-        "Skipped             1 file         5B"
+        "Skipped             1 file         5B\n"
+        "Review              1 file         5B"
     )
 
 
@@ -582,7 +585,7 @@ def test_import_schedule_cancel_raises_w_invalid_op_type(cli, api):
 def import_post():
     """Return new instance of default import POST payload expected from CLI."""
     return {
-        "label": re.compile(f"Import - created via CLI at {DT_RE}"),
+        "label": re.compile(f"Import via CLI from {DT_RE}"),
         "refs": {"project": P_ID, "storage": S_ID},
         "rules": [{"level": "acquisition"}],
     }
