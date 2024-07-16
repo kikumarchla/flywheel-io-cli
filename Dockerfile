@@ -1,4 +1,4 @@
-FROM flywheel/python:3.12-alpine-main.a0528f4d
+FROM flywheel/python:3.12-alpine-main.09b620af
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /src
 RUN apk --no-cache add bash-completion; \
