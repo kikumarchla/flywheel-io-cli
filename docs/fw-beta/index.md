@@ -43,12 +43,9 @@ in tandem with a specific Flywheel release as listed below:
 
 | Flywheel | fw-beta |
 |----------|---------|
+| `19.0`   | `0.16`  |
 | `18.0`   | `0.14`  |
 | `17.6`   | `0.13`  |
-| `17.3`   | `0.12`  |
-| `17.2`   | `0.11`  |
-| `17.0`   | `0.10`  |
-| `16.19`  | `0.9`   |
 
 ## Running in Docker
 
