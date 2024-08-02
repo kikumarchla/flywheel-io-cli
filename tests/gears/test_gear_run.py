@@ -206,10 +206,10 @@ def test_gear_run_create_container_success(cli, setup_create_container):
     assert "--entrypoint=/bin/sh" in cmd
     assert "-c python3" in cmd
     env = [
-        "LD_LIBRARY_PATH=/usr/lib/fsl/5.0",
-        "FSLDIR=/usr/share/fsl/5.0",
-        "PATH=/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "FSLOUTPUTTYPE=NIFTI_GZ",
+        "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",
+        "FSLDIR='/usr/share/fsl/5.0'",
+        "PATH='/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'",
+        "FSLOUTPUTTYPE='NIFTI_GZ'",
     ]
     for e in env:
         assert f"-e {e}" in cmd
@@ -240,10 +240,10 @@ def test_gear_run_extra_kwargs(cli, setup_create_container, mocker):
     assert "--entrypoint=/bin/sh" in cmd
     assert "-c python" in cmd
     env = [
-        "LD_LIBRARY_PATH=/usr/lib/fsl/5.0",
-        "FSLDIR=/usr/share/fsl/5.0",
-        "PATH=/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "FSLOUTPUTTYPE=NIFTI_GZ",
+        "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",
+        "FSLDIR='/usr/share/fsl/5.0'",
+        "PATH='/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'",
+        "FSLOUTPUTTYPE='NIFTI_GZ'",
     ]
     for e in env:
         assert f"-e {e}" in cmd

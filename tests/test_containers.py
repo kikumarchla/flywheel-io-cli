@@ -182,8 +182,7 @@ def test_container_run(mocker, client, exp):
     assert "-it" in call
     assert "--entrypoint=/bin/sh" in call
     assert "-c python -m pdb run.py" in call
-    assert "-e PATH=/test" in call
-    assert "-c python -m pdb run.py" in call
+    assert "-e PATH='/test'" in call
     assert image in call
 
 
