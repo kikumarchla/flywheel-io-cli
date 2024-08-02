@@ -156,11 +156,9 @@ class ContainerClient(ABC):  # pragma: no cover
         if entrypoint:
             # If entrypoint is specified, pass entire command to `/bin/sh -c`
             args = ["-c", f"{entrypoint}"]
-            cmdline.extend(["--entrypoint=/bin/sh"])
+            cmdline.append("--entrypoint=/bin/sh")
         if env:
-            cmdline.extend(
-                chain.from_iterable([["-e", f"{k}={v}"] for k, v in env.items()])
-            )
+            cmdline.extend([f"-e {k}='{v}'" for k, v in env.items()])
 
         cmdline.append(image)
         cmdline.extend(args)
