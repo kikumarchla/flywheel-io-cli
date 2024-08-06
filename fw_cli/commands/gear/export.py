@@ -55,20 +55,21 @@ def export_gear(
     """Export gear(s) from Flywheel to another site or local.
 
     Specify a gear or list of gears and an optional profile name for the
-    destination site (must be logged in).
+    destination site. The destination profile specified must match an existing
+    logged in profile, and the user must also be logged into a source site.
 
     Examples:
-        `gear export 619542005c0c1baeeb68981a test-1 test-2:0.1.2`
+        `fw-beta gear export 619542005c0c1baeeb68981a test-1 test-2:0.1.2`
             This will download
                 * The gear with ID 619542005c0c1baeeb68981a
                 * The latest version of `test-1`
                 * Version 0.1.2 of `test-2`
 
-        `gear export -a test-1 -d my-other-site`
+        `fw-beta --profile my-site gear export -a test-1 -d my-other-site`
 
-            This will present a list of `test-1` versions from which you can
-            choose which version(s) to export to destination site with profile
-            `my-other-site`.
+            This will present a list of `test-1` versions from the site matching
+            profile `my-site` from which you can choose which version(s) to export
+            to destination site with profile `my-other-site`.
     """
     state = get_state()
     export = True
