@@ -31,6 +31,9 @@ theme:
       toggle:
         icon: material/lightbulb
         name: Switch to dark mode
+  icon:
+    admonition:
+      note: material/information-outline
 extra_css:
   - assets/stylesheets/custom.css
   - assets/stylesheets/asciinema-player.css
@@ -40,6 +43,8 @@ extra_javascript:
   - assets/javascripts/ansi-renderer.js
   - assets/javascripts/asciinema-player.js
 markdown_extensions:
+  - admonition
+  - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
   - pymdownx.superfences
