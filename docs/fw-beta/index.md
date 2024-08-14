@@ -1,3 +1,4 @@
+<!-- markdownlint-disable code-block-style -->
 # `fw-beta`
 
 Flywheel CLI (beta) is a Command Line Interface for managing your data and
@@ -5,6 +6,12 @@ site configuration within the
 [Flywheel Biomedical Research Data Platform](https://flywheel.io/).
 
 ## Installing locally
+
+!!! note "Prerequisites"
+
+    The install script requires `bash`, `curl`, `grep`, `tar`, `xz`,
+    and `shasum` (or `sha256sum`) in order to download, extract, and
+    verify the CLI.
 
 The `stable` version can be installed on Linux and OSX using a bootstrap script:
 
