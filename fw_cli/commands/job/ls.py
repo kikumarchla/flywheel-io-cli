@@ -1,12 +1,11 @@
 """Job list module."""
 
-import json
 import typing as t
 from datetime import timedelta
 
 from dateutil import parser
 from fw_client import FWClient
-from fw_http_client.errors import ClientError, ServerError
+from fw_http_client.errors import ClientError, InvalidJSONError, ServerError
 from rich.console import Console
 from rich.table import Column, Table
 from typer import Option
@@ -126,15 +125,14 @@ def job_ls(  # noqa: PLR0913
                     "limit": limit,
                     "sort": f"created:{'asc' if ascending else 'desc'}",
                 },
-                stream=True,
-            ).json()
+            )
         if output == utils.OutputFormat.text:
             utils.autopager(job_table(jobs, DEFAULT_FIELDS))
         if output == utils.OutputFormat.yaml:
             utils.autopager(utils.format_yaml(jobs))
         else:
             utils.autopager(utils.format_json(jobs))
-    except (ClientError, ServerError, json.JSONDecodeError) as e:
+    except (ClientError, ServerError, InvalidJSONError) as e:
         raise Error(f"Could not get list of jobs: {repr(e)}") from e
 
 

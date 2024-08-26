@@ -101,6 +101,7 @@ def ls(
 def resolve(path: t.List[str], exhaustive: bool = False) -> t.List[Node]:
     """Return list of nodes from the resolve response."""
     state = get_state()
+    user_id = state.profile.id
     result = state.fw.post(
         "/api/resolve", json={"path": path}, params={"exhaustive": exhaustive}
     )
@@ -110,7 +111,7 @@ def resolve(path: t.List[str], exhaustive: bool = False) -> t.List[Node]:
     for child in result.children:
         name_key = name_keys.get(child.node_type, "label")
         perms = project.permissions if project else child.permissions
-        perm = next((perm for perm in perms if perm["_id"] == state.user_id), None)
+        perm = next((perm for perm in perms if perm["_id"] == user_id), None)
         node = Node(
             type=child.node_type,
             name=child[name_key],

@@ -8,33 +8,24 @@ from pathlib import Path
 
 import yaml
 from fw_client import FWClient
-from fw_utils import Cached
+from fw_utils import Cached, get_datetime
 from pydantic import BaseModel
 
-from . import __version__
+from . import ENV_PREFIX, __version__
 from .exceptions import Error
 
 log = logging.getLogger(__name__)
 
-RETRY_BACKOFF_FACTOR = 0.1
+LOGS_RETAINED = int(os.getenv(f"{ENV_PREFIX}_LOGS_RETAINED", "50"))
+RETRY_BACKOFF_FACTOR = float(os.getenv(f"{ENV_PREFIX}_RETRY_BACKOFF_FACTOR", "0.1"))
+CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
+READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
 
 
 @functools.lru_cache()
 def get_state() -> "State":
     """Return the app state (cached/singleton)."""
     return State()
-
-
-def get_fw_client(api_key: str, **kwargs) -> FWClient:
-    """Return a Core-API client for the given API key."""
-    return FWClient(
-        api_key=api_key,
-        headers={"X-Accept-Feature": "Subject-Container"},
-        client_name="fw-cli",
-        client_version=__version__,
-        retry_backoff_factor=RETRY_BACKOFF_FACTOR,
-        **kwargs,
-    )
 
 
 class Profile(BaseModel):
@@ -71,34 +62,56 @@ def get_profile(config: Config, profile_name: str) -> Profile:
     raise Error("Login required")  # pragma: no cover
 
 
+def get_fw_client(api_key: str, **kwargs) -> FWClient:
+    """Return a Core-API client for the given API key."""
+    kwargs.setdefault("connect_timeout", CONNECT_TIMEOUT)
+    kwargs.setdefault("read_timeout", READ_TIMEOUT)
+    return FWClient(
+        api_key=api_key,
+        # TODO enable all useful features that are still opt-in
+        headers={"X-Accept-Feature": "Subject-Container"},
+        client_name="fw-cli",
+        client_version=__version__,
+        retry_backoff_factor=RETRY_BACKOFF_FACTOR,
+        **kwargs,
+    )
+
+
+def get_fw_client_for_state(
+    profile: Profile,
+    connect_timeout: int = CONNECT_TIMEOUT,
+    read_timeout: int = READ_TIMEOUT,
+) -> FWClient:
+    """Return a Core-API client for the given API key - no kwargs for state."""
+    return get_fw_client(
+        profile.api_key,
+        connect_timeout=connect_timeout,
+        read_timeout=read_timeout,
+    )
+
+
 class State:
     """CLI state."""
 
     debug = False
     profile_name = "default"
     container_client: str = "docker"
-    connect_timeout: int = 10
-    read_timeout: int = 30
+    connect_timeout: int = CONNECT_TIMEOUT
+    read_timeout: int = READ_TIMEOUT
 
-    config = Cached(get_config, fork_safe=True)
-    profile = Cached(get_profile, fork_safe=True)
-    user_id = Cached(lambda profile: profile.id, fork_safe=True)
-
-    fw = Cached(
-        lambda profile, connect_timeout, read_timeout: get_fw_client(
-            api_key=profile.api_key,
-            connect_timeout=connect_timeout,
-            read_timeout=read_timeout,
-        )
-    )
+    config = Cached(get_config)
+    profile = Cached(get_profile)
+    fw = Cached(get_fw_client_for_state)
 
     def __init__(self) -> None:
         """Initialize state."""
         app_dir = os.getenv("FW_CLI_CONFIG_DIR", "~/.fw")
         self.app_dir = Path(app_dir).expanduser().resolve()
         self.config_file = self.app_dir / "config.yml"
-        self.log_file = self.app_dir / "logs/fw.log"
+        timestamp = get_datetime().strftime("%Y%m%dT%H%M%S")
+        self.log_file = self.app_dir / f"logs/{timestamp}.{os.getpid()}.log"
         self.secure_config()
+        self.truncate_logs()
 
     def save_config(self) -> None:
         """Save the CLI config to disk."""
@@ -113,8 +126,18 @@ class State:
             self.app_dir.chmod(0o700)
         if self.config_file.exists():
             self.config_file.chmod(0o600)
-        for logfile in self.app_dir.glob("logs/fw.log*"):
+        for logfile in self.app_dir.glob("logs/*"):
             logfile.chmod(0o600)  # pragma: no cover
+
+    def truncate_logs(self, keep: int = LOGS_RETAINED) -> None:
+        """Remove old log files, only keeping the N most recent ones."""
+
+        def sort_key(path: Path) -> float:
+            return path.stat().st_ctime
+
+        logfiles = sorted(self.app_dir.glob("logs/*"), key=sort_key, reverse=True)
+        for logfile in logfiles[keep:]:
+            logfile.unlink(missing_ok=True)
 
     @property
     def has_profile(self) -> bool:

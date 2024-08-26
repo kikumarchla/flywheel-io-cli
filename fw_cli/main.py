@@ -115,14 +115,11 @@ def global_options(  # noqa: PLR0913
     if debug:
         setup_logging(level="DEBUG", handler="stderr")
     else:
-        setup_logging(level="DEBUG", handler="file", filename=state.log_file)
         state.log_file.parent.mkdir(parents=True, exist_ok=True)
-        if state.log_file.exists():
-            for handler in logging.root.handlers:
-                handler.doRollover()  # type: ignore
+        setup_logging(level="DEBUG", handler="file", filename=state.log_file)
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     log.info(f"Command: {sys.argv}")
-    log.debug(f"Using container client {state.container_client}")
+    log.info(f"Using container client {state.container_client}")
 
 
 class FWRoot(FWGroup):

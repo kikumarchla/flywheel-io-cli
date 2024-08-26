@@ -54,11 +54,19 @@ plugins = "pydantic.mypy"
 omit = ["fw_cli/docs.py", "tests/*"]
 
 [tool.pytest.ini_options]
-addopts = "--cov-report=term-missing"
 testpaths = ["tests"]
+addopts = """
+  --color=yes
+  --durations=5
+  --no-cov-on-fail
+  --cov=fw_cli
+  --cov-report=term-missing
+  --cov-report=xml:coverage.xml
+  --junitxml=junit.xml
+  -o=junit_family=xunit2
+"""
 filterwarnings = [
-    # TODO fix or ignore current warnings and enable raising on new ones
-    # "error",
+    "error",
     "ignore:The distutils package is deprecated:DeprecationWarning:docker",
 ]
 

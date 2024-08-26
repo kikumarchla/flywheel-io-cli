@@ -100,6 +100,13 @@ def setup_update_env(tmp_path, mocker):
     return run
 
 
+# TODO hunt down and fix in flywheel-gears
+# Traceback (most recent call last):
+#   File ".../site-packages/gears/generator.py", line 33, in load_json_from_file
+#     contents = open(path).read()
+#                ^^^^^^^^^^^^^^^^^
+# ResourceWarning: unclosed file <_io.TextIOWrapper ...>
+@pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
 def test_update_env_cant_parse_blocklist(setup_update_env, cli):
     tmp_path, _ = setup_update_env()
     res = cli.run(f"gear build  -i test=yes -i test2=maybe {tmp_path}")

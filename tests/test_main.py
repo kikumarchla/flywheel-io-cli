@@ -2,6 +2,8 @@
 
 import re
 
+from fw_cli.state import get_state
+
 
 def test_help(cli):
     result = cli.run("--help")
@@ -19,17 +21,23 @@ def test_version(cli):
     assert re.match(r"Flywheel CLI \(beta\) \d+\.\d+\.\d+\n", result.stdout)
 
 
-def test_logging(cli, env, app_dir):
+def test_logging(cli, env, app_dir, mocker):
     env["FW_CLI_DEBUG"] = "false"
     log_dir = app_dir / "logs"
     assert not log_dir.exists()
 
+    mocker.patch("fw_cli.state.os.getpid", return_value=1)
     cli.run("login --status")
     assert log_dir.exists()
-    assert set(log_dir.iterdir()) == {log_dir / "fw.log"}
+    assert len(list(log_dir.iterdir())) == 1
 
+    mocker.patch("fw_cli.state.os.getpid", return_value=2)
+    get_state.cache_clear()
     cli.run("login --status")
-    assert set(log_dir.iterdir()) == {log_dir / "fw.log", log_dir / "fw.log.1"}
+    assert len(list(log_dir.iterdir())) == 2
+
+    get_state().truncate_logs(keep=1)
+    assert len(list(log_dir.iterdir())) == 1
 
 
 def test_error_handling(cli, mocker):
