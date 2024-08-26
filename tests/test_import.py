@@ -5,7 +5,6 @@ import gzip
 import json
 import re
 from datetime import datetime, timedelta
-from io import BytesIO
 from itertools import chain, repeat
 
 import fw_utils
@@ -342,8 +341,7 @@ def test_get_import_yaml(cli):
 def test_get_import_report(cli, api, mocker):
     mocker.patch("time.sleep")
     report = "foo,bar,baz\nx,z,y\n"
-    report_gz = BytesIO()
-    gzip.open(report_gz, "w").write(report.encode("ascii"))
+    report_gz = gzip.compress("foo,bar,baz\nx,z,y\n".encode("utf8"))
     responses = [
         ({"url": None}, 202, {}),
         ({"url": f"{api.url}/download"}, 200, {}),
@@ -351,7 +349,7 @@ def test_get_import_report(cli, api, mocker):
     response_it = iter(responses)
     api.add_response(f"/xfer/imports/{I_ID}", {**IMP, "status": "success"})
     api.add_callback(f"/xfer/imports/{I_ID}/report", lambda: next(response_it))
-    api.add_response("/download", report_gz.getvalue())
+    api.add_response("/download", report_gz)
 
     result = cli.run(f"import get {I_ID} --report=csv")
 

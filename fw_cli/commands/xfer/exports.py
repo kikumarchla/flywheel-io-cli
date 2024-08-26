@@ -6,7 +6,7 @@ import math
 import shutil
 import time
 import typing as t
-from datetime import datetime
+from datetime import UTC, datetime
 from http import HTTPStatus
 
 from fw_client import ClientError, NotFound
@@ -254,7 +254,7 @@ def get_export_payload(  # noqa: PLR0913
     if storage_override:
         override_dict = utils.load_storage_override(storage_type, storage_override)
     if not label:
-        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Export - created via CLI at {timestamp}"
     first_rule = {
