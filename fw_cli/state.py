@@ -127,7 +127,10 @@ class State:
         if self.config_file.exists():
             self.config_file.chmod(0o600)
         for logfile in self.app_dir.glob("logs/*"):
-            logfile.chmod(0o600)  # pragma: no cover
+            try:
+                logfile.chmod(0o600)
+            except FileNotFoundError:  # pragma: no cover
+                pass
 
     def truncate_logs(self, keep: int = LOGS_RETAINED) -> None:
         """Remove old log files, only keeping the N most recent ones."""
