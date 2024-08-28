@@ -4,6 +4,7 @@ import functools
 import logging
 import os
 import typing as t
+from contextlib import suppress
 from pathlib import Path
 
 import yaml
@@ -127,16 +128,16 @@ class State:
         if self.config_file.exists():
             self.config_file.chmod(0o600)
         for logfile in self.app_dir.glob("logs/*"):
-            try:
+            with suppress(FileNotFoundError):
                 logfile.chmod(0o600)
-            except FileNotFoundError:  # pragma: no cover
-                pass
 
     def truncate_logs(self, keep: int = LOGS_RETAINED) -> None:
         """Remove old log files, only keeping the N most recent ones."""
 
         def sort_key(path: Path) -> float:
-            return path.stat().st_ctime
+            with suppress(FileNotFoundError):
+                return path.stat().st_ctime
+            return 0.0  # pragma: no cover
 
         logfiles = sorted(self.app_dir.glob("logs/*"), key=sort_key, reverse=True)
         for logfile in logfiles[keep:]:
