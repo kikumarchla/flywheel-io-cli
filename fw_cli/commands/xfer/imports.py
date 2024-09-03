@@ -3,6 +3,7 @@
 import enum
 import gzip
 import json
+import logging
 import math
 import re
 import shutil
@@ -14,7 +15,7 @@ from functools import partial
 from threading import Thread
 
 from fw_client import ClientError, NotFound
-from fw_meta.imports import ImportRule
+from fw_meta.imports import ImportLevel, ImportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
@@ -27,7 +28,7 @@ from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
-from typer import Argument, Option
+from typer import Argument, BadParameter, Context, Option
 from typer.models import OptionInfo
 
 from ... import styles as s
@@ -36,6 +37,7 @@ from ...state import get_state
 from .. import utils
 from . import schedules, storages
 
+log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
@@ -71,6 +73,24 @@ class UIDScope(enum.StrEnum):
     none = enum.auto()
 
 
+def limit_callback(ctx: Context, value: t.Optional[int]) -> t.Optional[int]:
+    """Validate limit."""
+    if ctx.resilient_parsing:  # pragma: no cover
+        return value
+    if value is not None and value <= 0:
+        raise BadParameter("Positive integer expected")
+    return value
+
+
+def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
+    """Validate fail-fast."""
+    if ctx.resilient_parsing:  # pragma: no cover
+        return value
+    if value is not None and not re.match(r"[1-9]\d*%?", value):
+        raise BadParameter("Invalid number/percent")
+    return value
+
+
 project_opt: str = Option(
     ...,
     "-p",
@@ -97,7 +117,13 @@ description_opt: t.Optional[str] = Option(
     metavar="TXT",
     help=r"Description to assign to the import",
 )
-# TODO -c --container - rename level in xfer
+level_opt: t.Optional[ImportLevel] = Option(
+    None,
+    "-l",
+    "--level",
+    metavar="LVL",
+    help="Flywheel container hierarchy level to import files to",
+)
 include_opt: t.List[str] = Option(
     [],
     "-i",
@@ -173,12 +199,14 @@ limit_opt: t.Optional[int] = Option(
     None,
     "--limit",
     metavar="N",
+    callback=limit_callback,
     help="Stop processing after reaching a given file limit",
 )
 fail_fast_opt: t.Optional[str] = Option(
     None,
     "--fail-fast",
     metavar="N[%]",
+    callback=fail_fast_callback,
     help="Stop processing after reaching a failure threshold",
 )
 missing_meta_opt: MissingMeta = Option(
@@ -222,7 +250,7 @@ def run(  # noqa: PLR0913
     storage: str = storage_opt,
     label: t.Optional[str] = label_opt,
     description: t.Optional[str] = description_opt,
-    # TODO -c --container - rename level in xfer
+    level: t.Optional[ImportLevel] = level_opt,
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
     type: t.Optional[str] = type_opt,
@@ -252,11 +280,12 @@ def run(  # noqa: PLR0913
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
     """
     wait = True if wait is None else wait  # default wait on run
-    import_payload = get_import_payload(
+    payload = get_import_payload(
         project=project,
         storage=storage,
         label=label,
         description=description,
+        level=level,
         include=include,
         exclude=exclude,
         type=type,
@@ -273,7 +302,11 @@ def run(  # noqa: PLR0913
         storage_override=storage_override,
         uid_scope=uid_scope,
     )
-    imp = get_state().fw.post("/xfer/imports", json=import_payload)
+    try:
+        imp = get_state().fw.post("/xfer/imports", json=payload)
+    except ClientError as exc:
+        payload = rules_backward_compat(exc, payload)
+        imp = get_state().fw.post("/xfer/imports", json=payload)
     get(imp["_id"], tree=tree, wait=wait, output=output)
 
 
@@ -453,7 +486,7 @@ def create_schedule(  # noqa: PLR0913
     storage: str = storage_opt,
     label: t.Optional[str] = label_opt,
     description: t.Optional[str] = description_opt,
-    # TODO -c --container - rename level in xfer
+    level: t.Optional[ImportLevel] = level_opt,
     include: t.List[str] = include_opt,
     exclude: t.List[str] = exclude_opt,
     type: t.Optional[str] = type_opt,
@@ -482,6 +515,7 @@ def create_schedule(  # noqa: PLR0913
         storage=storage,
         label=label,
         description=description,
+        level=level,
         include=include,
         exclude=exclude,
         type=type,
@@ -499,7 +533,11 @@ def create_schedule(  # noqa: PLR0913
         uid_scope=uid_scope,
     )
     operation["type"] = "import"
-    schedules.create_schedule(cron, start, end, operation, output)
+    try:
+        schedules.create_schedule(cron, start, end, operation, output)
+    except ClientError as exc:
+        operation = rules_backward_compat(exc, operation)
+        schedules.create_schedule(cron, start, end, operation, output)
 
 
 def get_schedule(
@@ -558,6 +596,13 @@ def cancel_schedule(
 # MODELS
 
 
+def get_default_label():
+    """Get default import label."""
+    timestamp = datetime.now(tz=UTC).strftime("%m/%d/%Y %H:%M:%S")
+    # TODO brainstorm session w/ PO to design default labels
+    return f"Import via CLI from {timestamp}"
+
+
 class Refs(BaseModel):
     """Import references."""
 
@@ -568,13 +613,13 @@ class Refs(BaseModel):
 class ImportCreate(BaseModel):
     """Import create / POST payload schema."""
 
-    label: str
-    description: t.Optional[str]
+    label: str = Field(default_factory=get_default_label)
+    description: t.Optional[str] = None
     refs: Refs
     dry_run: bool
-    limit: t.Optional[int]
+    limit: t.Optional[int] = None
     fail_fast: t.Optional[str] = None
-    rules: t.List[ImportRule]
+    rules: t.Optional[t.List[ImportRule]] = None
     conflict_strategy: t.Optional[ConflictStrategy] = None
     missing_meta: t.Optional[MissingMeta] = None
     storage_override: t.Optional[StorageConfigOverride] = Field(
@@ -604,86 +649,33 @@ def get_import(import_id: str, **params) -> AttrDict:
         raise Error(exc.json()["message"]) from None
 
 
-def get_import_payload(  # noqa: PLR0913
-    project: str,
-    storage: str,
-    label: t.Optional[str],
-    description: t.Optional[str],
-    include: t.List[str],
-    exclude: t.List[str],
-    type: t.Optional[str],
-    zip: t.Optional[bool],
-    mappings: t.List[str],
-    defaults: t.List[str],
-    overrides: t.List[str],
-    rules: t.List[str],
-    conflict_strategy: t.Optional[ConflictStrategy],
-    dry_run: bool,
-    limit: t.Optional[int],
-    fail_fast: t.Optional[str],
-    missing_meta: MissingMeta,
-    storage_override: t.Optional[str],
-    uid_scope: t.Optional[UIDScope],
-) -> dict:
+def get_import_payload(project: str, storage: str, **kwargs) -> dict:
     """Return ImportCreate model instance."""
-    if limit is not None and limit <= 0:
-        # TODO consider requiring>0/ignoring=0 via model (if given)
-        raise Error("Positive integer expected for --limit")  # pragma: no cover
-    if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
-        raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
-    try:
-        storage_type = storages.get_storage(storage)["config"]["type"]
-    except ClientError as exc:  # pragma: no cover
-        msg = exc.response.json()["message"]
-        if msg.startswith("imports_manage or exports_manage"):
-            new_msg = msg.replace("imports_manage or exports_manage", "imports_manage")
-            raise Error(new_msg) from None
-        raise
+    storage_type = storages.get_storage(storage)["config"]["type"]
     override_dict: t.Optional[dict] = None
-    if storage_override:
+    if storage_override := kwargs.pop("storage_override", None):
         override_dict = utils.load_storage_override(storage_type, storage_override)
-    if not label:
-        timestamp = datetime.now(tz=UTC).strftime("%m/%d/%Y %H:%M:%S")
-        # TODO brainstorm session w/ PO to design default labels
-        label = f"Import via CLI from {timestamp}"
     first_rule = {
-        "include": include,
-        "exclude": exclude,
-        "type": type,
-        "zip": zip,
-        "mappings": mappings,
-        "defaults": defaults,
-        "overrides": overrides,
+        "level": kwargs.pop("level", None),
+        "include": kwargs.pop("include", []),
+        "exclude": kwargs.pop("exclude", []),
+        "type": kwargs.pop("type", None),
+        "zip": kwargs.pop("zip", None),
+        "mappings": kwargs.pop("mappings", []),
+        "defaults": kwargs.pop("defaults", []),
+        "overrides": kwargs.pop("overrides", []),
     }
-    rule_dicts = [utils.load_model(ImportRule, rule) for rule in rules]
-    rule_dicts.insert(0, first_rule)
+    rules = [utils.load_model(ImportRule, rule) for rule in kwargs.pop("rules", [])]
+    if first_rule := {k: v for k, v in first_rule.items() if v}:
+        rules.insert(0, first_rule)
     imp = ImportCreate(
-        label=label,
-        description=description,
         refs={"project": project_id, "storage": storage},
-        rules=rule_dicts,
-        dry_run=dry_run,
-        limit=limit,
-        fail_fast=fail_fast,
-        conflict_strategy=conflict_strategy,
+        rules=rules or None,
         storage_override=override_dict,
-        uid_scope=uid_scope,
-        # NOTE only pass non-default value for backwards-compatibility
-        **{} if missing_meta == "fail" else {"missing_meta": missing_meta},
+        **{k: v for k, v in kwargs.items() if v is not None},
     )
-    # NOTE fill overwrite_existing for backwards-compat (new cli, old site)
-    payload = imp.model_dump(mode="json", exclude_none=True)
-    conflict_strategy = payload.get("conflict_strategy")
-    overwrite_existing_compat = {
-        "skip": "never",
-        "update": "auto",
-        "force_update": "always",
-        "review": "never",  # new strategy, safety fallback
-        None: "never",  # changed to safer default, effective w/ cli update
-    }
-    payload["overwrite_existing"] = overwrite_existing_compat[conflict_strategy]
-    return payload
+    return imp.model_dump(mode="json", exclude_none=True)
 
 
 def is_final(status: t.Optional[str]) -> bool:
@@ -716,7 +708,7 @@ def show_import_progress(
             yield from format_lines(progress)
 
     group = Group(*render(progress))
-    with Live(group, refresh_per_second=20, console=console) as live:
+    with Live(group, refresh_per_second=10, console=console) as live:
         while wait and not is_final(progress.get("status")):  # pragma: no cover
             time.sleep(1)
             progress = next(progress_stream)
@@ -1034,3 +1026,14 @@ class Node(dict):  # pragma: no cover
         for _, value in sorted(self.items()):
             value.tree(node)
         return node
+
+
+def rules_backward_compat(exc: ClientError, payload: dict) -> dict:
+    """Rules backward compat to work with xfer where at least one rule is required."""
+    if exc.status_code == 422:
+        msg = exc.response.json()["message"]
+        if re.search(r"rules.*at least 1 item", msg):
+            log.debug("Fallback to single, empty rule", exc_info=exc)
+            payload["rules"] = [{}]
+            return payload
+    raise exc  # pragma: no cover

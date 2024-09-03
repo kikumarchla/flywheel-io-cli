@@ -169,25 +169,39 @@ def api(api):
 
 
 def test_run_import_with_invalid_project(cli):
-    result = cli.run(f"import run -p prj -s {S_ID} -m {META}")
+    result = cli.run(f"import run -pprj -s{S_ID} -m{META}")
     assert result.exit_code == 1
     assert "Error: Invalid project path/id" in result.stderr
 
 
 def test_run_import_with_invalid_project_not_exists(cli):
-    result = cli.run(f"import run -p {ID_0} -s {S_ID} -m {META}")
+    result = cli.run(f"import run -p{ID_0} -s{S_ID} -m{META}")
     assert result.exit_code == 1
     assert "Error: Could not find project" in result.stderr
 
 
 def test_run_import_with_invalid_storage(cli):
-    result = cli.run(f"import run -p {P_ID} -s foo -m {META}")
+    result = cli.run(f"import run -p{P_ID} -sfoo -m{META}")
     assert result.exit_code == 1
     assert "Error: Invalid storage id" in result.stderr
 
 
+def test_run_import_with_invalid_level(cli):
+    result = cli.run(f"import run -p{P_ID} -s{S_ID} -m{META} --limit=-1")
+    assert result.exit_code == 2
+    expected = "Error: Invalid value for '--limit': Positive integer expected"
+    assert expected in result.stderr
+
+
+def test_run_import_with_invalid_fail_fast(cli):
+    result = cli.run(f"import run -p{P_ID} -s{S_ID} -m{META} --fail-fast=-1")
+    assert result.exit_code == 2
+    expected = "Error: Invalid value for '--fail-fast': Invalid number/percent"
+    assert expected in result.stderr
+
+
 def test_run_import_with_defaults(cli, api, import_post):
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META} --no-wait")
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait")
     assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
     assert result.stdout == (
@@ -198,6 +212,23 @@ def test_run_import_with_defaults(cli, api, import_post):
         "Processed          2 files        10B\n"
         "Success            2 files        10B"
     )
+
+
+# pre FLYW-24304 backward compat
+def test_run_import_with_defaults_compat(cli, api, import_post):
+    def post_import():
+        payload = api.request.get_json()
+        if not len(payload.get("rules", [])):
+            err_msg = "List should have at least 1 item after validation, not 0"
+            return {"message": f"'loc': ('body', 'rules'), 'msg': '{err_msg}'"}, 422
+        return IMP, 200
+
+    api.add_callback("/xfer/imports", post_import, methods=["POST"])
+
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait")
+    assert result.exit_code == 0
+    import_post["rules"] = [{}]
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
 def test_run_import_with_storage_override(cli, api, import_post):
@@ -215,15 +246,14 @@ def test_run_import_with_conflict_strategy(cli, api, import_post):
     assert result.exit_code == 0
     payload = api.request_map["POST /xfer/imports"].json
     assert_like(import_post, payload)
-    assert payload["overwrite_existing"] == "auto"  # compat
+    assert payload["conflict_strategy"] == "update"
 
 
 def test_run_import_with_dicom_mappings(cli, api, import_post):
     cmd = f"import run -p{P_ID} -s{S_ID} --no-wait -tdicom -mPatientName=sub"
-    import_post["rules"][0] = {
-        "type": "dicom",
-        "mappings": [["{PatientName}", "{subject.label}"]],
-    }
+    import_post["rules"] = [
+        {"type": "dicom", "mappings": [["{PatientName}", "{subject.label}"]]},
+    ]
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
@@ -260,7 +290,7 @@ def test_run_import_with_failure(cli, api):
 
 def test_run_import_with_invalid_yaml(cli, api, import_post):
     rule = 'include:["path=~a"],mappings:["{path}={sub}"],type:x,zip:true'
-    import_post["rules"].append(
+    import_post.setdefault("rules", []).append(
         {
             "include": ["path=~a"],
             "mappings": [["{path}", "{subject.label}"]],
@@ -461,6 +491,37 @@ def test_import_schedule_create(cli, api):
     )
 
 
+# pre FLYW-24304 backward compat
+def test_import_schedule_create_compat(cli, api, import_post):
+    def post_import():
+        payload = api.request.get_json()
+        if not len(payload["operation"].get("rules", [])):
+            err_msg = "List should have at least 1 item after validation, not 0"
+            return {"message": f"'loc': ('body', 'rules'), 'msg': '{err_msg}'"}, 422
+        return SCHEDULE, 200
+
+    api.add_callback("/xfer/schedules", post_import, methods=["POST"])
+
+    cmd = f"import schedule create -p{P_ID} -s{S_ID} "
+    cmd += "--start 2022-01-01 --end 2022-01-02 --cron '* * * * *'"
+    result = cli.run(cmd)
+
+    assert result.exit_code == 0
+    assert result.stdout.strip() == f"Created schedule with ID {SC_ID}"
+    assert_like(
+        {
+            "start": format_datetime(get_datetime("2022-01-01")),
+            "end": format_datetime(get_datetime("2022-01-02")),
+            "cron": "* * * * *",
+            "operation": {
+                "type": "import",
+                "label": "Scheduled import - created via CLI",
+            },
+        },
+        api.request_map["POST /xfer/schedules"].json,
+    )
+
+
 def test_import_schedule_list(cli, api):
     cmd = "import schedule list"
     result = cli.run(cmd)
@@ -585,5 +646,4 @@ def import_post():
     return {
         "label": re.compile(f"Import via CLI from {DT_RE}"),
         "refs": {"project": P_ID, "storage": S_ID},
-        "rules": [{"level": "acquisition"}],
     }
