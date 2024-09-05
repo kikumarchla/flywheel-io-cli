@@ -1,5 +1,5 @@
-<!-- markdownlint-disable code-block-style -->
 # `fw-beta`
+<!-- markdownlint-disable code-block-style -->
 
 Flywheel CLI (beta) is a Command Line Interface for managing your data and
 site configuration within the

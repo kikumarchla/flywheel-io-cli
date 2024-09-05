@@ -19,8 +19,18 @@ completion_init()
 
 DOCS_URL = "https://flywheel-io.gitlab.io/tools/app/cli"
 
-# TODO rework patching (consider more subclassing) after updating typer
-# or, even better: ditch typer and use argparse w/ custom help formatting
+
+# TODO ditch typer and use argparse w/ custom help formatting for performance
+class FWContext(Context):
+    """Flywheel custom context to support command aliases."""
+
+    def __init__(self, *args, alias_of: Optional[str] = None, **kwargs):
+        """Init with custom ctx settings."""
+        self.alias_of = alias_of
+        super().__init__(*args, **kwargs)
+
+
+Command.context_class = FWContext
 
 
 class FWTyper(typer.Typer):
@@ -36,18 +46,18 @@ class FWTyper(typer.Typer):
         super().__init__(**kwargs)
         self.cmd_names = []
 
-    def add_command(self, cmd, **kwargs):
+    def add_command(self, cmd, alias_of: Optional[str] = None, **kwargs):
         """Add a command (typer/func) with custom ctx settings."""
         ctx = kwargs.get("context_settings", {})
         kwargs["context_settings"] = {**self.fw_ctx, **ctx}
+        if alias_of:
+            kwargs["context_settings"]["alias_of"] = alias_of
         if isinstance(cmd, typer.Typer):
             name = kwargs.setdefault("name", cmd.info.name)
-            cls = partial(FWGroup, alias_of=kwargs.pop("alias_of", None))
-            self.add_typer(cmd, cls=cls, **kwargs)
+            self.add_typer(cmd, cls=FWGroup, **kwargs)
         else:
             name = kwargs.setdefault("name", typer.main.get_command_name(cmd.__name__))
-            cls = partial(FWCommand, alias_of=kwargs.pop("alias_of", None))
-            self.command(cls=cls, **kwargs)(cmd)
+            self.command(cls=FWCommand, **kwargs)(cmd)
 
         assert name, f"Cannot get command name for {cmd}"
         self.cmd_names.append(name)
@@ -58,7 +68,7 @@ def open_docs(ctx: Context, _param: Parameter, docs_option: bool) -> None:
     if not docs_option:
         return
     cmd_parts = ctx.command_path.split(" ")
-    alias_of = ctx.command.alias_of  # type: ignore
+    alias_of = ctx.alias_of  # type: ignore
     if alias_of:  # pragma: no cover
         cmd_parts[-1] = alias_of
     url = f"{DOCS_URL}/{'/'.join(cmd_parts)}"
@@ -83,10 +93,10 @@ doc_opt = Option(
 class CommandMixin(Command):
     """Mixin to add --docs option and alias support."""
 
-    def __init__(self, alias_of: str = None, **kwargs):
-        """Add command alias."""
-        self.alias_of = alias_of
+    def __init__(self, **kwargs):
+        """Disable typer rich markup mode."""
         super().__init__(**kwargs)
+        self.rich_markup_mode = None
 
     def get_params(self, ctx: Context) -> List[Parameter]:
         """Add --docs option to commands of this class."""
@@ -97,21 +107,18 @@ class CommandMixin(Command):
 class FWGroup(CommandMixin, TyperGroup):
     """Group with added --docs option and alias support."""
 
-    def __init__(self, alias_of: str = None, **kwargs):
+    def __init__(self, **kwargs):
         """Hide the command if an alias."""
-        # TODO fix awkward aliasing w/ typer replacement/upgrade
-        # current usage: add_command(cmd, name='list', alias_of='ls')
-        # where list is displayed in help texts, and ls is the alias
-        if alias_of:
+        if kwargs.get("context_settings", {}).get("alias_of"):
             kwargs["hidden"] = True
-        super().__init__(alias_of=alias_of, **kwargs)
+        super().__init__(**kwargs)
 
     def get_command(self, ctx: Context, cmd_name: str) -> Optional[Command]:
         """Get command by alias if not found."""
         if cmd := self.commands.get(cmd_name):
             return cmd
         for cmd in self.commands.values():
-            if getattr(cmd, "alias_of", None) == cmd_name:
+            if cmd.context_settings.get("alias_of") == cmd_name:
                 return cmd
         return None
 

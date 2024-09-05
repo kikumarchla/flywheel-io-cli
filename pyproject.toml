@@ -21,9 +21,8 @@ jinja2 = "^3.0.3"
 pydantic = "^2.4.2"
 pyyaml = ">=5.4.1"
 rich = ">=12.2.0"
-shellingham = "1.5.0.post1"  # pin for now since 1.5.1 bug
-# TODO revisit typer/click patches and move to typer>=0.6
-typer = {version = "0.4.2", extras = ["all"]}
+shellingham = "^1.5.0"
+typer = {version = "^0", extras = ["all"]}
 typing-extensions = "^4.0.0"
 
 [tool.poetry.group.dev.dependencies]
