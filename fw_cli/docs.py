@@ -140,7 +140,7 @@ def walk_commands(
         for sub_cmd_name in group.list_commands(ctx):
             sub_cmd = group.get_command(ctx, sub_cmd_name)
             assert sub_cmd
-            if sub_cmd.alias_of:  # type: ignore
+            if sub_cmd.context_settings.get("alias_of"):
                 continue
             yield from walk_commands(
                 sub_cmd, ctx=ctx, prefix=full_cmd_name, hidden=hidden or sub_cmd.hidden
