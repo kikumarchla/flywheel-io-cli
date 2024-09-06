@@ -3,6 +3,7 @@
 import enum
 import gzip
 import math
+import re
 import shutil
 import time
 import typing as t
@@ -21,13 +22,22 @@ from rich.live import Live
 from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
-from typer import Argument, Option
+from typer import Argument, BadParameter, Context, Option
 
 from ... import styles as s
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
+
+
+def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
+    """Validate fail-fast."""
+    if ctx.resilient_parsing:  # pragma: no cover
+        return value
+    if value is not None and not re.match(r"[1-9]\d*%?", value):
+        raise BadParameter("Invalid number/percent")
+    return value
 
 
 class UnzipPath(enum.StrEnum):
@@ -65,6 +75,7 @@ class ExportCreate(BaseModel):
     delete_extra: bool
     dry_run: bool
     limit: t.Optional[int]
+    fail_fast: t.Optional[str]
     ignore_conflicts: bool
     storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
 
@@ -190,6 +201,14 @@ limit_opt: t.Optional[int] = Option(
     help=f"Process max {s.cyan('N')} files and skip the rest",
 )
 
+fail_fast_opt: t.Optional[str] = Option(
+    None,
+    "--fail-fast",
+    metavar="N[%]",
+    callback=fail_fast_callback,
+    help="Stop processing after reaching a failure threshold",
+)
+
 wait_opt = Option(
     None,
     "--wait/--no-wait",
@@ -231,6 +250,7 @@ def get_export_payload(  # noqa: PLR0913
     delete_extra: bool,
     dry_run: bool,
     limit: t.Optional[int],
+    fail_fast: t.Optional[str],
     ignore_conflicts: bool,
     storage_override: t.Optional[str],
 ) -> dict:
@@ -238,9 +258,6 @@ def get_export_payload(  # noqa: PLR0913
     if limit is not None and limit <= 0:
         # TODO consider requiring>0/ignoring=0 via model (if given)
         raise Error("Positive integer expected for --limit")  # pragma: no cover
-    # TODO implement fail_fast for exports
-    # if fail_fast and not re.match(r"[1-9]\d*%?", fail_fast):
-    #     raise Error("Invalid number/percent for --fail-fast")  # pragma: no cover
     project_id = utils.lookup_project_id(project)
     try:
         storage_type = storages.get_storage(storage)["config"]["type"]
@@ -276,6 +293,7 @@ def get_export_payload(  # noqa: PLR0913
         delete_extra=delete_extra,
         dry_run=dry_run,
         limit=limit,
+        fail_fast=fail_fast,
         ignore_conflicts=ignore_conflicts,
         storage_override=override_dict,
     )
@@ -299,6 +317,7 @@ def run(  # noqa: PLR0913
     delete_extra: bool = delete_extra_opt,
     dry_run: bool = dry_run_opt,
     limit: t.Optional[int] = limit_opt,
+    fail_fast: t.Optional[str] = fail_fast_opt,
     ignore_conflicts: bool = ignore_conflicts_opt,
     storage_override: t.Optional[str] = storage_override_opt,
     wait: bool = wait_opt,
@@ -330,6 +349,7 @@ def run(  # noqa: PLR0913
         delete_extra=delete_extra,
         dry_run=dry_run,
         limit=limit,
+        fail_fast=fail_fast,
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
     )
@@ -510,6 +530,7 @@ def create_schedule(  # noqa: PLR0913
     delete_extra: bool = delete_extra_opt,
     dry_run: bool = dry_run_opt,
     limit: t.Optional[int] = limit_opt,
+    fail_fast: t.Optional[str] = fail_fast_opt,
     ignore_conflicts: bool = ignore_conflicts_opt,
     storage_override: t.Optional[str] = storage_override_opt,
     cron: t.Optional[str] = schedules.cron_opt,
@@ -537,6 +558,7 @@ def create_schedule(  # noqa: PLR0913
         delete_extra=delete_extra,
         dry_run=dry_run,
         limit=limit,
+        fail_fast=fail_fast,
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
     )

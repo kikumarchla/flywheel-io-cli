@@ -473,6 +473,13 @@ def test_export_schedule_cancel_raises_w_invalid_op_type(cli, api):
     assert "Unexpected schedule operation type" in result.stderr
 
 
+def test_export_with_invalid_fail_fast(cli):
+    result = cli.run(f"export run -p {P_ID} -s storage --fail-fast invalid")
+    assert result.exit_code == 2
+    expected = "Error: Invalid value for '--fail-fast': Invalid number/percent"
+    assert expected in result.stderr
+
+
 def expected_output(stats):
     stats = attrify(stats)
     id_line_parts = [f"Export {ID_0}"]
