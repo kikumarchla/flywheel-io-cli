@@ -37,6 +37,7 @@ imp_cmd.add_command(imports.rerun)
 
 exp_cmd = FWTyper(name="export", help=exports.__doc__)
 exp_cmd.add_command(exports.run)
+exp_cmd.add_command(exp_schedule)
 exp_cmd.add_command(exp_schedule, name="schedules", alias_of="schedule")
 exp_cmd.add_command(exports.get)
 exp_cmd.add_command(exports.list_, name="list", alias_of="ls")
