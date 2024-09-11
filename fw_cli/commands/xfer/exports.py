@@ -355,6 +355,9 @@ def run(  # noqa: PLR0913
     )
     wait = True if wait is None else wait  # default wait on run
     exp = get_state().fw.post("/xfer/exports", json=export_payload)
+    if not wait:
+        utils.print_op_started(output, "Export", exp)
+        return
     get(exp["_id"], wait=wait, logs=None, output=output)
 
 
