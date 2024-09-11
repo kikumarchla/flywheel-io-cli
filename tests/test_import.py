@@ -204,14 +204,23 @@ def test_run_import_with_defaults(cli, api, import_post):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait")
     assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
-    assert result.stdout == (
-        "Import 000000000000000000000003   running  10s - processing ...\n"
-        "Storage s3://bucket\n"
-        "Project fw://group/Project\n"
-        "Discovered         4 files        20B\n"
-        "Processed          2 files        10B\n"
-        "Success            2 files        10B"
-    )
+    assert result.stdout == "Import 000000000000000000000003 started\n"
+
+
+def test_run_import_yaml(cli, api, import_post):
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait --output yaml")
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
+    assert result.exit_code == 0
+    assert result.stdout[0] != "{"
+    assert_like(IMP, yaml.safe_load(result.stdout))
+
+
+def test_run_import_json(cli, api, import_post):
+    result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait --output json")
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
+    assert result.exit_code == 0
+    assert result.stdout[0] == "{"
+    assert_like(IMP, json.loads(result.stdout))
 
 
 # pre FLYW-24304 backward compat

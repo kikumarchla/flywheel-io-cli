@@ -307,6 +307,10 @@ def run(  # noqa: PLR0913
     except ClientError as exc:
         payload = rules_backward_compat(exc, payload)
         imp = get_state().fw.post("/xfer/imports", json=payload)
+    if not wait:
+        utils.print_op_started(output, "Import", imp)
+        return
+
     get(imp["_id"], tree=tree, wait=wait, output=output)
 
 

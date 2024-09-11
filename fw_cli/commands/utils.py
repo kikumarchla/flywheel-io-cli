@@ -29,7 +29,7 @@ from typer import Option, echo_via_pager
 
 from ..exceptions import Error
 from ..state import get_state
-from ..styles import cyan, to_ansi
+from ..styles import cyan, status, to_ansi
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
@@ -244,6 +244,21 @@ def autopager(
         rprint("".join(head).rstrip())
     else:
         echo_via_pager(map(to_ansi, chain(head, text)))
+
+
+def print_op_started(output: OutputFormat, op_type: str, op: dict):
+    """Print the id of the started operation."""
+    if output == OutputFormat.text:
+        id_line = Text.assemble(
+            (op_type.title(), "bold"),
+            (f" {op['_id']}", "cyan"),
+            f" {status('started')}",
+        )
+        autopager(id_line)
+    elif output == OutputFormat.yaml:
+        autopager(format_yaml(op))
+    else:
+        autopager(format_json(op))
 
 
 def collapse_path(path: Path) -> str:

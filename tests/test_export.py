@@ -98,15 +98,40 @@ EXPORT_CMD = f"export run -p {P_ID} -s {S_ID} --no-wait"
 def test_export_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
+    assert result.stdout == "Export 000000000000000000000003 started\n"
+    assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
+
+
+def test_export_with_wait(cli, api):
+    stats = copy.deepcopy(STATS)
+    stats["status"] = "success"
+    api.add_response(f"/xfer/exports/{E_ID}/stats", stats)
+    result = cli.run(EXPORT_CMD + " --wait")
+    assert result.exit_code == 0
     assert result.stdout == (
-        "Export 000000000000000000000003   running  10s\n"
+        "Export 000000000000000000000003   success  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50% 10B/s\n"
         "Total               2 files        10B\n"
         "Processed            1 file         5B\n"
         "Transferred          1 file         5B"
     )
     assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
+
+
+def test_run_export_yaml(cli, api):
+    result = cli.run(EXPORT_CMD + " --no-wait --output yaml")
+    assert result.exit_code == 0
+    assert result.stdout[0] != "{"
+    assert_like(EXP, yaml.safe_load(result.stdout))
+
+
+def test_run_export_json(cli, api):
+    result = cli.run(EXPORT_CMD + " --no-wait --output json")
+    assert result.exit_code == 0
+    assert result.stdout[0] == "{"
+    assert_like(EXP, json.loads(result.stdout))
 
 
 def test_export_with_include_exclude(cli, api):
@@ -137,14 +162,7 @@ def test_export_with_project_path(cli, api):
     api.add_response("/api/lookup", lookup_resp, method="POST")
     result = cli.run(f"export run -p grp/prj -s {S_ID} --no-wait")
     assert result.exit_code == 0
-    assert result.stdout == (
-        "Export 000000000000000000000003   running  10s\n"
-        "Project fw://grp/prj\n"
-        "Storage s3://bucket\n"
-        "Total               2 files        10B\n"
-        "Processed            1 file         5B\n"
-        "Transferred          1 file         5B"
-    )
+    assert result.stdout == "Export 000000000000000000000003 started\n"
 
 
 def test_export_get(cli):
