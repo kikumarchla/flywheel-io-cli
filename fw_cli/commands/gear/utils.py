@@ -183,7 +183,7 @@ def download_gear(
         client.pull(gear_image)
         client.tag(gear_image, tag)
     else:
-        sp.run(["docker", "import", rootfs_url, tag])  # noqa: PLW1510
+        run_cmd(["docker", "import", rootfs_url, tag])
 
     im = client.inspect(tag)
     print_gear(f"Local image tagged as: \n\t{im.get('RepoTags','')}")  # type: ignore
@@ -477,3 +477,10 @@ download_columns = (
     TimeRemainingColumn(table_column=Column(header="Remaining")),
 )
 default_progress_bar = ProgressWithHeader(*download_columns, refresh_per_second=10)
+
+
+def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
+    """Run a command (safe, non shell)."""
+    kwargs.setdefault("check", True)
+    assert not kwargs.get("shell"), "Do not use shell=True"
+    return sp.run(cmd, **kwargs)  # noqa: PLW1510

@@ -186,7 +186,8 @@ def test_download_import(cli, api, tmp_path, mocker):
     assert (tmp_path / "test-gear_0.1.0/manifest.json").is_file()
     assert res.exit_code == 0
     sp_run.assert_called_with(
-        ["docker", "import", "https://notdocker", f"{api.addr}/test-gear:0.1.0"]
+        ["docker", "import", "https://notdocker", f"{api.addr}/test-gear:0.1.0"],
+        check=True,
     )
 
 

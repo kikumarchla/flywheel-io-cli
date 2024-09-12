@@ -33,7 +33,12 @@ def update(
     if os.getenv("FW_CLI_INSTALL_DIR"):
         # installed via the recommended script which sets the install dir
         rprint(f"Updating CLI to {version} using install.sh")
-        raise Exit(subprocess.call(f"curl {install_sh} | bash", shell=True))
+        curl, bash = ["curl", install_sh], ["bash"]
+        process_curl = subprocess.Popen(curl, stdout=subprocess.PIPE)
+        process_wc = subprocess.Popen(bash, stdin=process_curl.stdout)
+        process_curl.stdout.close()
+        process_wc.communicate()
+        return Exit(process_wc.returncode)
 
     # TODO consistently rename and enable pypi publishing (git=pypi=docker=fw-cli)
     # TODO uncomment this section when pypi publishing is enabled
