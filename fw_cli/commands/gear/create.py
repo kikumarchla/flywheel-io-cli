@@ -6,7 +6,7 @@ import json
 import logging
 import re
 import shutil
-import subprocess
+import subprocess as sp
 import textwrap
 import typing as t
 from pathlib import Path
@@ -18,7 +18,7 @@ from rich.prompt import Prompt
 
 from ...exceptions import Error
 from ...styles import cyan, green, yellow
-from .utils import GearCategory, StrEnum
+from .utils import GearCategory, StrEnum, run_cmd
 
 log = logging.getLogger(__name__)
 
@@ -54,23 +54,23 @@ LABEL_RE = re.compile(r"^[a-zA-Z0-9\- ]{1,100}$")
 def have_git() -> bool:
     """Helper function to see if git is available."""
     try:
-        subprocess.check_output(["which", "git"])
+        run_cmd(["which", "git"], check=True)
         return True
-    except subprocess.CalledProcessError:  # pragma: no cover
+    except sp.CalledProcessError:  # pragma: no cover
         return False
 
 
 def get_author() -> str:
     """Helper function to get author string from git if available."""
     default = "Firstname Lastname <email@example.com>"
-    name = b""
-    email = b""
+    name, email = b"", b""
     if not have_git():
         return default
     try:
-        name = subprocess.check_output(["git", "config", "--get", "user.name"])
-        email = subprocess.check_output(["git", "config", "--get", "user.email"])
-    except subprocess.CalledProcessError:
+        run_cmd = sp.check_output
+        name = run_cmd(["git", "config", "--get", "user.name"])
+        email = run_cmd(["git", "config", "--get", "user.email"])
+    except sp.CalledProcessError:
         log.debug("Couldn't get author name or email.", exc_info=True)
     res = ""
     if name and email:
@@ -280,27 +280,18 @@ def git_template(
     """Handler for flywheel_poetry template."""
     if not have_git():
         raise Error("Cannot use this template without `git` installed.")
-    if (directory / "templates").exists():
+    tmpl_dir = directory / "templates"
+    if tmpl_dir.exists():
         raise Error(f"Destination {directory} already contains template folder.")
     add_branch: list[str] = []
     if branch:
         add_branch = ["--branch", branch]
-    cmd: list[str] = [
-        "git",
-        "clone",
-        "--depth",
-        "1",
-        *add_branch,
-        f"https://gitlab.com/{proj_path}",
-        str(directory / "templates"),
-    ]
+    url = f"https://gitlab.com/{proj_path}"
+    clone_cmd = ["git", "clone", "--depth", "1", *add_branch, url, str(tmpl_dir)]
     try:
-        subprocess.check_output(cmd)
-        # Remove origin
-        subprocess.check_output(
-            ["git", "remote", "remove", "origin"], cwd=str(directory / "templates")
-        )
-    except subprocess.CalledProcessError as exc:
+        run_cmd(clone_cmd)
+        run_cmd(["git", "remote", "remove", "origin"], cwd=str(tmpl_dir))
+    except sp.CalledProcessError as exc:
         raise Error(f"Could not clone repository: ({exc})") from exc
     render_files: dict[str, str] = {
         "pyproject.toml": "pyproject.toml",
@@ -308,12 +299,12 @@ def git_template(
         "Dockerfile": "Dockerfile",
         "README.md": "README.md",
     }
-    for item in (directory / "templates").glob("*"):
+    for item in tmpl_dir.glob("*"):
         if item.name in render_files:
             continue
         shutil.move(item, directory)
     env = Environment(
-        loader=FileSystemLoader(searchpath=(directory / "templates")),
+        loader=FileSystemLoader(searchpath=tmpl_dir),
         autoescape=select_autoescape(),
     )
     gear_package = manifest["name"].replace("-", "_")
@@ -331,10 +322,9 @@ def git_template(
     with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
         json.dump(manifest, fp, indent=2)
     shutil.move(directory / "fw_gear_skeleton", directory / f"fw_gear_{gear_package}")
-    shutil.rmtree(directory / "templates")
-    rprint(
-        green(
-            "Successfully initialized template repo, use `git remote add origin "
-            "<url>` to link to existing remote repository."
-        )
+    shutil.rmtree(tmpl_dir)
+    msg = (
+        "Successfully initialized template repo, use `git remote add origin "
+        "<url>` to link to existing remote repository."
     )
+    rprint(green(msg))

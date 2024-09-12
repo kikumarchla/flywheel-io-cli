@@ -115,14 +115,14 @@ def test_author(name, email, out, mocker):
             return name
         return email
 
-    sp = mocker.patch("fw_cli.commands.gear.create.subprocess.check_output")
+    sp = mocker.patch("fw_cli.commands.gear.create.sp.check_output")
     sp.side_effect = _git
     res = get_author()
     assert res == out
 
 
 def test_author_git_config_raises(mocker):
-    sp = mocker.patch("fw_cli.commands.gear.create.subprocess.check_output")
+    sp = mocker.patch("fw_cli.commands.gear.create.sp.check_output")
     sp.side_effect = subprocess.CalledProcessError(returncode=1, cmd="git")
     res = get_author()
     assert res == "Firstname Lastname <email@example.com>"
@@ -189,7 +189,7 @@ def test_git_template_dir_exists(tmp_path, create_args, cli):
 
 
 def test_git_template_git_error(tmp_path, create_args, cli, mocker):
-    sp = mocker.patch("fw_cli.commands.gear.create.subprocess.check_output")
+    sp = mocker.patch("fw_cli.commands.gear.create.run_cmd")
 
     def conditional_error(args):
         if args[0] == "git":
