@@ -54,7 +54,7 @@ LABEL_RE = re.compile(r"^[a-zA-Z0-9\- ]{1,100}$")
 def have_git() -> bool:
     """Helper function to see if git is available."""
     try:
-        run_cmd(["which", "git"], check=True)
+        run_cmd(["which", "git"], check=True, capture_output=True)
         return True
     except sp.CalledProcessError:  # pragma: no cover
         return False
