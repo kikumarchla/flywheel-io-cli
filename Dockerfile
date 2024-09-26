@@ -5,15 +5,18 @@ RUN apk --no-cache add bash-completion; \
     echo ". /usr/share/bash-completion/bash_completion" >>~/.bashrc; \
     rm -rf /var/lib/apt/lists/*
 COPY requirements.txt ./
-RUN uv pip install --no-cache --system -r requirements.txt
-COPY . .
+RUN uv pip install -r requirements.txt
 
 FROM base as dev
 COPY requirements-dev.txt ./
-RUN uv pip install  --no-cache --system --no-deps -r requirements-dev.txt
+RUN uv pip install -r requirements-dev.txt
+COPY . .
+RUN uv pip install --no-deps -e.
 
 FROM base as prod
-RUN uv pip install --no-cache --system --no-deps -e .; \
+COPY --from=build /venv /venv
+COPY . .
+RUN uv pip install --no-deps -e .; \
     fw-beta --completion >/etc/bash_completion.d/fw-beta
 ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
 USER flywheel
