@@ -211,9 +211,11 @@ class ContainerClient(ABC):  # pragma: no cover
         if not im:
             return ""
         t_domain, t_name, _ = parse_image_name(target)
+        log.debug("Image: %s", im)
         for it in im.get("RepoDigests", []):
             domain, name, digest = parse_repo_digest(it)
             if domain == t_domain and name == t_name:
+                log.debug("Found digest %s", digest)
                 return digest
         return ""
 
