@@ -14,7 +14,7 @@ COPY . .
 RUN uv pip install --no-deps -e.
 
 FROM base as prod
-COPY --from=build /venv /venv
+COPY --from=base /venv /venv
 COPY . .
 RUN uv pip install --no-deps -e .; \
     fw-beta --completion >/etc/bash_completion.d/fw-beta
