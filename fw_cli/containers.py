@@ -85,6 +85,38 @@ def get_container_client():
     raise NotImplementedError(f"Container Client: '{c_client}' not implemented")
 
 
+def get_remote_digest(
+    domain: str, username: str, key: str, image: str, version: str
+) -> str:
+    """Parse docker digest from remote registry."""
+    # Need to fallback to repository v2 api to get the digest from the headers.
+    import requests
+    from requests.auth import HTTPBasicAuth
+
+    auth = HTTPBasicAuth(username, key)
+    resp = requests.get(
+        f"{domain}/auth",
+        auth=auth,
+        params={
+            "service": "Flywheel",
+            "scope": f"repository:{image}:pull",
+            "account": username,
+        },
+    )
+    token = resp.json().get("token")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": [
+            "application/vnd.docker.distribution.manifest.v2+json",
+            "application/vnd.oci.image.manifest.v1+json",
+            "application/vnd.oci.image.index.v1+json",
+        ],
+    }
+    resp = requests.get(f"{domain}/v2/{image}/manifests/{version}", headers=headers)
+    digest = resp.headers.get("Docker-Content-Digest")
+    return digest
+
+
 class ContainerClient(ABC):  # pragma: no cover
     """Generic client supporting multiple frontends."""
 
@@ -290,6 +322,28 @@ class PodmanClient(ContainerClient):
         if debug:
             c.extend(["--log-level", "debug"])
         return c
+
+    def push(self, target: str) -> t.Optional[str]:
+        """Push an image to a remote repository.
+
+        Args:
+            target: Target image
+
+        Returns:
+            Image digest if found.
+        """
+        self.login()
+        cmdline = [*self.cmd(), "push", target, "--format", "docker"]
+        run(cmdline)
+        im = self.inspect(target)
+        if not im:
+            return ""
+        t_domain, t_name, _ = parse_image_name(target)
+        for it in im.get("RepoDigests", []):
+            domain, name, digest = parse_repo_digest(it)
+            if domain == t_domain and name == t_name:
+                return digest
+        return ""
 
     def build(  # noqa: PLR0913
         self,
