@@ -110,7 +110,7 @@ def get_remote_digest(
             "application/vnd.docker.distribution.manifest.v2+json",
             "application/vnd.oci.image.manifest.v1+json",
             "application/vnd.oci.image.index.v1+json",
-        ]
+        ],
     }
     resp = requests.get(f"{domain}/v2/{image}/manifests/{version}", headers=headers)
     digest = resp.headers.get("Docker-Content-Digest")
