@@ -93,6 +93,9 @@ def pull_config(client: FWClient, job: Any, root_dir: Path) -> Manifest:
     gear = dict(client.get(f"/api/gears/{job.gear_id}").gear)  # type: ignore
     attempt_to_correct_manifest(gear)
 
+    # GEAR-3593: populate config.job with job id
+    job["config"]["job"] = job["id"]
+
     # Dump to config file
     config_file = Path(root_dir) / "config.json"
     manifest_file = Path(root_dir) / "manifest.json"
