@@ -40,9 +40,13 @@ PLATFORM_WHEEL  := macosx_11_0_arm64
 else ifeq ($(PLATFORM),windows-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-shared-pgo-full
 PLATFORM_WHEEL := win_amd64
+CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).zip
+PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).zip
 else ifeq ($(PLATFORM),windows-i686)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*i686-pc-windows-msvc-shared-pgo-full
 PLATFORM_WHEEL := win_amd64
+CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).zip
+PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).zip
 endif
 
 ## Create all-platform dist/ folder
@@ -86,7 +90,13 @@ $(PYTHON_ARCHIVE):
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
 		find . -type f -name '*.py' -delete
 	rm -rf $(PYTHON_BUILD_DIR)/python/install/share
+ifeq ($(PLATFORM),windows-x86_64)
+	zip $(PYTHON_ARCHIVE) $(PYTHON_BUILD_DIR)/python/install/*
+else ifeq ($(PLATFORM),windows-i686)
+	zip $(PYTHON_ARCHIVE) $(PYTHON_BUILD_DIR)/python/install/*
+else
 	tar cJf $(PYTHON_ARCHIVE) --sort=name -C $(PYTHON_BUILD_DIR)/python/install .
+endif
 
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
@@ -103,7 +113,14 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
 		find . -type f -name '*.py' -delete
 	cp PYTHON_VERSION $(CLI_BUILD_DIR)/PYTHON_VERSION
+
+ifeq ($(PLATFORM),windows-x86_64)
+	zip $(CLI_ARCHIVE) $(CLI_BUILD_DIR)/*
+else ifeq ($(PLATFORM),windows-i686)
+	zip $(CLI_ARCHIVE) $(CLI_BUILD_DIR)/*
+else
 	tar cJf $(CLI_ARCHIVE) --sort=name -C $(CLI_BUILD_DIR) .
+endif
 
 $(CLI_WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml
