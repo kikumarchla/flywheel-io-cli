@@ -70,8 +70,10 @@ test: dist  ## Test cli install and --version
 	FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; \
 	./fw-beta --version
 
+.PHONY: clean
 clean:  ## Delete all files generated via make
 	rm -rf build dist install
+	find . -type f -name "*.pyc" -delete
 
 help:  ## Show this help and exit
 	@printf "Usage: make TARGET\n\n"
@@ -81,7 +83,7 @@ help:  ## Show this help and exit
 $(PYTHON_ARCHIVE):
 	mkdir -p $(PYTHON_BUILD_DIR) dist
 	curl -fLSs https://api.github.com/repos/indygreg/python-build-standalone/releases \
-		| jq -r ".[].assets[].browser_download_url" | grep $(PLATFORM_PYTHON) | head -n1 \
+		| jq -r ".[].assets[].browser_download_url" | grep "$(PLATFORM_PYTHON)" | head -n1 \
 		>$(PYTHON_BUILD_DIR)/python-build-standalone
 	curl -fLSs `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
 		| tar xI zstd -C $(PYTHON_BUILD_DIR)
