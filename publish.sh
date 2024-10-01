@@ -9,7 +9,7 @@ main() {
     install_deps
     make "$1"
     cd dist
-    for FILE in $(find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort); do
+    for FILE in $(find . -type f \(-name '*.tar.xz' -or '*.zip'\) | sed -E 's|^./||' | sort); do
         FILE_SHA=$FILE.sha256
         curl -fLSs "$FLYWHEEL_DIST_URL/$FILE_SHA" >"/tmp/$FILE_SHA" 2>/dev/null || :
         if diff -q "$FILE_SHA" "/tmp/$FILE_SHA" >/dev/null; then
@@ -30,9 +30,15 @@ main() {
         vadd_newer stable                 # 1.2.3 -> stable (if existing stable <= 1.2.3)
     fi
     for INSTALLER in $INSTALLERS; do
+	# install.sh for darwin/linux
         log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.sh"
         gs cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.sh"
         gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.sh"
+
+	# install.ps1 for windows
+        log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.ps1"
+        gs cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.ps1"
+        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.ps1"
     done
 }
 
