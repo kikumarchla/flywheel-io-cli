@@ -96,9 +96,11 @@ $(PYTHON_ARCHIVE):
 		find . -type f -name '*.py' -delete
 	rm -rf $(PYTHON_BUILD_DIR)/python/install/share
 ifeq ($(PLATFORM),windows-x86_64)
-	zip $(PYTHON_ARCHIVE) $(PYTHON_BUILD_DIR)/python/install/*
+	cd $(PYTHON_BUILD_DIR)/python/install
+	zip $(PYTHON_ARCHIVE) *
 else ifeq ($(PLATFORM),windows-i686)
-	zip $(PYTHON_ARCHIVE) $(PYTHON_BUILD_DIR)/python/install/*
+	cd $(PYTHON_BUILD_DIR)/python/install
+	zip $(PYTHON_ARCHIVE) *
 else
 	tar cJf $(PYTHON_ARCHIVE) --sort=name -C $(PYTHON_BUILD_DIR)/python/install .
 endif
@@ -120,9 +122,11 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 	cp PYTHON_VERSION $(CLI_BUILD_DIR)/PYTHON_VERSION
 
 ifeq ($(PLATFORM),windows-x86_64)
-	zip $(CLI_ARCHIVE) $(CLI_BUILD_DIR)/*
+	cd $(CLI_BUILD_DIR)
+	zip $(CLI_ARCHIVE) *
 else ifeq ($(PLATFORM),windows-i686)
-	zip $(CLI_ARCHIVE) $(CLI_BUILD_DIR)/*
+	cd $(CLI_BUILD_DIR)
+	zip $(CLI_ARCHIVE) *
 else
 	tar cJf $(CLI_ARCHIVE) --sort=name -C $(CLI_BUILD_DIR) .
 endif
