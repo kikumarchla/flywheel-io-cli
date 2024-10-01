@@ -7,6 +7,7 @@ PYTHON_VERSION   := $(shell cat PYTHON_VERSION)
 PYTHON_MINOR     := $(shell PYTHON_VERSION=$(PYTHON_VERSION); echo $${PYTHON_VERSION%.*})
 PYTHON_BUILD_DIR := build/python-$(PLATFORM)
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).tar.xz
+PYTHON_LIB_DIR   := lib
 
 ifdef CI_COMMIT_TAG
 CLI_FULLVER := $(CI_COMMIT_TAG)
@@ -38,15 +39,17 @@ else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
 PLATFORM_WHEEL  := macosx_11_0_arm64
 else ifeq ($(PLATFORM),windows-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-shared-pgo-full
-PLATFORM_WHEEL := win_amd64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-shared-pgo-full
+PLATFORM_WHEEL   := win_amd64
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).zip
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).zip
+PYTHON_LIB_DIR   := Lib
 else ifeq ($(PLATFORM),windows-i686)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*i686-pc-windows-msvc-shared-pgo-full
-PLATFORM_WHEEL := win_amd64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*i686-pc-windows-msvc-shared-pgo-full
+PLATFORM_WHEEL   := win_amd64
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).zip
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).zip
+PYTHON_LIB_DIR   := Lib
 endif
 
 ## Create all-platform dist/ folder
@@ -87,7 +90,7 @@ $(PYTHON_ARCHIVE):
 		>$(PYTHON_BUILD_DIR)/python-build-standalone
 	curl -fLSs `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
 		| tar xI zstd -C $(PYTHON_BUILD_DIR)
-	cd $(PYTHON_BUILD_DIR)/python/install/lib; \
+	cd $(PYTHON_BUILD_DIR)/python/install/$(PYTHON_LIB_DIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
 		find . -type f -name '*.py' -delete
