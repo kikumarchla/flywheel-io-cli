@@ -9,7 +9,7 @@ main() {
     install_deps
     make "$1"
     cd dist
-    for FILE in $(find . -type f \(-name '*.tar.xz' -or '*.zip'\) | sed -E 's|^./||' | sort); do
+    for FILE in $(find . -type f \( -name '*.tar.xz' -or -name '*.zip' \) | sed -E 's|^./||' | sort); do
         FILE_SHA=$FILE.sha256
         curl -fLSs "$FLYWHEEL_DIST_URL/$FILE_SHA" >"/tmp/$FILE_SHA" 2>/dev/null || :
         if diff -q "$FILE_SHA" "/tmp/$FILE_SHA" >/dev/null; then
