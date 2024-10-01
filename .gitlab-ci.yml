@@ -30,9 +30,6 @@ publish:cli:
           - linux-aarch64
           - darwin-x86_64
           - darwin-arm64
-          - windows-x86_64
-          # 32-bit windows. Currently not tested so not supported
-          # - windows-i686
   artifacts:
     paths: [dist]
 
