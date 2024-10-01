@@ -70,17 +70,17 @@ help:  ## Show this help and exit
 
 $(PYTHON_ARCHIVE):
 	mkdir -p $(PYTHON_BUILD_DIR) dist
-	curl -fLSs https://api.github.com/repos/indygreg/python-build-standalone/releases \
+	xh -IF https://api.github.com/repos/indygreg/python-build-standalone/releases \
 		| jq -r ".[].assets[].browser_download_url" | grep $(PLATFORM_PYTHON) | head -n1 \
 		>$(PYTHON_BUILD_DIR)/python-build-standalone
-	curl -fLSs `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
-		| tar xI zstd -C $(PYTHON_BUILD_DIR)
+	xh -IF `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
+		| zstd -fd | tar xC $(PYTHON_BUILD_DIR)
 	cd $(PYTHON_BUILD_DIR)/python/install/lib; \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
-		find . -type f -name '*.py' -delete
+		find . -type f -name '*.py' | xargs rm -f
 	rm -rf $(PYTHON_BUILD_DIR)/python/install/share
-	tar cJf $(PYTHON_ARCHIVE) --sort=name -C $(PYTHON_BUILD_DIR)/python/install .
+	tar cJf $(PYTHON_ARCHIVE) -C $(PYTHON_BUILD_DIR)/python/install .
 
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
@@ -95,9 +95,9 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
-		find . -type f -name '*.py' -delete
+		find . -type f -name '*.py' | xargs rm -f
 	cp PYTHON_VERSION $(CLI_BUILD_DIR)/PYTHON_VERSION
-	tar cJf $(CLI_ARCHIVE) --sort=name -C $(CLI_BUILD_DIR) .
+	tar cJf $(CLI_ARCHIVE) -C $(CLI_BUILD_DIR) .
 
 $(CLI_WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml
