@@ -333,7 +333,7 @@ class PodmanClient(ContainerClient):
             Image digest if found.
         """
         self.login()
-        cmdline = [*self.cmd(), "push", target, "--format", "docker"]
+        cmdline = [*self.cmd(), "push", "--format", "docker", target]
         run(cmdline)
         im = self.inspect(target)
         if not im:
