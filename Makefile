@@ -40,12 +40,15 @@ PLATFORM_WHEEL  := macosx_11_0_arm64
 else ifeq ($(PLATFORM),windows-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-shared-pgo-full
 PLATFORM_WHEEL := win_amd64
+else ifeq ($(PLATFORM),windows-i686)
+PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*i686-pc-windows-msvc-shared-pgo-full
+PLATFORM_WHEEL := win_amd64
 endif
 
-
-all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64  ## Create all-platform dist/ folder
+## Create all-platform dist/ folder
+all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64 windows-i686
 	make dist test
-linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64:
+linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64 windows-i686:
 	PLATFORM=$@ make build
 
 build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE)  ## Build python and cli for PLATFORM

@@ -4,9 +4,10 @@ set -Eeuo pipefail
 test -z "${DEBUG:-}" || set -x
 
 main() {
+    echo "Building $1"
     export FORCE_COLOR=1
     install_deps
-    make
+    make $1
     cd dist
     for FILE in $(find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort); do
         FILE_SHA=$FILE.sha256
