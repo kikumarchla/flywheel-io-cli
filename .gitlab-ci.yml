@@ -46,4 +46,3 @@ publish:cli:windows:
           - windows-x86_64
           # 32-bit windows. Currently not tested so not supported
           # - windows-i686
-
