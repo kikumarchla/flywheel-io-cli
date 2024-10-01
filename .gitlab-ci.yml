@@ -35,3 +35,15 @@ publish:cli:
           # - windows-i686
   artifacts:
     paths: [dist]
+
+publish:cli:windows:
+  extends: publish:cli
+  tags:
+    - saas-windows-medium-amd64
+  parallel:
+    matrix:
+      - PLATFORM:
+          - windows-x86_64
+          # 32-bit windows. Currently not tested so not supported
+          # - windows-i686
+
