@@ -30,16 +30,17 @@ publish:cli:
           - linux-aarch64
           - darwin-x86_64
           - darwin-arm64
+          - windows-x86_64
   artifacts:
     paths: [dist]
 
-publish:cli:windows:
-  extends: publish:cli
-  tags:
-    - saas-windows-medium-amd64
-  parallel:
-    matrix:
-      - PLATFORM:
-          - windows-x86_64
-          # 32-bit windows. Currently not tested so not supported
-          # - windows-i686
+#publish:cli:windows:
+#  extends: publish:cli
+#  tags:
+#    - saas-windows-medium-amd64
+#  parallel:
+#    matrix:
+#      - PLATFORM:
+#          - windows-x86_64
+#          # 32-bit windows. Currently not tested so not supported
+#          # - windows-i686
