@@ -44,3 +44,16 @@ publish:cli:
 #          - windows-x86_64
 #          # 32-bit windows. Currently not tested so not supported
 #          # - windows-i686
+#  before_script:
+#    - Invoke-WebRequest https://cygwin.com/setup-x86_64.exe -OutFile C:\setup.exe
+
+#     - |
+#       $myArgs = @(
+#          '-qgnO',
+#          '-l', 'C:\cygwin-packages',
+#          '-R', 'C:\Cygwin',
+#          '-s', 'http://mirrors.kernel.org/sourceware/cygwin',
+#          '-P', 'sed,curl,git,python',
+#          '--quiet-mode'
+#        )
+#     - & C:\setup.exe $myArgs | Out-Default
