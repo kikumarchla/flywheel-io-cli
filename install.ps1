@@ -82,7 +82,7 @@ function checksum {
 
 function main {
     param($args)
-    
+
     if ($args -contains "help" -or $args -contains "-h" -or $args -contains "--help") {
         Write-Host $USAGE
         exit
@@ -101,12 +101,12 @@ function main {
     }
     try {
         log "Installing Flywheel CLI $CLI_VERSION for Windows to $DIR..."
-    
+
         if (Test-Path $INST_DIR) {
             log "Attempting to remove $INST_DIR"
             Remove-Item -Recurse -Force $INST_DIR | Out-Null
         }
-        
+
         New-Item -Path $DIST_DIR -ItemType Directory -Force | Out-Null
         New-Item -Path $INST_DIR -ItemType Directory -Force | Out-Null
         Set-Location -Path $DIR
@@ -114,7 +114,7 @@ function main {
         $version = Get-Content -Path "$INST_DIR/PYTHON_VERSION"
         log "Found python version $version"
         download "python-$version-windows-x86_64.zip"
-    
+
         create_bin
         $env:Path += ";$DIR"
         log "Installation complete"
