@@ -38,7 +38,7 @@ publish:cli:
     - podman run --rm --entrypoint= -v"$PWD:$PWD" -w"$PWD" --env-file=.env
         -v"$GOOGLE_APPLICATION_CREDENTIALS:$GOOGLE_APPLICATION_CREDENTIALS"
         "$CI_REGISTRY_IMAGE/dev:${COMMIT_SHA:0:8}"
-        ./publish.sh
+        ./publish.sh $PLATFORM
   artifacts:
     paths: [dist]
 
