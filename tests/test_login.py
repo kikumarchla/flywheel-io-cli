@@ -81,7 +81,7 @@ def test_login_with_invalid_api_key_format(cli):
 def test_login_with_invalid_api_url(cli):
     result = cli.run("login --api-key flywheel.test:key")
     assert result.exit_code == 1
-    assert re.search(r"(?i)name .* not known", result.stderr)
+    assert re.search(r"not (known|resolve)", result.stderr)
 
 
 def test_login_with_envvar(cli, api):

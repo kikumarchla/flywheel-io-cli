@@ -3,5 +3,4 @@
 !entrypoint.sh
 !fw_cli
 !pyproject.toml
-!requirements.txt
-!requirements-dev.txt
+!requirements*.txt

@@ -1,22 +1,28 @@
-FROM flywheel/python:3.12 as base
+FROM flywheel/python:3.11-debian AS base
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /src
-RUN apk --no-cache add bash-completion; \
+ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login" \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/bin:/venv/bin
+RUN apt-get -yq update; \
+    apt-get -yq install --no-install-recommends bash-completion git; \
     echo ". /usr/share/bash-completion/bash_completion" >>~/.bashrc; \
     rm -rf /var/lib/apt/lists/*
 COPY requirements.txt ./
-RUN uv pip install -r requirements.txt
+RUN uv pip install -rrequirements.txt
 
-FROM base as dev
+FROM base AS dev
+RUN apt-get -yq update; \
+    apt-get -yq install --no-install-recommends cargo curl make xz-utils; \
+    rm -rf /var/lib/apt/lists/*; \
+    uv pip install gsutil poetry
 COPY requirements-dev.txt ./
-RUN uv pip install -r requirements-dev.txt
+RUN uv pip install -rrequirements-dev.txt
 COPY . .
-RUN uv pip install --no-deps -e.
-
-FROM base as prod
-COPY --from=base /venv /venv
-COPY . .
-RUN uv pip install --no-deps -e .; \
+RUN uv pip install --no-deps -e.; \
     fw-beta --completion >/etc/bash_completion.d/fw-beta
-ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
+
+FROM base
+COPY . .
+RUN uv pip install --no-deps -e.; \
+    fw-beta --completion >/etc/bash_completion.d/fw-beta
 USER flywheel
