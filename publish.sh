@@ -11,7 +11,7 @@ main() {
     export FORCE_COLOR=1
     export PIP_CACHE_DIR=$PWD/.cache/pip
     export POETRY_CACHE_DIR=$PWD/.cache/poetry
-    make "$1"
+    PLATFORM=$1 make dist
     cd dist
     for file in $(find . -type f \( -name '*.tar.xz' -or -name '*.zip' \) | sed -E 's|^./||' | sort); do
         file_sha=$file.sha256
@@ -36,14 +36,18 @@ main() {
     fi
     for ref in "${refs[@]}"; do
 	# install.sh for darwin/linux
-        log "Uploading $FLYWHEEL_DIST_URL/$ref/install.sh"
-        gs cp install.sh "$FLYWHEEL_DIST/$ref/install.sh"
-        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.sh"
+	if [ -e "$FLYWHEEL_DIST_URL/$ref/install.sh" ]; then
+		log "Uploading $FLYWHEEL_DIST_URL/$ref/install.sh"
+		gs cp install.sh "$FLYWHEEL_DIST/$ref/install.sh"
+		gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.sh"
+	fi
 
-	# install.ps1 for windows
-        log "Uploading $FLYWHEEL_DIST_URL/$ref/install.ps1"
-        gs cp install.ps1 "$FLYWHEEL_DIST/$ref/install.ps1"
-        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.ps1"
+	if [ -e "$FLYWHEEL_DIST_URL/$ref/install.ps1" ]; then
+		# install.ps1 for windows
+		log "Uploading $FLYWHEEL_DIST_URL/$ref/install.ps1"
+		gs cp install.ps1 "$FLYWHEEL_DIST/$ref/install.ps1"
+		gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.ps1"
+	fi
     done
 }
 

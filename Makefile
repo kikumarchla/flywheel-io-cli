@@ -56,15 +56,38 @@ CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 endif
 
+ifeq ($(filter $(PLATFORM), linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64), $(PLATFORM))
+	PLATFORM_FAMILY := unix
+else ifeq ($(filter $(PLATFORM), windows-x86_64 windows-i686), $(PLATFORM))
+	PLATFORM_FAMILY := windows
+else
+	$(error Unsupported platform: $(PLATFORM))
+endif
+
 ## Create all-platform dist/ folder
-all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64 windows-i686
+all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64
 	make dist test
+
 linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64 windows-i686:
 	PLATFORM=$@ make build
 
 build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE)  ## Build python and cli for PLATFORM
 
-dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
+dist: $(PLATFORM)
+	@echo "Building dist for $(PLATFORM) (Group: $(PLATFORM_FAMILY))"
+	$(MAKE) dist-$(PLATFORM_FAMILY)
+
+dist-windows:
+	cp install.ps1 dist && cd dist; \
+	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=$(CLI_VERSION)/" install.ps1; \
+	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
+	for FILE in `find . -type f -name '*.zip' | sed -E 's|^./||' | sort`; do \
+		$$SHA_CMD $$FILE >$$FILE.sha256; \
+	done
+
+
+dist-unix:
+	@echo $(PLATFORM_FAMILY)
 	cp install.sh dist && cd dist; \
 	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=$(CLI_VERSION)/" install.sh; \
 	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
@@ -73,6 +96,11 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	done
 
 test: dist  ## Test cli install and --version
+	rm -rf install && mkdir -p install && cp -r dist install && cd install; \
+	FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; \
+	./fw-beta --version
+
+test-windows: dist-windows ## Test cli install and --version on windows
 	rm -rf install && mkdir -p install && cp -r dist install && cd install; \
 	FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; \
 	./fw-beta --version
@@ -99,10 +127,8 @@ $(PYTHON_ARCHIVE):
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
 		find . -type f -name '*.py' | xargs rm -f
 	rm -rf $(PYTHON_BUILD_DIR)/python/install/share
-ifeq ($(PLATFORM),windows-x86_64)
-	(cd $(PYTHON_BUILD_DIR)/python/install && zip -r - .) > $(PYTHON_ARCHIVE)
-else ifeq ($(PLATFORM),windows-i686)
-	(cd $(PYTHON_BUILD_DIR)/python/install && zip -r - .) > $(PYTHON_ARCHIVE)
+ifeq ($(PLATFORM_FAMILY),windows)
+	(cd $(PYTHON_BUILD_DIR)/python/install && zip -q -r - .) > $(PYTHON_ARCHIVE)
 else
 	tar cJf $(PYTHON_ARCHIVE) -C $(PYTHON_BUILD_DIR)/python/install .
 endif
@@ -123,10 +149,8 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 		find . -type f -name '*.py' | xargs rm -f
 	cp PYTHON_VERSION $(CLI_BUILD_DIR)/PYTHON_VERSION
 
-ifeq ($(PLATFORM),windows-x86_64)
-	(cd $(CLI_BUILD_DIR) && zip -r - .) > $(CLI_ARCHIVE)
-else ifeq ($(PLATFORM),windows-i686)
-	(cd $(CLI_BUILD_DIR) && zip -r - .) > $(CLI_ARCHIVE)
+ifeq ($(PLATFORM_FAMILY),windows)
+	(cd $(CLI_BUILD_DIR) && zip -q -r - .) > $(CLI_ARCHIVE)
 else
 	tar cJf $(CLI_ARCHIVE) -C $(CLI_BUILD_DIR) .
 endif
