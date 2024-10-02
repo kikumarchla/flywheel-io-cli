@@ -1,67 +1,61 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-. /qa-ci/scripts/utils.sh
+PS4='+ ${BASH_SOURCE//$PWD\//}:${LINENO} ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
+cr=$'\033[1;31m'
+cg=$'\033[1;32m'
+c0=$'\033[0m'
 test -z "${DEBUG:-}" || set -x
 
 main() {
     echo "Building $1"
     export FORCE_COLOR=1
-    install_deps
+    export PIP_CACHE_DIR=$PWD/.cache/pip
+    export POETRY_CACHE_DIR=$PWD/.cache/poetry
     make "$1"
     cd dist
-    ls
-    for FILE in $(find . -type f \( -name '*.tar.xz' -or -name '*.zip' \) | sed -E 's|^./||' | sort); do
-        FILE_SHA=$FILE.sha256
-        curl -fLSs "$FLYWHEEL_DIST_URL/$FILE_SHA" >"/tmp/$FILE_SHA" 2>/dev/null || :
-        if diff -q "$FILE_SHA" "/tmp/$FILE_SHA" >/dev/null; then
-            log "Skipping $FILE (SHA matches)"
+    for file in $(find . -type f \( -name '*.tar.xz' -or -name '*.zip' \) | sed -E 's|^./||' | sort); do
+        file_sha=$file.sha256
+        xh -IF "$FLYWHEEL_DIST_URL/$file_sha" >"/tmp/$file_sha" 2>/dev/null || :
+        if diff -q "$file_sha" "/tmp/$file_sha" >/dev/null; then
+            log "Skipping $file (SHA matches)"
         else
-            test -s "/tmp/$FILE_SHA" && ACTION=Overwriting || ACTION=Uploading
-            log "$ACTION $FLYWHEEL_DIST_URL/$FILE"
-            gs cp "$FILE*" "$FLYWHEEL_DIST"
-            gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$FILE*"
+            test -s "/tmp/$file_sha" && action=Overwriting || action=Uploading
+            log "$action $FLYWHEEL_DIST_URL/$file"
+            gs cp "$file*" "$FLYWHEEL_DIST"
+            gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$file*"
         fi
     done
-    INSTALLERS=$CI_COMMIT_REF_NAME
+    refs=("$CI_COMMIT_REF_NAME")
     if [[ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]]; then
-        INSTALLERS=latest  # main -> latest (assumes no ci reruns on older commits)
-    elif [[ "$CI_COMMIT_REF_NAME" = "$CI_COMMIT_TAG" ]]; then
-        vadd_newer() { verlt "$CI_COMMIT_TAG" "$(vget "$1")" || INSTALLERS+=" $1"; }
+        refs=(latest)  # main -> latest (assumes no ci reruns on older commits)
+    elif [[ "$CI_COMMIT_REF_NAME" = "${CI_COMMIT_TAG:-}" ]]; then
+        refs=("$CI_COMMIT_TAG")
+        vadd_newer() { vlt "$CI_COMMIT_TAG" "$(vget "$1")" || refs+=("$1"); }
         vadd_newer "${CI_COMMIT_TAG%.*}"  # 1.2.3 -> 1.2 (if existing 1.2 <= 1.2.3)
         vadd_newer stable                 # 1.2.3 -> stable (if existing stable <= 1.2.3)
     fi
-    for INSTALLER in $INSTALLERS; do
+    for ref in "${refs[@]}"; do
 	# install.sh for darwin/linux
-        log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.sh"
-        gs cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.sh"
-        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.sh"
+        log "Uploading $FLYWHEEL_DIST_URL/$ref/install.sh"
+        gs cp install.sh "$FLYWHEEL_DIST/$ref/install.sh"
+        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.sh"
 
 	# install.ps1 for windows
-        log "Uploading $FLYWHEEL_DIST_URL/$INSTALLER/install.ps1"
-        gs cp install.sh "$FLYWHEEL_DIST/$INSTALLER/install.ps1"
-        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$INSTALLER/install.ps1"
+        log "Uploading $FLYWHEEL_DIST_URL/$ref/install.ps1"
+        gs cp install.ps1 "$FLYWHEEL_DIST/$ref/install.ps1"
+        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.ps1"
     done
 }
 
-install_deps() {
-    which cargo &>/dev/null || install_cargo
-    which gsutil &>/dev/null || pip install gsutil
-}
+log() {( set +x; printf >&2 "${cg}INFO${c0} %b\n" "$*"; )}
+die() {( set +x; printf >&2 "${cr}CRIT${c0} %b\n" "$*"; )}
 
-install_cargo() {(
-    cd /etc/apt/apt.conf.d
-    rm -f docker-clean
-    echo >cache "dir::cache        $APT_CACHE_DIR;"
-    echo >cache "dir::state::lists $APT_CACHE_DIR/lists;"
-    mkdir -p "$APT_CACHE_DIR"/{archives,lists}/partial
-    apt-get update
-    apt-get install -qy --no-install-recommends cargo
-)}
-
+vle() { [[ "$1" = "$(printf "%s\n" "$@"|sort -V|head -n1)" ]]; }
+vlt() { [[ "$1" != "$2" ]] && vle "$@"; }
 vget() {
-    curl -fLSs "$FLYWHEEL_DIST_URL/$1/install.sh" \
-        | grep -E "^CLI_VERSION=" \
-        | sed -E "s/CLI_VERSION=//" \
+    xh -IF "$FLYWHEEL_DIST_URL/$1/install.sh" \
+        | rg "^CLI_VERSION=" \
+        | sd "CLI_VERSION=" "" \
         || echo "0.0.0"
 }
 

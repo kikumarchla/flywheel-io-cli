@@ -26,10 +26,10 @@ def update(
     - <tag>  - previously tagged version
     """
     # validate the specified version
-    platform, arch = sysconfig.get_platform().split('-')
-    if platform == 'win':
+    platform, arch = sysconfig.get_platform().split("-")
+    if platform == "win":
         installer = f"{FW_DIST}/fw-cli/{version}/install.ps1"
-    else:   
+    else:
         installer = f"{FW_DIST}/fw-cli/{version}/install.sh"
     response = requests.head(installer, timeout=(5, 10))
     if response.status_code in (403, 404):
@@ -41,9 +41,18 @@ def update(
         rprint(f"Updating CLI to {version} using installer")
         if platform == "win":
             with tempfile.TemporaryDirectory() as tmpdir:
-                process_webreq = subprocess.Popen(["Invoke-WebRequest", installer, "-OutFile", tmpdir + "/install.ps1"])
+                process_webreq = subprocess.Popen(
+                    [
+                        "Invoke-WebRequest",
+                        installer,
+                        "-OutFile",
+                        tmpdir + "/install.ps1",
+                    ]
+                )
                 process_webreq.wait()
-                process_install = subprocess.Popen(["powershell", "-File", tmpdir + "/install.ps1"])
+                process_install = subprocess.Popen(
+                    ["powershell", "-File", tmpdir + "/install.ps1"]
+                )
                 process_install.communicate()
                 return Exit(process_install.returncode)
         else:

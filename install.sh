@@ -112,10 +112,10 @@ cleanup() {
 
 test -t 1 || INFO=INFO && INFO="\033[1;32mINFO\033[0m"
 test -t 1 || ERROR=ERROR && ERROR="\033[1;31mERROR\033[0m"
-log() { printf "$INFO %b\n" "$*" >&2; }
-err() { printf "$ERROR %b\n" "$*" >&2; }
+log() { printf >&2 "$INFO %b\n" "$*"; }
+err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
-checksum() { $SHA_CMD --check --status "$@" 2>/dev/null; }
+checksum() { $SHA_CMD -c -s "$@"; }
 
 
 main "$@"

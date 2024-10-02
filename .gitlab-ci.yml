@@ -1,14 +1,14 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: 7b9cfce9
+    ref: main
 
 variables:
+  # TODO DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
-  # DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
-  PUBLISH_PAGES: "true"
-  DRUN_QA_CI: "true"
+  PUBLISH_PAGES: true
+  PYVER: 3.11
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
@@ -21,8 +21,6 @@ publish:cli:
       paths: [.cache]
     - key: $CI_COMMIT_REF_SLUG
       paths: [dist]
-  script:
-    - /qa-ci/scripts/run.sh job ./publish.sh $PLATFORM
   parallel:
     matrix:
       - PLATFORM:
@@ -31,6 +29,16 @@ publish:cli:
           - darwin-x86_64
           - darwin-arm64
           - windows-x86_64
+  script:
+    - set -Eeuo pipefail
+    - test -n "${DEBUG:-}" && set -x
+    - env | grep -E "^(CI_COMMIT|CI_DEFAULT|FLYWHEEL|GOOGLE)_" | sort >.env
+    - COMMIT_SHA="${CI_MERGE_REQUEST_SOURCE_BRANCH_SHA:-${CI_COMMIT_SHA:-}}"
+    - podman login "$CI_REGISTRY" -u"$CI_REGISTRY_USER" -p"$CI_REGISTRY_PASSWORD"
+    - podman run --rm --entrypoint= -v"$PWD:$PWD" -w"$PWD" --env-file=.env
+        -v"$GOOGLE_APPLICATION_CREDENTIALS:$GOOGLE_APPLICATION_CREDENTIALS"
+        "$CI_REGISTRY_IMAGE/dev:${COMMIT_SHA:0:8}"
+        ./publish.sh
   artifacts:
     paths: [dist]
 

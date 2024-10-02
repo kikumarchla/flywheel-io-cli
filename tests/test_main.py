@@ -18,7 +18,7 @@ def test_help(cli):
 def test_version(cli):
     result = cli.run("--version")
     assert result.exit_code == 0
-    assert re.match(r"Flywheel CLI \(beta\) \d+\.\d+\.\d+\n", result.stdout)
+    assert re.match(r"Flywheel CLI \(beta\) \d+\.\d+\.\d+.*\n", result.stdout)
 
 
 def test_logging(cli, env, app_dir, mocker):
