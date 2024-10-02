@@ -79,7 +79,7 @@ dist: $(PLATFORM)
 
 dist-windows:
 	cp install.ps1 dist && cd dist; \
-	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=$(CLI_VERSION)/" install.ps1; \
+	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" install.ps1; \
 	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
 	for FILE in `find . -type f -name '*.zip' | sed -E 's|^./||' | sort`; do \
 		$$SHA_CMD $$FILE >$$FILE.sha256; \
