@@ -2,6 +2,8 @@
 
 import os
 import subprocess
+import sysconfig
+import tempfile
 
 import requests
 from rich import print as rprint
@@ -24,21 +26,33 @@ def update(
     - <tag>  - previously tagged version
     """
     # validate the specified version
-    install_sh = f"{FW_DIST}/fw-cli/{version}/install.sh"
-    response = requests.head(install_sh, timeout=(5, 10))
+    platform, arch = sysconfig.get_platform().split('-')
+    if platform == 'win':
+        installer = f"{FW_DIST}/fw-cli/{version}/install.ps1"
+    else:   
+        installer = f"{FW_DIST}/fw-cli/{version}/install.sh"
+    response = requests.head(installer, timeout=(5, 10))
     if response.status_code in (403, 404):
         raise Error(f"Could not find the specified version: {version})")
 
     # detect the original installation method and use the same to update
     if os.getenv("FW_CLI_INSTALL_DIR"):
         # installed via the recommended script which sets the install dir
-        rprint(f"Updating CLI to {version} using install.sh")
-        curl, bash = ["curl", install_sh], ["bash"]
-        process_curl = subprocess.Popen(curl, stdout=subprocess.PIPE)
-        process_wc = subprocess.Popen(bash, stdin=process_curl.stdout)
-        process_curl.stdout.close()
-        process_wc.communicate()
-        return Exit(process_wc.returncode)
+        rprint(f"Updating CLI to {version} using installer")
+        if platform == "win":
+            with tempfile.TemporaryDirectory() as tmpdir:
+                process_webreq = subprocess.Popen(["Invoke-WebRequest", installer, "-OutFile", tmpdir + "/install.ps1"])
+                process_webreq.wait()
+                process_install = subprocess.Popen(["powershell", "-File", tmpdir + "/install.ps1"])
+                process_install.communicate()
+                return Exit(process_install.returncode)
+        else:
+            curl, bash = ["curl", installer], ["bash"]
+            process_curl = subprocess.Popen(curl, stdout=subprocess.PIPE)
+            process_wc = subprocess.Popen(bash, stdin=process_curl.stdout)
+            process_curl.stdout.close()
+            process_wc.communicate()
+            return Exit(process_wc.returncode)
 
     # TODO consistently rename and enable pypi publishing (git=pypi=docker=fw-cli)
     # TODO uncomment this section when pypi publishing is enabled

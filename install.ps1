@@ -1,6 +1,6 @@
 # PowerShell equivalent of install.sh
 
-$CLI_VERSION = "GEAR-0-windows"
+$CLI_VERSION = "latest"
 $CMD = "fw-beta"
 $USAGE = @"
 Usage:
