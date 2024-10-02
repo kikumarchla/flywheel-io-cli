@@ -12,7 +12,7 @@ RUN uv pip install -rrequirements.txt
 
 FROM base AS dev
 RUN apt-get -yq update; \
-    apt-get -yq install --no-install-recommends cargo curl make xz-utils; \
+    apt-get -yq install --no-install-recommends cargo curl make xz-utils zip; \
     rm -rf /var/lib/apt/lists/*; \
     uv pip install gsutil poetry
 COPY requirements-dev.txt ./
