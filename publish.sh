@@ -36,13 +36,13 @@ main() {
     fi
     for ref in "${refs[@]}"; do
 	# install.sh for darwin/linux
-	if [ -e "$FLYWHEEL_DIST_URL/$ref/install.sh" ]; then
+	if [ -e install.sh ]; then
 		log "Uploading $FLYWHEEL_DIST_URL/$ref/install.sh"
 		gs cp install.sh "$FLYWHEEL_DIST/$ref/install.sh"
 		gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.sh"
 	fi
 
-	if [ -e "$FLYWHEEL_DIST_URL/$ref/install.ps1" ]; then
+	if [ -e install.ps1 ]; then
 		# install.ps1 for windows
 		log "Uploading $FLYWHEEL_DIST_URL/$ref/install.ps1"
 		gs cp install.ps1 "$FLYWHEEL_DIST/$ref/install.ps1"
