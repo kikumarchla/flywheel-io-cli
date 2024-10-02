@@ -44,12 +44,16 @@ PLATFORM_WHEEL   := win_amd64
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).zip
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).zip
 PYTHON_LIB_DIR   := Lib
+CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
+PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 else ifeq ($(PLATFORM),windows-i686)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*i686-pc-windows-msvc-shared-pgo-full
 PLATFORM_WHEEL   := win_amd64
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).zip
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).zip
 PYTHON_LIB_DIR   := Lib
+CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
+PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 endif
 
 ## Create all-platform dist/ folder
