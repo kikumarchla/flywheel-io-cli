@@ -37,7 +37,7 @@ function create_bin {
     Set-Content -Path $scriptPath -Value @'
 $DIR = Split-Path $PSCommandPath
 if (Test-Path "$DIR\inst") {
-    Remove-Item -Recurse -Force "$DIR\run"
+    Remove-Item -Recurse -Force "$DIR\run" -ErrorAction 'silentlyContinue'
     Move-Item "$DIR\inst" "$DIR\run"
 }
 $env:FW_CLI_INSTALL_DIR = $DIR
@@ -117,6 +117,7 @@ function main {
 
         create_bin
         $env:Path += ";$DIR"
+	[Environment]::SetEnvironmentVariable("Path", $env:Path + ";$DIR", "User")
         log "Installation complete"
     } catch {
         err "Installation Failed: $_"
