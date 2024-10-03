@@ -116,8 +116,9 @@ function main {
         download "python-$version-windows-x86_64.zip"
 
         create_bin
-        $env:Path += ";$DIR"
-	[Environment]::SetEnvironmentVariable("Path", $env:Path + ";$DIR", "User")
+	$paths=$env:Path -split ';'
+	$sysPath=$paths -join ';'
+	[System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
         log "Installation complete"
     } catch {
         err "Installation Failed: $_"
