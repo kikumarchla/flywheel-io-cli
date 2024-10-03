@@ -115,8 +115,9 @@ function main {
         log "Found python version $version"
         download "python-$version-windows-x86_64.zip"
 
-        create_bin
+	create_bin
 	$paths=$env:Path -split ';'
+	$paths += "$DIR"
 	$sysPath=$paths -join ';'
 	[System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
         log "Installation complete"

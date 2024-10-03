@@ -7,6 +7,13 @@ site configuration within the
 
 ## Installing locally
 
+Install scripts are provided for both Unix-like (Linux and Mac OSX) and Windows
+operating systems (at least Windows 10)
+
+!!! note
+    The first time you run `fw-beta` after installing, it may take some time as
+    the first run finishes the install script
+
 ### Linux and OSX
 
 !!! note "Prerequisites"
@@ -37,10 +44,26 @@ fw-beta --completion >/etc/bash_completion.d/fw-beta
 
 ### Windows
 
-The `stable` version can be installed on Windows using a bootstrap Powershell script:
+The `stable` version can be installed on Windows 10 using a bootstrap Powershell
+script.  All dependencies come by default in Powershell
 
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process -Force; iex ((New-Object System.Net.WebClient).DownloadString('https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1'))
+```
+
+This script will modify your users `$env:Path`, if the path is modified again,
+running `fw-beta` may not work again. In order to set the path again, you can
+use something like what is in the `install.ps1` script:
+
+```powershell
+# Split paths on semicolon
+$paths=$env:Path -split ';'
+# Add fw-beta path
+$paths += "C:\Users\<your user>\.fw"
+# Rejoin paths into string
+$sysPath=$paths -join ';'
+
+[System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
 ```
 
 ### Other versions
