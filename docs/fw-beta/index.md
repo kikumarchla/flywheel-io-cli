@@ -7,6 +7,8 @@ site configuration within the
 
 ## Installing locally
 
+### Linux and OSX
+
 !!! note "Prerequisites"
 
     The install script requires `bash`, `curl`, `grep`, `tar`, `xz`,
@@ -32,6 +34,16 @@ The tab-completion script - requires bash or zsh - can be generated as below:
 ```bash
 fw-beta --completion >/etc/bash_completion.d/fw-beta
 ```
+
+### Windows
+
+The `stable` version can be installed on Windows using a bootstrap Powershell script:
+
+```powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force; iex ((New-Object System.Net.WebClient).DownloadString('https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1'))
+```
+
+### Other versions
 
 While `stable` is recommended since it always points to the most recent CLI tag,
 other versions are also available if needed:

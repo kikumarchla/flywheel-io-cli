@@ -135,6 +135,10 @@ endif
 
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
+ifeq ($(PLATFORM_FAMILY),windows)
+	# Install windows requirements regardless when building for windows
+	sed -i 's/\(\s*and\s*\)\?platform_system == "Windows"//g' requirements.txt
+endif
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
 	poetry run pip install --upgrade pip
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
