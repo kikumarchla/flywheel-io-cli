@@ -189,11 +189,12 @@ class ContainerClient(ABC):  # pragma: no cover
         run(cmdline, capture=True)
         return self.inspect(target)
 
-    def pull(self, target: str):
+    def pull(self, target: str, skip_login: bool = False):
         """Pull a container image from a remote repository."""
-        self.login()
+        if not skip_login:
+            self.login()
         cmdline = [*self.cmd(), "pull", target]
-        run(cmdline)
+        run(cmdline, capture=True)
 
     def push(self, target: str) -> t.Optional[str]:
         """Push an image to a remote repository.

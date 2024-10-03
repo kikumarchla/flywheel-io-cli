@@ -1,7 +1,9 @@
 import base64
 
 import pytest
+from fw_client import ClientError
 
+from fw_cli.containers import ContainerException
 from fw_cli.exchange.interface import ExchangeInterace
 
 GITLAB_ENDPT = "/api/v4/projects/36522442/repository/files"
@@ -29,9 +31,19 @@ def get_file(gitlab):
         url=GITLAB_ENDPT + "/test-gear-1",
         body={
             "file_name": "flywheel-test-gear-sha384-234.json",
-            "file_path": "manifests/flywheel/flywheel-test-gear-sha384-123.json",
+            "file_path": "manifests/flywheel/flywheel-test-gear-sha384-234.json",
             "encoding": "base64",
             "content": "eyJnZWFyIjogeyJuYW1lIjogInRlc3QtZ2VhciIsICJ2ZXJzaW9uIjogIjEuMC4xIn19",
+        },
+        method="GET",
+    )
+    gitlab.add_response(
+        url=GITLAB_ENDPT + "/private-gear-1",
+        body={
+            "file_name": "flywheel-private-gear-sha384-123.json",
+            "file_path": "manifests/flywheel/flywheel-private-gear-sha384-123.json",
+            "encoding": "base64",
+            "content": "ewogICAgImdlYXIiOiB7CiAgICAgICAgIm5hbWUiOiAicHJpdmF0ZS1nZWFyIiwKICAgICAgICAidmVyc2lvbiI6ICIxLjAuMCIsCiAgICAgICAgImN1c3RvbSI6IHsKICAgICAgICAgICAgImdlYXItYnVpbGRlciI6IHsKICAgICAgICAgICAgICAgICJpbWFnZSI6ICJmbHl3aGVlbC9wcml2YXRlLWdlYXI6MS4wLjAiCiAgICAgICAgICAgIH0sCiAgICAgICAgICAgICJmbHl3aGVlbCI6IHsKICAgICAgICAgICAgICAgICJwcml2YXRlIjogdHJ1ZQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQp9=====",
         },
         method="GET",
     )
@@ -44,6 +56,28 @@ def get_exc(gitlab):
         body={
             "content": base64.b64encode(
                 b"""[
+                        [
+                            {
+                                "name": "private-gear",
+                                "version": "1.0.0",
+                                "exchange-path": "private-gear-1",
+                                "latest": "true",
+                                "custom":
+                                    {
+                                        "gear-builder":
+                                            {
+                                                "image": "imagepath"
+                                            }
+                                    },
+                                "customer":
+                                    {
+                                        "flywheel":
+                                            {
+                                                "public": "false"
+                                            }
+                                    }
+                            }
+                        ],
                         [
                             {
                                 "name": "test-gear",
@@ -98,7 +132,7 @@ def confirm(mocker):
 
 
 def test_gear_install(cli, get_file, get_exc, new_gear, upload, confirm):
-    runscript = "gear install -n test-gear -v 1.0.0 -c utility"
+    runscript = "gear install -n test-gear -v 1.0.0 -c utility --yes"
     res = cli.run(runscript)
     assert "succeeded" in res.stdout
 
@@ -215,3 +249,40 @@ def test_gear_install_latest_already_installed(cli, installed, get_exc, get_file
     runscript = "gear install -n test-gear -v latest -c utility"
     res = cli.run(runscript)
     assert "gear is already installed" in res.stdout
+
+
+def test_gear_install_private_gear(cli, get_exc, get_file, new_gear, mocker):
+    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
+    m.pull.return_value = None
+    mocker.patch("fw_cli.commands.gear.install.upload_gear")
+
+    runscript = "gear install -n private-gear -v latest -c utility --yes"
+    res = cli.run(runscript)
+    assert "succeeded" in res.stdout
+
+
+@pytest.mark.parametrize("err_msg", ["docker login", "random error"])
+def test_gear_install_private_gear_img_pull_err(
+    cli, get_exc, get_file, new_gear, mocker, err_msg
+):
+    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
+    m.return_value.pull.side_effect = ContainerException(
+        "", r_code=1, out="", err=err_msg
+    )
+
+    runscript = "gear install -n private-gear -v latest -c utility --yes"
+    res = cli.run(runscript)
+    print(res.stderr)
+    assert "Failed" in res.stderr
+    assert err_msg in res.stderr
+
+
+def test_gear_private_install_upload_err(cli, get_exc, get_file, new_gear, mocker):
+    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
+    m.pull.return_value = None
+    u = mocker.patch("fw_cli.commands.gear.install.upload_gear")
+    u.side_effect = ClientError("Error")
+
+    runscript = "gear install -n private-gear -v latest -c utility --yes"
+    res = cli.run(runscript)
+    assert "failed" in res.stderr
