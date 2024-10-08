@@ -17,7 +17,7 @@ from rich import print as rprint
 from rich.prompt import Prompt
 
 from ...exceptions import Error
-from ...styles import cyan, green, yellow
+from ...styles import bold, cyan, green, magenta, yellow
 from .utils import GearCategory, StrEnum, run_cmd
 
 log = logging.getLogger(__name__)
@@ -31,11 +31,6 @@ images = [
     "ubuntu:latest",
     "neurodebian:latest",
 ]
-im_joined = "\n".join(
-    textwrap.wrap(
-        " | ".join(images), width=70, break_long_words=False, break_on_hyphens=False
-    )
-)
 
 
 class Template(StrEnum):
@@ -154,10 +149,12 @@ def gear_create(  # noqa: PLR0912, PLR0913
         return
     if not image:
         image = Prompt.ask(
-            green("\nEnter image one of ")
-            + f"\n({im_joined})\n "
-            + "or any other image name, "
-            + green(r"\[default: python:3.8-buster]")
+            "\nEnter image name. Choose one of\n"
+            + green("[")
+            + green(list_to_choices(images))
+            + green("]")
+            + "\nor any other valid Docker image. "
+            + bold(magenta(r"\[default: python:3.8-buster]"))
         )
         rprint("\n")
         if not image:
@@ -171,17 +168,32 @@ def gear_create(  # noqa: PLR0912, PLR0913
         msg = "Gear label is invalid, must contain only letters, numbers, and hyphens"
         raise Error(msg)
     if not template:
-        template = Prompt.ask("Choose a gear template", choices=list(Template.keys()))
+        template = Prompt.ask(
+            "Choose a gear template"
+            + green(" [")
+            # if you include sq brackets in main expression line, choices not displayed
+            + green(f"{list_to_choices(list(Template.keys()))}")
+            + green("] ")
+            + bold(magenta("(required)"))
+        )
         rprint("\n")
     if template not in Template.keys():
-        raise Error(f"Unknown template {template}, choose one of ({Template})")
+        raise Error(
+            f"Unknown template {template}, choose one of {list(Template.keys())}"
+        )
     if not category:
         category = Prompt.ask(
-            "Choose a gear category", choices=list(GearCategory.keys())
+            "Choose a gear category"
+            + green(" [")
+            + green(f"{list_to_choices(list(GearCategory.keys()))}")
+            + green("] ")
+            + bold(magenta("(required)"))
         )
         rprint("\n")
     if category not in GearCategory.keys():
-        raise Error(f"Unknown category {category}, choose one of ({GearCategory})")
+        raise Error(
+            f"Unknown category {category}, choose one of {list(GearCategory.keys())}"
+        )
     rprint(green(f"Using docker image '{image}' with template '{template}'"))
     manifest: dict[str, t.Any] = {
         "author": author,
@@ -328,3 +340,12 @@ def git_template(
         "<url>` to link to existing remote repository."
     )
     rprint(green(msg))
+
+
+def list_to_choices(lst: list[str]) -> str:
+    """Convert list to string to mimic typer choices."""
+    return "\n".join(
+        textwrap.wrap(
+            " | ".join(lst), width=70, break_long_words=False, break_on_hyphens=False
+        )
+    )
