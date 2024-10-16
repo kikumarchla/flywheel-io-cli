@@ -28,14 +28,22 @@ EXP = {
     "project": PRJ,
     "storage": STORAGE,
 }
-STATS = {
+PROGRESS = {
     "status": "running",
-    "completed_files": 1,
-    "completed_bytes": 5,
-    "total_files": 2,
-    "total_bytes": 10,
-    "total_time": 10,
-    "bytes_per_sec": 10,
+    "totals": {
+        "discovered_files": 10,
+        "discovered_bytes": 20,
+        "skipped_files": 3,
+        "skipped_bytes": 5,
+        "processed_files": 6,
+        "processed_bytes": 10,
+        "created_files": 2,
+        "created_bytes": 3,
+        "replaced_files": 1,
+        "replaced_bytes": 2,
+    },
+    "current_speed": {"bytes_per_sec": 10},
+    "elapsed_time": 10,
 }
 SCHEDULE = {
     "_id": SC_ID,
@@ -66,7 +74,7 @@ def api(api):
     api.add_response(f"/xfer/storages/{S_ID}", STORAGE)
     api.add_response("/xfer/exports", EXP, method="POST")
     api.add_response(f"/xfer/exports/{E_ID}", EXP)
-    api.add_response(f"/xfer/exports/{E_ID}/stats", STATS)
+    api.add_response(f"/xfer/exports/{E_ID}/progress2", PROGRESS)
     api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
     api.add_response("/xfer/schedules", SCHEDULE, method="POST")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE)
@@ -103,19 +111,20 @@ def test_export_with_defaults(cli, api):
 
 
 def test_export_with_wait(cli, api):
-    stats = copy.deepcopy(STATS)
-    stats["status"] = "success"
-    api.add_response(f"/xfer/exports/{E_ID}/stats", stats)
+    progress = copy.deepcopy(PROGRESS)
+    progress["status"] = "success"
+    api.add_response(f"/xfer/exports/{E_ID}/progress2", progress)
     result = cli.run(EXPORT_CMD + " --wait")
     assert result.exit_code == 0
     assert result.stdout == (
         "Export 000000000000000000000003   success  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━╸                           50% 10B/s\n"
-        "Total               2 files        10B\n"
-        "Processed            1 file         5B\n"
-        "Transferred          1 file         5B"
+        "━━━━━━━━━━━━╸━━━━━━━━━━━━╸                          60% 10B/s\n"
+        "Discovered         10 files        20B\n"
+        "Processed           6 files        10B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B"
     )
     assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
 
@@ -172,44 +181,49 @@ def test_export_get(cli):
         "Export 000000000000000000000003   running  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "Total               2 files        10B\n"
-        "Processed            1 file         5B\n"
-        "Transferred          1 file         5B"
+        "Discovered         10 files        20B\n"
+        "Processed           6 files        10B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B"
     )
 
 
 def test_export_get_with_stage(cli, api):
-    stats_resp = STATS.copy()
-    stats_resp["stage"] = "processing_items"
-    api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
+    progress = copy.deepcopy(PROGRESS)
+    progress["stage"] = "processing_items"
+    api.add_response(f"/xfer/exports/{E_ID}/progress2", progress)
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
         "Export 000000000000000000000003   running  10s - processing items ...\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "Total               2 files        10B\n"
-        "Processed            1 file         5B\n"
-        "Transferred          1 file         5B"
+        "Discovered         10 files        20B\n"
+        "Processed           6 files        10B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B"
     )
 
 
 def test_export_get_failed(cli, api):
-    stats_resp = STATS.copy()
-    stats_resp["status"] = "failed"
-    stats_resp["status_reason"] = "oops"
-    stats_resp["failed_files"] = 1
-    stats_resp["failed_bytes"] = 5
-    api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
+    progress = copy.deepcopy(PROGRESS)
+    progress["status"] = "failed"
+    progress["status_reason"] = "oops"
+    progress["totals"]["failed_files"] = 1
+    progress["totals"]["failed_bytes"] = 5
+    progress["totals"]["processed_files"] = 7
+    progress["totals"]["processed_bytes"] = 15
+    api.add_response(f"/xfer/exports/{E_ID}/progress2", progress)
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 1
     assert result.stdout.strip() == (
         "Export 000000000000000000000003   failed  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "Total               2 files        10B\n"
-        "Processed           2 files        10B\n"
-        "Transferred          1 file         5B\n"
+        "Discovered         10 files        20B\n"
+        "Processed           7 files        15B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B\n"
         "Failed               1 file         5B"
     )
 
@@ -237,21 +251,18 @@ def test_export_get_yaml(cli):
 
 
 def test_export_cancel(cli, api):
-    stats_resp = {"status": "canceled"}
-    stats_resp.setdefault("completed_bytes", None)
-    stats_resp.setdefault("total_files", None)
-    stats_resp.setdefault("total_bytes", None)
-    stats_resp.setdefault("total_time", 20)
-    stats_resp.setdefault("bytes_per_sec", None)
-    api.add_response(f"/xfer/exports/{E_ID}/stats", stats_resp, method="GET")
+    progress = copy.deepcopy(PROGRESS)
+    progress["status"] = "canceled"
+    for k, v in progress["totals"].items():
+        progress["totals"][k] = 0
+    api.add_response(f"/xfer/exports/{E_ID}/progress2", progress, method="GET")
     api.add_response(f"/xfer/exports/{E_ID}/cancel", EXP, method="POST")
     result = cli.run(f"export cancel {E_ID} --no-wait")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   canceled  20s\n"
+        "Export 000000000000000000000003   canceled  10s\n"
         "Project fw://grp/prj\n"
-        "Storage s3://bucket\n"
-        "Processed         0 files         0B"
+        "Storage s3://bucket"
     )
 
 
@@ -264,9 +275,10 @@ def test_export_rerun(cli, api):
         "Export 000000000000000000000003   running  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "Total               2 files        10B\n"
-        "Processed            1 file         5B\n"
-        "Transferred          1 file         5B"
+        "Discovered         10 files        20B\n"
+        "Processed           6 files        10B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B"
     )
 
 
