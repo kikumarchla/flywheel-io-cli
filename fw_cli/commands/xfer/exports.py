@@ -649,7 +649,7 @@ def show_export_progress(
     dst = exp.get("storage", {}).get("url", "-")
 
     def get_stats():
-        return get_state().fw.get(f"/xfer/exports/{export_id}/stats")
+        return get_state().fw.get(f"/xfer/exports/{export_id}/progress2")
 
     def format_lines(stats):
         yield format_status(export_id, src, dst, stats, wait)
@@ -679,8 +679,8 @@ def format_status(
         cols.append(" ")
     # show status
     cols.append(s.status(stats.status))
-    if stats.get("total_time"):
-        cols.append(f" {hrtime(stats.total_time)}")
+    if stats.get("elapsed_time"):
+        cols.append(f" {hrtime(stats.elapsed_time)}")
     if stats.get("stage"):
         cols.append(f"- {stats.stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
@@ -694,27 +694,35 @@ def format_status(
 
 def format_progress(stats: AttrDict, show_pbar: bool = False) -> t.Iterable[Table]:
     """Format line with progress bar."""
+    totals = stats.get("totals", {})
     cols: t.Any = []
-    tf, tb = stats.get("total_files"), stats.get("total_bytes")
-    cf, cb = stats.get("completed_files") or 0, stats.get("completed_bytes") or 0
-    ff, fb = stats.get("failed_files") or 0, stats.get("failed_bytes") or 0
-    # TODO update export api to return processed files and bytes
-    pf, pb = cf + ff, cb + fb
+    df, db = totals.get("discovered_files") or 0, totals.get("discovered_bytes") or 0
+    ff, fb = totals.get("failed_files") or 0, totals.get("failed_bytes") or 0
+    sf, sb = totals.get("skipped_files") or 0, totals.get("skipped_bytes") or 0
+    cf, cb = totals.get("created_files") or 0, totals.get("created_bytes")
+    rf, rb = totals.get("replaced_files") or 0, totals.get("replaced_bytes")
+    tr_f = cf + rf
+    tr_b = cb + rb
+    pf, pb = totals.get("processed_files") or 0, totals.get("processed_bytes") or 0
     # show progress bar
     if show_pbar:  # pragma: no cover
         pbar = utils.MultiColorProgressBar(
             width=50,
-            completed=cb,
+            completed=tr_b,
             failed=fb,
-            total=(tb or 1),
+            skipped=sb,
+            total=(db or 1),
         )
         cols.append(pbar)
         # show percentage
-        percentage = f"{math.ceil(pf / tf * 100) if pf and tf else 0}%"
+        percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
         cols.append(f"{percentage:>4}")
         # show speed if available
-        if stats.get("bytes_per_sec") is not None:  # pragma: no cover
-            cols.append(f"{hrsize(stats.bytes_per_sec)}/s")
+        if (
+            stats.get("current_speed")
+            and stats.current_speed.get("bytes_per_sec") is not None
+        ):
+            cols.append(f"{hrsize(stats.current_speed.bytes_per_sec)}/s")
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid
@@ -722,12 +730,14 @@ def format_progress(stats: AttrDict, show_pbar: bool = False) -> t.Iterable[Tabl
     cols.clear()
     grid = Table.grid(padding=(0, 1))
     add_row = grid.add_row
-    if tf is not None and tb is not None:
-        add_row(s.bold("Total"), f"{q(tf, 'file'):>15}", f"{hrsize(tb):>10}")
-    if pf is not None and pb is not None:
+    if df and db:
+        add_row(s.bold("Discovered"), f"{q(df, 'file'):>15}", f"{hrsize(db):>10}")
+    if pf and pb:
         add_row(s.bold("Processed"), f"{q(pf, 'file'):>15}", f"{hrsize(pb):>10}")
-    if cf or cb:
-        add_row(s.green("Transferred"), f"{q(cf, 'file'):>15}", f"{hrsize(cb):>10}")
+    if sf and sb:
+        add_row(s.bold("Skipped"), f"{q(sf, 'file'):>15}", f"{hrsize(sb):>10}")
+    if tr_f or tr_b:
+        add_row(s.green("Transferred"), f"{q(tr_f, 'file'):>15}", f"{hrsize(tr_b):>10}")
     if ff or fb:
         add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     if grid.rows:
