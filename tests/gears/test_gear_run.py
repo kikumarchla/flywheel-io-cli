@@ -1,5 +1,6 @@
 import json
 import subprocess as sp
+import warnings
 from pathlib import Path
 
 import pytest
@@ -55,26 +56,11 @@ def test_gear_run_prepare_structure_present(cli, tmp_path, _manifest, _config, m
     assert "Building gear structure" in res.stdout
 
 
-def test_gear_run_mount_dirs_skips(cli, tmp_path, _manifest, _config, mocker):
+def test_gear_run_mount_dirs_skips(cli, tmp_path, mocker):
     mocker.patch("fw_cli.commands.gear.run.shutil.copy")
-    e_mock = mocker.patch("fw_cli.commands.gear.run.populate_inputs")
-    e_mock.side_effect = Exit()
+    mocker.patch("fw_cli.commands.gear.run.populate_inputs")
     res = cli.run(f"gear run --prepare --prepare-dir {tmp_path /'test'} {tmp_path}")
-    assert f"{tmp_path / 'test/manifest.json'} does not exist" in res.stdout
-    assert f"{tmp_path / 'test/config.json'} does not exist" in res.stdout
-
-
-def test_gear_run_mount_dirs_adds(cli, default_gear, mocker):
-    run = mocker.patch("fw_cli.containers.run")
-    tmp_path = default_gear()
-    _ = cli.run(
-        f"gear run -v /home/test:/opt/test1 -v /home/test2:/opt/test2 {tmp_path}"
-    )
-    volumes = run.call_args[0][0]
-    for name in ["config.json", "manifest.json"]:
-        assert f"{tmp_path / name}:/flywheel/v0/{name}" in volumes
-    assert "/home/test:/opt/test1" in volumes
-    assert "/home/test2:/opt/test2" in volumes
+    assert "A manifest is required in directory" in res.stderr
 
 
 def test_gear_run_input_map_missing(cli, tmp_path, _manifest, _config, mocker):
@@ -161,7 +147,12 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
     (location / "my_file.dcm").touch()
 
     mocker.patch("fw_cli.commands.gear.run.mount_dirs")
-    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path} {location}")
+    with warnings.catch_warnings():
+        # TODO: Remove warning filter once code in `gears` package has been fixed to close this file
+        # https://gitlab.com/flywheel-io/public/gears/-/blob/master/gears/generator.py?ref_type=heads#L33
+        # Otherwise, this raises a ResourceWarning: unclosed file and pytest doesn't know how to handle that
+        warnings.simplefilter("ignore")
+        res = cli.run(f"gear run --prepare --prepare-dir {tmp_path} {location}")
     assert (tmp_path / "input/dcm2niix_input/my_file.dcm").is_file()
     assert (
         f"Found file input with source path: {collapse_path(location / 'my_file.dcm')}"
@@ -202,9 +193,6 @@ def test_gear_run_create_container_success(cli, setup_create_container):
     cmd = " ".join(run.call_args[0][0])
     assert "flywheel/dcm2niix:1.2.0_1.0.20201102" in cmd
     assert "-it" not in cmd
-    assert "--rm" in cmd
-    assert "--entrypoint=/bin/sh" in cmd
-    assert "-c python3" in cmd
     env = [
         "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",
         "FSLDIR='/usr/share/fsl/5.0'",
@@ -217,33 +205,28 @@ def test_gear_run_create_container_success(cli, setup_create_container):
         assert v in cmd
 
 
-def test_gear_run_create_invalid_volume(cli, setup_create_container):
-    _, location, _, _ = setup_create_container
-    res = cli.run(f"gear run -v test_invalid_volume_format {location}")
-    assert res.exit_code == 1
-    assert "Volume not in proper format:" in res.stderr
-
-
 def test_gear_run_extra_kwargs(cli, setup_create_container, mocker):
     mocker.patch("fw_cli.commands.gear.run.write_run_sh")
     _, location, run, exp_binds = setup_create_container
     res = cli.run(
-        f"gear run -v test:test:ro --interactive --no-rm "
-        f"--entrypoint='/bin/bash -c python' {location}"
+        f"gear run {location} "
+        "-- --gpus all -e TEST=test --it "
+        "--entrypoint python -v test:test:ro"
     )
     assert res.exit_code == 0
     cmd = " ".join(run.call_args[0][0])
     exp_binds = ["test:test:ro"]
     assert "flywheel/dcm2niix:1.2.0_1.0.20201102" in cmd
     assert "-it" in cmd
-    assert "--rm" not in cmd
-    assert "--entrypoint=/bin/sh" in cmd
+    assert "--entrypoint /bin/sh" in cmd
     assert "-c python" in cmd
+    assert "--gpus all" in cmd
     env = [
         "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",
         "FSLDIR='/usr/share/fsl/5.0'",
         "PATH='/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'",
         "FSLOUTPUTTYPE='NIFTI_GZ'",
+        "TEST=test",
     ]
     for e in env:
         assert f"-e {e}" in cmd
@@ -279,7 +262,7 @@ def test_gear_run_no_prepare(cli, _manifest, _config, tmp_path, mocker):
         "#!/usr/bin/env bash \n\n"
         "IMAGE=flywheel/test:0.0.1\n\n"
         "# Command:\n"
-        "docker -D run --rm $IMAGE \\\n"
+        "docker -D run $IMAGE \\\n"
     )
 
     with open(tmp_path / "run.sh", "r", encoding="utf-8") as fp:

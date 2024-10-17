@@ -104,7 +104,6 @@ def test_docker_build(tmp_path, mocker):
     call = " ".join(run.call_args[0][0])
     assert call.startswith("docker build")
     assert "--pull" in call
-    assert "--rm" in call
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
     assert "--platform linux/arm64,darwin/amd64" in call
@@ -165,23 +164,23 @@ def test_container_run(mocker, client, exp):
     entry = "python -m pdb run.py"
     volumes = ["/test:/test"]
     env = {"PATH": "/test"}
+    pass_thru = ["--gpus", "all", "-e", "TEST=/test"]
 
     client.run(
         image,
         entrypoint=entry,
-        interactive=True,
         volumes=volumes,
         env=env,
         capture=True,
+        pass_thru=pass_thru,
     )
 
     call = " ".join(run.call_args[0][0])
     assert run.call_args[1]["capture"]
     assert call.startswith(exp)
-    assert "--rm" in call
-    assert "-it" in call
-    assert "--entrypoint=/bin/sh" in call
     assert "-c python -m pdb run.py" in call
+    assert "--gpus all" in call
+    assert "-e TEST=/test" in call
     assert "-e PATH='/test'" in call
     assert image in call
 
