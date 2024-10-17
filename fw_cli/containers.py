@@ -2,6 +2,7 @@
 
 import json
 import logging
+import shlex
 import shutil
 import subprocess as sp
 import textwrap
@@ -123,39 +124,36 @@ class ContainerClient(ABC):  # pragma: no cover
         self,
         image: str,
         entrypoint: t.Optional[str] = None,
-        rm: bool = True,
-        interactive: bool = False,
         volumes: t.Optional[t.List] = None,
         env: t.Optional[t.Dict[str, str]] = None,
         capture: bool = False,
+        pass_thru: t.Optional[t.List] = None,
     ) -> sp.CompletedProcess:
         """Run container image.
 
         Args:
             image: Image to run
-            entrypoint: Override entrypoint.
-            rm: True to remove container when done.
-            interactive: True to run interactively
+            entrypoint: Override entrypoint
             volumes: List of volumes to attach `<host_path>:<dest_path>`
             env: Override environment
             capture: True to capture output.
+            pass_thru: List of additional arguments to pass through
 
         Returns:
             Completed Process object or None
         """
         cmdline = [*self.cmd(), "run"]
-        if rm:
-            cmdline.append("--rm")
-        if interactive:
-            cmdline.append("-it")
 
+        args = []
         if volumes:
             cmdline.extend(chain.from_iterable([["-v", v] for v in volumes]))
         # Split entrypoint into command, args
-        args = []
         if entrypoint:
             # If entrypoint is specified, pass entire command to `/bin/sh -c`
             args = ["-c", f"{entrypoint}"]
+            cmdline.append("--entrypoint /bin/sh")
+        if pass_thru:
+            cmdline.extend([shlex.quote(str(a)) for a in pass_thru])
             cmdline.append("--entrypoint=/bin/sh")
         if env:
             cmdline.extend([f"-e {k}='{v}'" for k, v in env.items()])

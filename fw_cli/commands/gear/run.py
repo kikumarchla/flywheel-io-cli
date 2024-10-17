@@ -44,40 +44,29 @@ def run_gear(  # noqa: PLR0913
             rf"\[Default: {tmpdir}/gear/<gear_name>_<gear_version>]"
         ),
     ),
-    rm: bool = Option(True, help="Remove container when done running."),
-    interactive: bool = Option(
-        False, "-i", "--interactive", help="Run the container interactively."
-    ),
-    entrypoint: str = Option(
-        "", "-e", "--entrypoint", help="Override container entrypoint"
-    ),
-    volumes: t.List[str] = Option(
-        [],
-        "-v",
-        "--volume",
-        help="Extra volume to attach in docker format.",
-        metavar="PATH:PATH",
-    ),
+    pass_thru: t.List[str] = Argument(None, hidden=True),
 ):
     """Run a Flywheel gear locally.
 
     Can either be used in conjunction with `job pull` to pull a gear job that
     has already ran and mimic the run locally and run locally, or can be used
     with `gear config` to build up a config.json from scratch and run a gear
-    which has not been run on Flywheel yet.
+    which has not been run on Flywheel yet. Docker and Podman arguments
+    can be passed through to the container by using `--` followed by the args.
 
     Examples:
-        `gear run --entrypoint=/bin/bash --interactive`
-            Run a gear prepared gear (from `job pull` or `gear run
-            --prepare` interactively, starting with a bash shell.
+        `gear run -- --entrypoint=/bin/bash --interactive`
+            Run the gear in the current directory (from `job pull` or `gear
+            run --prepare`) interactively, starting with a bash shell.
 
-        `gear run --volume="$(pwd)/config:/flywheel/v0/input"`
-            Run a gear and additionally mounting the folder `$(pwd)/config` to
-            the container at `/flywheel/v0/input`
+        `gear run /var/testgear_0.0.1 -- --volume="$(pwd)/config:/flywheel/v0/input"`
+            Run the gear in the directory `/var/testgear_0.0.1` and additionally
+            mount the folder `$(pwd)/config` to the container at `/flywheel/v0/input`.
     """
     location = location.resolve()
-    vols = []
     gear_dir = None
+    if pass_thru is None:
+        pass_thru = []
     if not (location.exists() and location.is_dir()):
         raise Error(f"Cannot find gear location {location.resolve()}")
     if prepare:
@@ -89,9 +78,14 @@ def run_gear(  # noqa: PLR0913
         gear_dir = location
     assert manifest is not None
     assert config is not None
-    command: str = entrypoint if entrypoint else manifest.manifest.get("command", "")
+    entrypoint = None
+    if "--entrypoint" in pass_thru:
+        idx = pass_thru.index("--entrypoint")
+        pass_thru.pop(idx)
+        entrypoint = pass_thru.pop(idx)
+    command = entrypoint or manifest.manifest.get("command", "")
     image = manifest.get_docker_image_name_tag()
-    vols = mount_dirs(gear_dir, volumes)
+    vols = mount_dirs(gear_dir)
     env = manifest.environment or None
     populate_inputs(location, config, manifest, gear_dir)
     if prepare:
@@ -100,8 +94,13 @@ def run_gear(  # noqa: PLR0913
     rprint(f"Creating container from {image}")
     client = get_container_client()
     res = client.run(
-        image, entrypoint=command, rm=rm, interactive=interactive, volumes=vols, env=env
+        image,
+        entrypoint=command,
+        volumes=vols,
+        env=env,
+        pass_thru=pass_thru,
     )
+    rprint(f"Args passed to container: {res.args}")
     rprint("Dumping run command in run.sh")
     write_run_sh(" ".join(res.args), gear_dir, image)
 

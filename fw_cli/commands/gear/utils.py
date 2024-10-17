@@ -120,8 +120,8 @@ def attempt_to_correct_manifest(gear: t.Dict):
                 gear[k] = ""
 
 
-def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
-    """Return list of directories to mount in docker format."""
+def mount_dirs(directory: Path) -> t.List[str]:
+    """Return list of default directories to mount in docker format."""
     dirs = []
     dirs_to_mount = [
         (directory / "input", "/flywheel/v0/input"),
@@ -135,12 +135,6 @@ def mount_dirs(directory: Path, volumes: t.List[str]) -> t.List[str]:
             rprint(yellow(f"{local_p} does not exist, skipping."))
             continue
         dirs.append(f"{local_p}:{docker_p}")
-    if volumes:
-        for vol in volumes:
-            conf = vol.split(":")
-            if len(conf) < 2 or not all(conf):  # noqa
-                raise Error(f"Volume not in proper format: {vol}")
-        dirs.extend(volumes)
     return dirs
 
 
