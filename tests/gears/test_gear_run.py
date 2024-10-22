@@ -205,21 +205,27 @@ def test_gear_run_create_container_success(cli, setup_create_container):
         assert v in cmd
 
 
-def test_gear_run_extra_kwargs(cli, setup_create_container, mocker):
+@pytest.mark.parametrize(
+    "entrypoint",
+    [
+        "--entrypoint 'python run.py'",
+        "--entrypoint='python run.py'",
+    ],
+)
+def test_gear_run_extra_kwargs(cli, setup_create_container, mocker, entrypoint):
     mocker.patch("fw_cli.commands.gear.run.write_run_sh")
     _, location, run, exp_binds = setup_create_container
     res = cli.run(
         f"gear run {location} "
         "-- --gpus all -e TEST=test --it "
-        "--entrypoint python -v test:test:ro"
+        f"{entrypoint} -v test:test:ro"
     )
     assert res.exit_code == 0
     cmd = " ".join(run.call_args[0][0])
     exp_binds = ["test:test:ro"]
     assert "flywheel/dcm2niix:1.2.0_1.0.20201102" in cmd
     assert "-it" in cmd
-    assert "--entrypoint /bin/sh" in cmd
-    assert "-c python" in cmd
+    assert "-c python run.py" in cmd
     assert "--gpus all" in cmd
     env = [
         "LD_LIBRARY_PATH='/usr/lib/fsl/5.0'",

@@ -33,7 +33,7 @@ def test_gear_build_renders(cli, mocker, tmp_path):
         f" --build-arg=test2=test2_val {tmp_path}"
     )
     assert " ".join(build_c[0][0]) == exp_build
-    exp_run = "docker -D run --entrypoint /bin/sh test:0.1.1 -c printenv"
+    exp_run = "docker -D run --entrypoint=/bin/sh test:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
 
 
@@ -48,7 +48,7 @@ def test_gear_build_debug(cli, mocker, tmp_path):
     run_c = run.call_args_list[1]
     exp_build = f"docker -D build --pull --rm -t test:0.1.1 {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
-    exp_run = "docker -D run --entrypoint /bin/sh test:0.1.1 -c printenv"
+    exp_run = "docker -D run --entrypoint=/bin/sh test:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
 
 
