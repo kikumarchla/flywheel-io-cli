@@ -51,13 +51,22 @@ def run_gear(  # noqa: PLR0913
     Can either be used in conjunction with `job pull` to pull a gear job that
     has already ran and mimic the run locally and run locally, or can be used
     with `gear config` to build up a config.json from scratch and run a gear
-    which has not been run on Flywheel yet. Docker and Podman arguments
-    can be passed through to the container by using `--` followed by the args.
+    which has not been run on Flywheel yet.
+
+    Docker and Podman arguments can be passed through to the container by
+    using `--` followed by the args. In this case, the `location` argument
+    must be passed explicitly (i.e. "." for the current directory).
+
+    Note that the `--entrypoint` argument is handled differently than all other
+    pass-through Docker/Podman arguments. An entrypoint passed in with this flag
+    will be interpreted as the command to be run in the container (with the
+    `-c` flag). The actual entrypoint of the container is always "/bin/sh".
 
     Examples:
-        `gear run -- --entrypoint=/bin/bash --interactive`
+        `gear run . -- --entrypoint 'python run.py' --interactive`
             Run the gear in the current directory (from `job pull` or `gear
-            run --prepare`) interactively, starting with a bash shell.
+            run --prepare`) interactively, replacing the command in the
+            manifest with python run.py.
 
         `gear run /var/testgear_0.0.1 -- --volume="$(pwd)/config:/flywheel/v0/input"`
             Run the gear in the directory `/var/testgear_0.0.1` and additionally
@@ -83,6 +92,9 @@ def run_gear(  # noqa: PLR0913
         idx = pass_thru.index("--entrypoint")
         pass_thru.pop(idx)
         entrypoint = pass_thru.pop(idx)
+    elif any("--entrypoint=" in s for s in pass_thru):
+        entrypoint = next(s.split("=")[1] for s in pass_thru if "--entrypoint=" in s)
+        pass_thru = [s for s in pass_thru if "--entrypoint=" not in s]
     command = entrypoint or manifest.manifest.get("command", "")
     image = manifest.get_docker_image_name_tag()
     vols = mount_dirs(gear_dir)
