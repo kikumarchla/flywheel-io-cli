@@ -39,11 +39,6 @@ development, contains
 * Poetry for dependency management
 * CI: `pre-commit` and `.gitlab-ci.yaml` (see `CONTRIBUTING.md` for details)
 
-#### Flywheel Poetry QA
-
-Similar to Flywheel Poetry, but uses a different, more standardized CI approach and has
-more strict code-quality requirements in terms of formatting, linting, and typing.
-
 ### Base Images
 
 #### Base python

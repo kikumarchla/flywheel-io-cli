@@ -38,7 +38,6 @@ class Template(StrEnum):
 
     basic = "basic"
     flywheel_poetry = "flywheel_poetry"
-    flywheel_poetry_qa = "flywheel_poetry_qa"
 
 
 NAME_RE = re.compile(r"^[a-z0-9\-]{1,100}$")
@@ -229,11 +228,8 @@ def gear_create(  # noqa: PLR0912, PLR0913
     if template == Template.basic:
         basic_template(directory, manifest, image)
     elif template == Template.flywheel_poetry:
-        proj_path = "flywheel-io/flywheel-apps/utils/skeleton.git"
+        proj_path = "flywheel-io/scientific-solutions/etc/utils/skeleton-utils.git"
         git_template(proj_path, directory, manifest, image, branch="mustache-format")
-    elif template == Template.flywheel_poetry_qa:
-        proj_path = "flywheel-io/flywheel-apps/templates/skeleton-qa-ci.git"
-        git_template(proj_path, directory, manifest, image)
     rprint("Done, now build your gear with `gear build`")
 
 
