@@ -126,6 +126,12 @@ class FWGroup(CommandMixin, TyperGroup):
 class FWCommand(CommandMixin, TyperCommand):
     """Command with custom --docs option and alias support."""
 
+    def __init__(self, **kwargs):
+        """Hide the command if an alias."""
+        if kwargs.get("context_settings", {}).get("alias_of"):
+            kwargs["hidden"] = True
+        super().__init__(**kwargs)
+
 
 orig_get_group = typer.main.get_group
 orig_get_help = Command.get_help
