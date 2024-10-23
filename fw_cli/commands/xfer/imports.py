@@ -228,8 +228,12 @@ uid_scope_opt: UIDScope | None = Option(
     metavar="SCOPE",
     help=r"Scope of UID uniqueness \[site|group|project|none]",
 )
-
-
+malware_scan_opt: bool | None = Option(
+    None,
+    # TODO TBD this is too long right now
+    "--malware-scan/--no-malware-scan",
+    help="Run ClamAV on files before letting into the system",
+)
 tree_opt = Option(
     False,
     "--tree",
@@ -266,6 +270,7 @@ def run(  # noqa: PLR0913
     missing_meta: MissingMeta = missing_meta_opt,
     storage_override: t.Optional[str] = storage_override_opt,
     uid_scope: t.Optional[UIDScope] = uid_scope_opt,
+    malware_scan: t.Optional[bool] = malware_scan_opt,
     tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
@@ -301,6 +306,7 @@ def run(  # noqa: PLR0913
         missing_meta=missing_meta,
         storage_override=storage_override,
         uid_scope=uid_scope,
+        malware_scan=malware_scan,
     )
     try:
         imp = get_state().fw.post("/xfer/imports", json=payload)
@@ -506,6 +512,7 @@ def create_schedule(  # noqa: PLR0913
     missing_meta: MissingMeta = missing_meta_opt,
     storage_override: t.Optional[str] = storage_override_opt,
     uid_scope: t.Optional[UIDScope] = uid_scope_opt,
+    malware_scan: t.Optional[bool] = malware_scan_opt,
     cron: t.Optional[str] = schedules.cron_opt,
     start: t.Optional[str] = schedules.start_opt,
     end: t.Optional[str] = schedules.end_opt,
@@ -535,6 +542,7 @@ def create_schedule(  # noqa: PLR0913
         missing_meta=missing_meta,
         storage_override=storage_override,
         uid_scope=uid_scope,
+        malware_scan=malware_scan,
     )
     operation["type"] = "import"
     try:
@@ -614,6 +622,10 @@ class Refs(BaseModel):
     storage: str
 
 
+PartialField: t.Any = partial(partial, Field)
+StorageOverride = PartialField(discriminator="type")
+
+
 class ImportCreate(BaseModel):
     """Import create / POST payload schema."""
 
@@ -626,10 +638,9 @@ class ImportCreate(BaseModel):
     rules: t.Optional[t.List[ImportRule]] = None
     conflict_strategy: t.Optional[ConflictStrategy] = None
     missing_meta: t.Optional[MissingMeta] = None
-    storage_override: t.Optional[StorageConfigOverride] = Field(
-        None, discriminator="type"
-    )
+    storage_override: t.Optional[StorageConfigOverride] = StorageOverride(None)
     uid_scope: UIDScope | None = None
+    malware_scan: t.Optional[bool] = None
 
 
 # HELPERS

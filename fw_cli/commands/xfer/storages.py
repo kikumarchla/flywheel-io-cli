@@ -77,6 +77,11 @@ def create(  # noqa: PLR0913
             f"  [{cyan('auto')}|import|export]"
         ),
     ),
+    malware_scan: t.Optional[bool] = Option(
+        None,
+        "--malware-scan/--no-malware-scan",
+        help="Run ClamAV on files when importing from the storage",
+    ),
     wait: bool = Option(
         True,
         "--wait/--no-wait",
@@ -144,6 +149,8 @@ def create(  # noqa: PLR0913
     if mode == "export":
         payload["imports_enabled"] = False
         payload["exports_enabled"] = True
+    if malware_scan is not None:  # pragma: no cover
+        payload["malware_scan"] = malware_scan
 
     fw = get_state().fw
     storage = fw.post("/xfer/storages", json=payload)
@@ -179,7 +186,7 @@ def list_(
     limit: int = Option(
         25,
         metavar="INT",
-        help=r"Page limit  [default: 25]",
+        help=r"Page limit",
     ),
     output: OutputFormat = utils.output_arg,
 ) -> None:
