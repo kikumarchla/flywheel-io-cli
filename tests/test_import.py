@@ -5,7 +5,6 @@ import gzip
 import json
 import re
 from datetime import datetime, timedelta
-from itertools import chain, repeat
 
 import fw_utils
 import pytest
@@ -21,6 +20,7 @@ I_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 STORAGE = {"config": {"type": "s3"}, "url": "s3://bucket"}
+IMP_URL = f"/xfer/imports/{I_ID}"
 IMP = {
     "_id": I_ID,
     "label": "Import",
@@ -65,7 +65,7 @@ STATS_2 = {
     "skipped_files": 1,
     "skipped_bytes": 5,
 }
-SSE_HEADERS = {"content-type": "text/event-stream"}
+SSE_HDR = {"content-type": "text/event-stream"}
 PROG_0 = {
     "status": "pending",
     "elapsed_time": 0,
@@ -157,10 +157,9 @@ def api(api):
     api.add_response(f"/api/projects/{P_ID}", PRJ)
     api.add_response(f"/xfer/storages/{S_ID}", STORAGE)
     api.add_response("/xfer/imports", IMP, method="POST")
-    api.add_response(f"/xfer/imports/{I_ID}", IMP)
-    iter_stats = iter(chain([STATS_0, STATS_1], repeat(STATS_2)))
-    api.add_callback(f"/xfer/imports/{I_ID}/stats", lambda: next(iter_stats))
-    api.add_response(f"/xfer/imports/{I_ID}/events", "", headers=SSE_HEADERS)
+    api.add_response(IMP_URL, IMP)
+    api.add_response(f"{IMP_URL}/progress2/sse", "", method="HEAD")
+    api.add_response(f"{IMP_URL}/progress2/sse", prog2_sse(PROG_1), headers=SSE_HDR)
     api.add_response("/xfer/schedules", SCHEDULE_PAGE, method="GET")
     api.add_response("/xfer/schedules", SCHEDULE, method="POST")
     api.add_response(f"/xfer/schedules/{SC_ID}", SCHEDULE)
@@ -269,20 +268,23 @@ def test_run_import_with_dicom_mappings(cli, api, import_post):
 
 
 def test_run_import_with_failure(cli, api):
-    stats = {
-        "status": "failed",
-        "status_reason": "oof",
-        "total_time": 20,
-        "total_files": 4,
-        "total_bytes": 20,
-        "processed_files": 4,
-        "processed_bytes": 20,
-        "completed_files": 3,
-        "completed_bytes": 15,
-        "failed_files": 1,
-        "failed_bytes": 5,
-    }
-    api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
+    prog = copy.deepcopy(PROG_0)
+    prog["status"] = "failed"
+    prog["elapsed_time"] = 20
+    prog["totals"].update(
+        {
+            "discovered_files": 4,
+            "discovered_bytes": 20,
+            "processed_files": 4,
+            "processed_bytes": 20,
+            "success_files": 3,
+            "success_bytes": 15,
+            "failed_files": 1,
+            "failed_bytes": 5,
+        }
+    )
+    api.add_response(f"{IMP_URL}/progress2/sse", "", method="HEAD")
+    api.add_response(f"{IMP_URL}/progress2/sse", prog2_sse(prog), headers=SSE_HDR)
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 1
     assert result.stdout == (
@@ -312,7 +314,21 @@ def test_run_import_with_invalid_yaml(cli, api, import_post):
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_get_import_text(cli):
+def test_get_import_text(cli, api):
+    prog = copy.deepcopy(PROG_1)
+    prog["totals"].update(
+        {
+            "discovered_files": 4,
+            "discovered_bytes": 20,
+            "processed_files": 2,
+            "processed_bytes": 10,
+            "success_files": 2,
+            "success_bytes": 10,
+        }
+    )
+    sse = prog2_sse(prog)
+    api.add_response(f"{IMP_URL}/progress2/sse", "", method="HEAD")
+    api.add_response(f"{IMP_URL}/progress2/sse", sse, headers=SSE_HDR)
     result = cli.run(f"import get {I_ID}")
     assert result.exit_code == 0
     assert result.stdout == (
@@ -325,7 +341,21 @@ def test_get_import_text(cli):
     )
 
 
-def test_get_import_wait(cli):
+def test_get_import_wait(cli, api):
+    prog = copy.deepcopy(PROG_2)
+    prog["totals"].update(
+        {
+            "review_files": 0,
+            "review_bytes": 0,
+            "processed_files": 4,
+            "processed_bytes": 20,
+            "discovered_files": 4,
+            "discovered_bytes": 20,
+        }
+    )
+    sse = prog2_sse(PROG_0, PROG_1, prog)
+    api.add_response(f"{IMP_URL}/progress2/sse", "", method="HEAD")
+    api.add_response(f"{IMP_URL}/progress2/sse", sse, headers=SSE_HDR)
     result = cli.run(f"import get {I_ID} --wait")
     assert result.exit_code == 0
     assert result.stdout == (
@@ -343,11 +373,9 @@ def test_get_import_wait(cli):
 def test_get_import_tree(cli, api):
     # TODO integrate progress2 into the api fixture (then drop compat/events/stats)
     # TODO improve test to not just cover progress2 handling, but verify output
-    sse = ""
-    for idx, data in enumerate([PROG_0, PROG_1, PROG_2]):
-        sse += f"id: {idx}\nevent: progress\ndata: {json.dumps(data)}\n\n"
-    api.add_response(f"/xfer/imports/{I_ID}/progress2/sse", "", method="HEAD")
-    api.add_response(f"/xfer/imports/{I_ID}/progress2/sse", sse, headers=SSE_HEADERS)
+    sse = prog2_sse(PROG_0, PROG_1, PROG_2)
+    api.add_response(f"{IMP_URL}/progress2/sse", "", method="HEAD")
+    api.add_response(f"{IMP_URL}/progress2/sse", sse, headers=SSE_HDR)
     result = cli.run(f"import get {I_ID} --wait --tree")
     assert result.exit_code == 0
     assert result.stdout == (
@@ -386,8 +414,8 @@ def test_get_import_report(cli, api, mocker):
         ({"url": f"{api.url}/download"}, 200, {}),
     ]
     response_it = iter(responses)
-    api.add_response(f"/xfer/imports/{I_ID}", {**IMP, "status": "success"})
-    api.add_callback(f"/xfer/imports/{I_ID}/report", lambda: next(response_it))
+    api.add_response(IMP_URL, {**IMP, "status": "success"})
+    api.add_callback(f"{IMP_URL}/report", lambda: next(response_it))
     api.add_response("/download", report_gz)
 
     result = cli.run(f"import get {I_ID} --report=csv")
@@ -404,23 +432,39 @@ def test_get_import_report_before_completion(cli):
 
 def test_get_import_not_found(cli, api):
     resp = {"message": "No such import"}
-    api.add_response(f"/xfer/imports/{ID_0}", resp, status=404)
-    result = cli.run(f"import get {ID_0}")
+    api.add_response(IMP_URL, resp, status=404)
+    result = cli.run(f"import get {I_ID}")
     assert result.exit_code == 1
     assert "Error: No such import" in result.stderr
 
 
 def test_import_cancel(cli, api):
-    imp, stats = IMP.copy(), STATS_1.copy()
-    api.add_response(f"/xfer/imports/{I_ID}", imp)
-    api.add_response(f"/xfer/imports/{I_ID}/stats", stats)
+    imp, prog = IMP.copy(), PROG_1.copy()
+    api.add_response(IMP_URL, imp)
+    api.add_response(f"{IMP_URL}/progress2/sse", "", method="HEAD")
 
     def cancel_cb():
-        imp["status"] = stats["status"] = "canceling"
-        imp["stage"] = stats["stage"] = None
+        imp["status"] = prog["status"] = "canceling"
+        imp["stage"] = prog["stage"] = None
+
+        prog["totals"].update(
+            {
+                "success_files": 2,
+                "success_bytes": 10,
+                "processed_files": 2,
+                "processed_bytes": 10,
+                "discovered_files": 4,
+                "discovered_bytes": 20,
+            }
+        )
+
         return imp
 
-    api.add_callback(f"/xfer/imports/{I_ID}/cancel", cancel_cb, methods=["POST"])
+    def progress_cb():
+        return prog2_sse(prog), 200, SSE_HDR
+
+    api.add_callback(f"{IMP_URL}/cancel", cancel_cb, methods=["POST"])
+    api.add_callback(f"{IMP_URL}/progress2/sse", progress_cb, methods=["GET"])
     result = cli.run(f"import cancel {I_ID} --no-wait")
     assert result.exit_code == 0
     expected = STATS_1.copy()
@@ -436,7 +480,7 @@ def test_import_cancel(cli, api):
 
 
 def test_import_rerun(cli, api):
-    api.add_response(f"/xfer/imports/{I_ID}/rerun", IMP, method="POST")
+    api.add_response(f"{IMP_URL}/rerun", IMP, method="POST")
     result = cli.run(f"import rerun {I_ID} --no-wait")
     assert api.request_log[0] == f"POST /xfer/imports/{I_ID}/rerun"
     assert result.exit_code == 0
@@ -656,3 +700,8 @@ def import_post():
         "label": re.compile(f"Import via CLI from {DT_RE}"),
         "refs": {"project": P_ID, "storage": S_ID},
     }
+
+
+def prog2_sse(*events):
+    evt = "id: {}\nevent: progress\ndata: {}\n\n"
+    return "".join(evt.format(idx, json.dumps(data)) for idx, data in enumerate(events))

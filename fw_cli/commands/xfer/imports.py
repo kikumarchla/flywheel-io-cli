@@ -918,16 +918,6 @@ class Progress2(AttrDict):
         self["items"].extend(progress.pop("items", []))
         self.update(progress)
 
-    def set_stats(self, stats: dict) -> None:
-        """Apply updates from an xfer stats model."""
-        self.pop("stage", None)
-        for old_key, new_key in self.compat_map.items():
-            node = self
-            while "." in new_key:
-                prefix, new_key = new_key.split(".", maxsplit=1)
-                node = node.setdefault(prefix, {})
-            node[new_key] = stats.get(old_key)
-
     compat_map = {
         "status": "status",
         "status_reason": "status_reason",
@@ -966,8 +956,6 @@ class ProgressStream(Thread):
         """Run progress streaming thread."""
         self.running = True
         url = f"{self.url}/progress2/sse?wait={self.wait}&tree={self.tree}"
-        if self.compat:
-            url = f"{self.url}/events?wait={self.wait}"
         with self.fw.get(url, stream=True) as resp:
             for event in resp.iter_events():
                 # TODO fix performance - capping items in xfer at 25 for now
@@ -990,8 +978,6 @@ class ProgressStream(Thread):
 
     def __next__(self) -> Progress2:
         """Return progress totals and items since the last call."""
-        if self.compat:
-            self.prog.set_stats(self.fw.get(f"{self.url}/stats"))
         return self.prog
 
 
