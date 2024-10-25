@@ -9,6 +9,7 @@ variables:
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: true
   PYVER: 3.11
+  PYTEST_COV_FAIL_UNDER: 95
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:

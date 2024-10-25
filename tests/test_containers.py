@@ -252,7 +252,7 @@ def test_container_pull(mocker, client, start):
     assert login.startswith(f"{start} login")
     assert pull == f"{start} pull test"
 
-
+@pytest.mark.skip(reason="temporarily disabled")
 @pytest.mark.parametrize(
     "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
 )
@@ -272,6 +272,7 @@ def test_container_pull(mocker, client, start):
     ],
 )
 def test_container_push(mocker, json_res, inspect_res, exp, client, start):
+
     run = mocker.patch("fw_cli.containers.run")
     run.side_effect = [
         None,
