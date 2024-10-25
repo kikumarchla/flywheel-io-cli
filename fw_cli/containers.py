@@ -85,13 +85,12 @@ def get_container_client():
     raise NotImplementedError(f"Container Client: '{c_client}' not implemented")
 
 
-def get_remote_digest(
-    image: str, version: str
-) -> str:
+def get_remote_digest(image: str, version: str) -> str:
     """Parse docker digest from remote registry."""
     # Need to fallback to repository v2 api to get the digest from the headers.
     import requests
     from requests.auth import HTTPBasicAuth
+
     state = get_state()
     curr_profile = state.profile
     fw = get_fw_client(curr_profile.api_key)
@@ -111,18 +110,19 @@ def get_remote_digest(
     token = resp.json().get("token")
     headers = {
         "Authorization": f"Bearer {token}",
-        "Accept": ", ".join([
-            "application/vnd.docker.distribution.manifest.v2+json",
-            "application/vnd.oci.image.manifest.v1+json",
-            "application/vnd.oci.image.index.v1+json",
-        ]),
+        "Accept": ", ".join(
+            [
+                "application/vnd.docker.distribution.manifest.v2+json",
+                "application/vnd.oci.image.manifest.v1+json",
+                "application/vnd.oci.image.index.v1+json",
+            ]
+        ),
     }
     log.debug("Requesting manifest")
     resp = requests.get(f"{domain}/v2/{image}/manifests/{version}", headers=headers)
     digest = resp.headers.get("Docker-Content-Digest")
     log.debug("Got digest: %s", digest)
     return digest
-
 
 
 class ContainerClient(ABC):  # pragma: no cover
@@ -247,7 +247,7 @@ class ContainerClient(ABC):  # pragma: no cover
         self.login()
         cmdline = [*self.cmd(), "push", target]
         run(cmdline)
-        _,  i_name, i_version = parse_image_name(target)
+        _, i_name, i_version = parse_image_name(target)
         log.debug(f"Getting remote digest for {i_name}:{i_version}")
         return get_remote_digest(i_name, i_version)
 
@@ -340,12 +340,9 @@ class PodmanClient(ContainerClient):
         im = self.inspect(target)
         if not im:
             return ""
-        t_domain, t_name, _ = parse_image_name(target)
-        for it in im.get("RepoDigests", []):
-            domain, name, digest = parse_repo_digest(it)
-            if domain == t_domain and name == t_name:
-                return digest
-        return ""
+        _, i_name, i_version = parse_image_name(target)
+        log.debug(f"Getting remote digest for {i_name}:{i_version}")
+        return get_remote_digest(i_name, i_version)
 
     def build(  # noqa: PLR0913
         self,
