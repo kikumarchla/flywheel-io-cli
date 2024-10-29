@@ -80,6 +80,7 @@ def create(  # noqa: PLR0913
     malware_scan: t.Optional[bool] = Option(
         None,
         "--malware-scan/--no-malware-scan",
+        hidden=True,
         help="Run ClamAV on files when importing from the storage",
     ),
     wait: bool = Option(

@@ -230,8 +230,8 @@ uid_scope_opt: UIDScope | None = Option(
 )
 malware_scan_opt: bool | None = Option(
     None,
-    # TODO TBD this is too long right now
     "--malware-scan/--no-malware-scan",
+    hidden=True,
     help="Run ClamAV on files before letting into the system",
 )
 tree_opt = Option(
