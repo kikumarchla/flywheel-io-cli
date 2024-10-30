@@ -27,18 +27,38 @@ bash and zsh using `~/.bash_profile` and `~/.zshenv` respectively.
 
 {{asciinema("install.rec", rows="23")}}
 
-The tab-completion script - requires bash or zsh - can be generated as below:
-
-```bash
-fw-beta --completion >/etc/bash_completion.d/fw-beta
-```
-
 While `stable` is recommended since it always points to the most recent CLI tag,
 other versions are also available if needed:
 
 - `latest` - the bleeding-egde build from the tip of the `main` branch
 - `<branch>` - branch-specific builds for feature testing
 - `<tag>` - tag builds for explicitly using a specific version
+
+### Tab Completion
+
+Tab completion is supported by the CLI. This can be enabled for `bash` and `zsh`
+with the following commands:
+
+```bash
+fw-beta --completion >/etc/bash_completion.d/fw-beta
+source /etc/bash_completion.d/fw-beta
+```
+
+Alteratively, the following commands can also be used to enable tab completion:
+
+For `bash`:
+
+```bash
+fw-beta --completion | tee -a ~/.bashrc
+source ~/.bashrc
+ ```
+
+For `zsh`:
+
+```bash
+fw-beta --completion | tee -a ~/.zshrc
+source ~/.zshrc
+```
 
 ## Version skew
 
