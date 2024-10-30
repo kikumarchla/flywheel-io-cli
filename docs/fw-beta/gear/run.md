@@ -28,13 +28,15 @@ present locally and mounted into the container that runs the gear.
 ## Using with `job pull`
 
 `job pull` pulls a job for a gear that has _already_ run on Flywheel, therefore every
-component of the above gear structure will already be present, so you can run `gear run`
-directly from that directory
+component of the above gear structure will already be present. You can then run `gear run`
+directly from that directory to run the gear locally. Be sure that necessary keys are
+configured, as these are not pulled from Flywheel.
 
 ## Using with `gear config`
 
-`gear config` allows you to build a gear config.json from scratch.  This is useful if
-you are developing a gear that hasn't been run on Flywheel yet.
+You can also run a gear that has not been previously run on Flywheel, such as a gear
+that you are developing locally. To set up the proper gear directory above, use the
+following commands:
 
 Since the gear hasn't been run yet, after building the config, you first run `gear run
 --prepare` which create the above directory structure. Subsequently you can run `gear
