@@ -13,6 +13,9 @@ site configuration within the
     and `shasum` (or `sha256sum`) in order to download, extract, and
     verify the CLI.
 
+
+    **Note:** The CLI only works on Linux and OSX. Windows support is coming soon.
+
 The `stable` version can be installed on Linux and OSX using a bootstrap script:
 
 ```bash
