@@ -1,8 +1,7 @@
 FROM flywheel/python:3.11-debian AS base
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /src
-ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login" \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/bin:/venv/bin
+ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
 RUN apt-get -yq update; \
     apt-get -yq install --no-install-recommends bash-completion git; \
     echo ". /usr/share/bash-completion/bash_completion" >>~/.bashrc; \
