@@ -77,11 +77,10 @@ def create(  # noqa: PLR0913
             f"  [{cyan('auto')}|import|export]"
         ),
     ),
-    malware_scan: t.Optional[bool] = Option(
+    scan: t.Optional[bool] = Option(
         None,
-        "--malware-scan/--no-malware-scan",
-        hidden=True,
-        help="Run ClamAV on files when importing from the storage",
+        "--scan/--no-scan",
+        help="Scan files for malware when importing from the storage",
     ),
     wait: bool = Option(
         True,
@@ -150,8 +149,8 @@ def create(  # noqa: PLR0913
     if mode == "export":
         payload["imports_enabled"] = False
         payload["exports_enabled"] = True
-    if malware_scan is not None:  # pragma: no cover
-        payload["malware_scan"] = malware_scan
+    if scan is not None:  # pragma: no cover
+        payload["malware_scan"] = scan
 
     fw = get_state().fw
     storage = fw.post("/xfer/storages", json=payload)
@@ -235,6 +234,72 @@ def get(
         autopager(format_json(storage))
 
     if storage.status_check == "failed":
+        raise Exit(code=1)
+    raise Exit(code=0)
+
+
+def update(  # noqa: PLR0913
+    storage_id: str = Argument(
+        ...,
+        metavar="STORAGE",
+        help="Storage ID to update",
+    ),
+    url: str = Option(
+        None,
+        "-u",
+        "--url",
+        metavar="URL",
+        help="Storage connection URL",
+    ),
+    label: t.Optional[str] = Option(
+        None,
+        metavar="TXT",
+        help="Label to assign to the storage",
+    ),
+    mode: StorageMode = Option(
+        StorageMode.auto,
+        "-m",
+        "--mode",
+        metavar="M",
+        show_default=False,
+        help="Set mode to allow only imports or exports  [import|export]",
+    ),
+    scan: t.Optional[bool] = Option(
+        None,
+        "--scan/--no-scan",
+        help="Scan files for malware when importing from the storage",
+    ),
+    wait: bool = Option(
+        True,
+        "--wait/--no-wait",
+        help="Wait for the status check to finish before exit",
+    ),
+) -> None:
+    """Update an existing storage by ID."""
+    payload: dict = {}
+    if label:
+        payload["label"] = label
+    if url:  # pragma: no cover
+        payload["url"] = url
+    if mode == "import":  # pragma: no cover
+        payload["imports_enabled"] = True
+        payload["exports_enabled"] = False
+    if mode == "export":  # pragma: no cover
+        payload["imports_enabled"] = False
+        payload["exports_enabled"] = True
+    if scan is not None:
+        payload["malware_scan"] = scan
+
+    fw = get_state().fw
+    storage = fw.patch(f"/xfer/storages/{storage_id}", json=payload)
+    text = format_storage(storage)
+    with Live(text, auto_refresh=False) as live:  # pragma: no cover
+        while wait and storage.status_check not in {"success", "failed"}:
+            time.sleep(1)
+            storage = fw.get(f"/xfer/storages/{storage['_id']}")
+            live.update(format_storage(storage), refresh=True)
+
+    if storage.status_check == "failed":  # pragma: no cover
         raise Exit(code=1)
     raise Exit(code=0)
 

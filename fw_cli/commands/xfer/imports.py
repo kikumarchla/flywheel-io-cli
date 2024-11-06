@@ -230,9 +230,9 @@ uid_scope_opt: UIDScope | None = Option(
 )
 malware_scan_opt: bool | None = Option(
     None,
-    "--malware-scan/--no-malware-scan",
+    "--scan/--no-scan",
     hidden=True,
-    help="Run ClamAV on files before letting into the system",
+    help="Scan files for malware when importing",
 )
 tree_opt = Option(
     False,

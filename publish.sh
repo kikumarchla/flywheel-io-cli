@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-PS4='+ ${BASH_SOURCE//$PWD\//}:${LINENO} ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
-cr=$'\033[1;31m'
+PS4='+ ${BASH_SOURCE#$PWD\/}:${LINENO} ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
 cg=$'\033[1;32m'
 c0=$'\033[0m'
 test -z "${DEBUG:-}" || set -x
@@ -41,21 +40,18 @@ main() {
 }
 
 log() {( set +x; printf >&2 "${cg}INFO${c0} %b\n" "$*"; )}
-die() {( set +x; printf >&2 "${cr}CRIT${c0} %b\n" "$*"; )}
 
 vle() { [[ "$1" = "$(printf "%s\n" "$@"|sort -V|head -n1)" ]]; }
 vlt() { [[ "$1" != "$2" ]] && vle "$@"; }
-vget() {
-    xh -IF "$FLYWHEEL_DIST_URL/$1/install.sh" \
-        | rg "^CLI_VERSION=" \
-        | sd "CLI_VERSION=" "" \
-        || echo "0.0.0"
+vget() { xh -IF "$FLYWHEEL_DIST_URL/$1/install.sh" \
+    | rg "^CLI_VERSION=" \
+    | sd "CLI_VERSION=" "" \
+    || echo "0.0.0"
 }
 
-gs() {
-    gsutil \
-      -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS" \
-      -h "Cache-Control:no-cache,max-age=0" -m "$@"
+gs() { gsutil \
+    -o "Credentials:gs_service_key_file=$GOOGLE_APPLICATION_CREDENTIALS" \
+    -h "Cache-Control:no-cache,max-age=0" -m "$@"
 }
 
 main "$@"
