@@ -24,7 +24,7 @@ from ..utils import OutputFormat, autopager, format_json, format_yaml
 class StorageMode(enum.StrEnum):
     """Storage mode - enabling imports, exports."""
 
-    auto = "auto"
+    all = "all"
     imp = "import"
     exp = "export"
 
@@ -67,14 +67,14 @@ def create(  # noqa: PLR0913
         help="Connector to attach the storage to",
     ),
     mode: StorageMode = Option(
-        StorageMode.auto,
+        StorageMode.all,
         "-m",
         "--mode",
         metavar="M",
         show_default=False,
         help=(
             "Set mode to allow only imports or exports"
-            f"  [{cyan('auto')}|import|export]"
+            f"  [{cyan('all')}|import|export]"
         ),
     ),
     scan: t.Optional[bool] = Option(
@@ -143,6 +143,9 @@ def create(  # noqa: PLR0913
             raise Error("Absolute fs:// storage path required")
     else:
         payload["provider"] = provider
+    if mode == "all":
+        payload["imports_enabled"] = True
+        payload["exports_enabled"] = True
     if mode == "import":
         payload["imports_enabled"] = True
         payload["exports_enabled"] = False
@@ -244,20 +247,18 @@ def update(  # noqa: PLR0913
         metavar="STORAGE",
         help="Storage ID to update",
     ),
-    url: str = Option(
-        None,
-        "-u",
-        "--url",
-        metavar="URL",
-        help="Storage connection URL",
-    ),
     label: t.Optional[str] = Option(
         None,
         metavar="TXT",
         help="Label to assign to the storage",
     ),
-    mode: StorageMode = Option(
-        StorageMode.auto,
+    config: t.List[str] = Option(
+        [],
+        metavar="KEY=VAL",
+        help="Storage config options",
+    ),
+    mode: t.Optional[StorageMode] = Option(
+        None,
         "-m",
         "--mode",
         metavar="M",
@@ -276,11 +277,24 @@ def update(  # noqa: PLR0913
     ),
 ) -> None:
     """Update an existing storage by ID."""
+    storage = get_storage(storage_id)
     payload: dict = {}
+    if config:
+        kv_pairs = [c.split("=", maxsplit=1) for c in config]
+        invalid = [kv[0] for kv in kv_pairs if len(kv) == 1]
+        if invalid:
+            raise Error(f"Missing value for `--config`: {', '.join(invalid)}")
+        nulls = ["none", "null"]
+        payload["config"] = {k: None if v.lower() in nulls else v for k, v in kv_pairs}
+        immutable = set(payload["config"].keys()) & {"type", "path", "bucket"}
+        if immutable:
+            raise Error(f"Storage {', '.join(immutable)} cannot be changed")
+        payload["config"]["type"] = storage.config.type
     if label:
         payload["label"] = label
-    if url:  # pragma: no cover
-        payload["url"] = url
+    if mode == "all":  # pragma: no cover
+        payload["imports_enabled"] = True
+        payload["exports_enabled"] = True
     if mode == "import":  # pragma: no cover
         payload["imports_enabled"] = True
         payload["exports_enabled"] = False
