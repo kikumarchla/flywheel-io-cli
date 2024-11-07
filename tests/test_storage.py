@@ -71,6 +71,8 @@ def test_create_with_options(cli, api):
         "label": "label",
         "url": "fs:///tmp",
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
+        "imports_enabled": True,
+        "exports_enabled": True,
     }
 
 
@@ -103,6 +105,8 @@ def test_create_gs_key_json(cli, api):
         "label": "label",
         "url": 'gs://bucket/prefix?application_credentials={"type":"service_account"}',
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
+        "imports_enabled": True,
+        "exports_enabled": True,
     }
 
 
@@ -122,6 +126,8 @@ def test_create_gs_key_file(cli, api, tmp_path):
         "label": "label",
         "url": 'gs://bucket/prefix?application_credentials={"type":"service_account"}',
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
+        "imports_enabled": True,
+        "exports_enabled": True,
     }
 
 
@@ -313,23 +319,37 @@ def test_get_exit_codes(cli, api, status, code):
 
 def test_update(cli, api):
     storage = STORAGE.copy()
-    storage["label"] = "foo"
+    api.add_response(f"/xfer/storages/{ID_0}", storage, method="GET")
     api.add_response(f"/xfer/storages/{ID_0}", storage, method="PATCH")
     result = cli.run(f"admin storage update {ID_0} --label foo")
     assert result.exit_code == 0
     assert result.stdout == (
         "   ID 000000000000000000000000 \n"
         "  URL fs:///tmp                \n"
-        "Label foo                      \n"
+        "Label Storage                  \n"
         "Check success                  "
     )
-    request = api.pop_first()
+    request = api.requests[-1]
     expected = {"label": "foo"}
     assert_like(expected, request.json)
     result = cli.run(f"admin storage update {ID_0} --no-scan")
     assert result.exit_code == 0
-    request = api.pop_first()
+    request = api.requests[-1]
     expected = {"malware_scan": False}
+    assert_like(expected, request.json)
+    result = cli.run(f"admin storage update {ID_0} --config chown")
+    assert result.exit_code == 1
+    result = cli.run(f"admin storage update {ID_0} --config type=s3")
+    assert result.exit_code == 1
+    result = cli.run(f"admin storage update {ID_0} --config path=/tmp")
+    assert result.exit_code == 1
+    result = cli.run(f"admin storage update {ID_0} --config bucket=foo")
+    assert result.exit_code == 1
+    config = "--config chown=None --config chmod=664"
+    result = cli.run(f"admin storage update {ID_0} {config}")
+    assert result.exit_code == 0
+    request = api.requests[-1]
+    expected = {"config": {"chown": None, "chmod": "664"}}
     assert_like(expected, request.json)
 
 
