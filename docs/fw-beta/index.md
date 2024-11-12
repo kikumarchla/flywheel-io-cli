@@ -73,10 +73,11 @@ in tandem with a specific Flywheel release as listed below:
 
 | Flywheel | fw-beta |
 |----------|---------|
+| `19.4`   | `0.19`  |
+| `19.3`   | `0.18`  |
 | `19.2`   | `0.17`  |
 | `19.0`   | `0.16`  |
 | `18.0`   | `0.14`  |
-| `17.6`   | `0.13`  |
 
 ## Running in Docker
 
