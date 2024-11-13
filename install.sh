@@ -115,7 +115,7 @@ test -t 1 || ERROR=ERROR && ERROR="\033[1;31mERROR\033[0m"
 log() { printf >&2 "$INFO %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
-checksum() { $SHA_CMD -c -s "$@"; }
+checksum() { $SHA_CMD -c --status "$@"; }
 
 
 main "$@"

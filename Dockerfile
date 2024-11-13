@@ -1,18 +1,14 @@
-FROM flywheel/python:3.11-debian AS base
+FROM flywheel/python:3.11 AS base
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /src
 ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
-RUN apt-get -yq update; \
-    apt-get -yq install --no-install-recommends bash-completion git; \
-    echo ". /usr/share/bash-completion/bash_completion" >>~/.bashrc; \
-    rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache bash-completion; \
+    echo ". /usr/share/bash-completion/bash_completion" >>~/.bashrc;
 COPY requirements.txt ./
 RUN uv pip install -rrequirements.txt
 
 FROM base AS dev
-RUN apt-get -yq update; \
-    apt-get -yq install --no-install-recommends cargo curl make xz-utils; \
-    rm -rf /var/lib/apt/lists/*; \
+RUN apk add --no-cache cargo git make xz; \
     uv pip install gsutil poetry
 COPY requirements-dev.txt ./
 RUN uv pip install -rrequirements-dev.txt

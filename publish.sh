@@ -6,10 +6,6 @@ c0=$'\033[0m'
 test -z "${DEBUG:-}" || set -x
 
 main() {
-    export FORCE_COLOR=1
-    export PIP_CACHE_DIR=$PWD/.cache/pip
-    export POETRY_CACHE_DIR=$PWD/.cache/poetry
-    make
     cd dist
     for file in $(find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort); do
         file_sha=$file.sha256
