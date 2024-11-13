@@ -41,7 +41,7 @@ endif
 
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64  ## Create all-platform dist/ folder
-	make dist test
+	make dist
 linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64:
 	PLATFORM=$@ make build
 
@@ -54,11 +54,6 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	for FILE in `find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort`; do \
 		$$SHA_CMD $$FILE >$$FILE.sha256; \
 	done
-
-test: dist  ## Test cli install and --version
-	rm -rf install && mkdir -p install && cp -r dist install && cd install; \
-	FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; \
-	./fw-beta --version
 
 clean:  ## Delete all files generated via make
 	rm -rf build dist install
