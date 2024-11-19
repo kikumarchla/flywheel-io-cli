@@ -1,4 +1,4 @@
-FROM flywheel/python:3.11 AS base
+FROM flywheel/python:3.12 AS base
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /src
 ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
