@@ -43,7 +43,7 @@ download() {(
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
     ARC=$1
     ARC_SHA=$1.sha256
-    if test -s "$ARC_SHA" && test -n "${MAKELEVEL:-}"; then
+    if test -s "$ARC_SHA" && test -n "${CI_COMMIT_SHA:-}"; then
         log "Using cached $ARC_SHA"
     else
         log "Downloading $ARC_SHA"

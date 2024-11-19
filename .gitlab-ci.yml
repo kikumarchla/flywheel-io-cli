@@ -8,7 +8,11 @@ variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: true
-  PYVER: 3.11
+
+test:python:3.11:
+  extends: .test:python
+  variables:
+    PYVER: 3.11
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
@@ -35,6 +39,7 @@ publish:cli:
     - prun "$DEV_IMG" make
     - prun flywheel/python:debian bash -euxc '
         apt-get -yq update; apt-get -yq install --no-install-recommends curl;
+        rm -rf install && mkdir -p install && cp -r dist install && cd install;
         FW_CLI_INSTALL_DIR=`pwd` ./dist/install.sh; ./fw-beta --version;
       '
     - prun -v"$GOOGLE_APPLICATION_CREDENTIALS:$GOOGLE_APPLICATION_CREDENTIALS"
