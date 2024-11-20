@@ -86,7 +86,7 @@ def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
     """Validate fail-fast."""
     if ctx.resilient_parsing:  # pragma: no cover
         return value
-    if value is not None and not re.match(r"0|[1-9]\d*%?", value):
+    if value is not None and not re.match(r"^(0|[1-9][0-9]*)%?$", value):
         raise BadParameter("Invalid number/percent")
     return value
 
