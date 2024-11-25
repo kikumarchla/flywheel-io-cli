@@ -9,7 +9,7 @@ from typing import List, Optional
 import rich
 import typer
 import typer.main
-from click import Command, Context, Group, HelpFormatter, Option, Parameter, formatting
+from click import Command, Context, HelpFormatter, Option, Parameter, formatting
 from typer.completion import completion_init
 from typer.core import TyperCommand, TyperGroup, _typer_format_options
 
@@ -204,11 +204,11 @@ def wrap_text(
 
 
 Command.get_help = get_help  # type: ignore
-Group.list_commands = list_commands  # type: ignore
 HelpFormatter.write_heading = write_heading  # type: ignore
 HelpFormatter.write_dl = write_dl  # type: ignore
 formatting.wrap_text = wrap_text  # type: ignore
 typer.main.get_group = get_group  # type: ignore
 TyperGroup.format_options = typer_format_options  # type: ignore
+TyperGroup.list_commands = list_commands  # type: ignore
 
 rich.reconfigure(highlighter=None, soft_wrap=True)
