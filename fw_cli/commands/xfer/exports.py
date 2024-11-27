@@ -29,6 +29,7 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
+from .utils import FINALS, get_status, has_failed
 
 
 def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
@@ -383,7 +384,7 @@ def get(
     """
     fw = get_state().fw
     exp = get_export(export_id)
-    finished = is_final(exp.status)
+    finished = get_status(exp) in FINALS
     if logs:  # pragma: no cover
         if finished:
             url = fw.get(f"/xfer/exports/{export_id}/logs").url
@@ -633,11 +634,6 @@ def get_export(export_id: str, **params) -> AttrDict:
         raise Error(exc.json()["message"]) from None
 
 
-def is_final(status: str) -> bool:
-    """Return True IFF the given status is terminal."""
-    return status in {"success", "failed", "canceled"}  # pragma: no cover
-
-
 def show_export_progress(
     export_id: str,
     wait: bool = False,
@@ -648,41 +644,43 @@ def show_export_progress(
     src = f"fw://{exp.project.parents.group}/{exp.project.label}"
     dst = exp.get("storage", {}).get("url", "-")
 
-    def get_stats():
+    def get_progress():
         return get_state().fw.get(f"/xfer/exports/{export_id}/progress2")
 
     def format_lines(stats):
         yield format_status(export_id, src, dst, stats, wait)
         yield from format_progress(stats, show_pbar=wait)
 
-    stats = get_stats()
-    group = Group(*format_lines(stats))
+    progress = get_progress()
+    group = Group(*format_lines(progress))
     with Live(group, refresh_per_second=20, console=console) as live:
-        while wait and not is_final(stats.status):  # pragma: no cover
+        while wait and get_status(progress) not in FINALS:  # pragma: no cover
             time.sleep(1)
-            stats = get_stats()
-            live.update(Group(*format_lines(stats)), refresh=True)
-    if stats.status == "failed":
-        raise Error(stats.status_reason)
+            progress = get_progress()
+            live.update(Group(*format_lines(progress)), refresh=True)
+    if get_status(progress) == "failed":
+        status_msg = progress.get("status_reason") or "Unknown error"
+        report_cmd = f"fw-beta export get {export_id} --report=csv"
+        raise Error(f"{status_msg.replace('logs', 'report')}\n" f"> {report_cmd}")
 
 
 def format_status(
-    export_id: str, src: str, dst: str, stats: AttrDict, wait: bool
+    export_id: str, src: str, dst: str, progress: AttrDict, wait: bool
 ) -> Group:
     """Format status and source/destination lines."""
     id_line = Text.assemble(("Export", "bold"), (f" {export_id}", "cyan"))
     cols: t.Any = [id_line]
     # show spinner if status is not final
-    if wait and not is_final(stats.status):  # pragma: no cover
+    if wait and get_status(progress) not in FINALS:  # pragma: no cover
         cols.append(Spinner("dots"))
     else:
         cols.append(" ")
     # show status
-    cols.append(s.status(stats.status))
-    if stats.get("elapsed_time"):
-        cols.append(f" {hrtime(stats.elapsed_time)}")
-    if stats.get("stage"):
-        cols.append(f"- {stats.stage.replace('_', ' ')} ...")
+    cols.append(s.status(progress.status, has_failed(progress)))
+    if progress.get("elapsed_time"):
+        cols.append(f" {hrtime(progress.elapsed_time)}")
+    if progress.get("stage"):
+        cols.append(f"- {progress.stage.replace('_', ' ')} ...")
     grid = Table.grid(padding=(0, 1))
     grid.add_row(*cols)
     return Group(
@@ -760,7 +758,7 @@ def format_page(page: dict) -> t.Union[Text, Table]:
     for exp in page["results"]:
         cells = []
         cells.append(s.cyan(exp["_id"]))
-        cells.append(s.status(exp["status"]))
+        cells.append(s.status(get_status(exp), has_failed(exp)))
         total_time, completed = exp.get("total_time"), exp.get("completed")
         cells.append(hrtime(total_time) if total_time else "-")
         c_ago = None

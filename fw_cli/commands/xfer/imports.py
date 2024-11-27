@@ -36,6 +36,7 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
+from .utils import FINALS, get_status, has_failed
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
@@ -349,7 +350,7 @@ def get(  # noqa PLR0913
     """
     fw = get_state().fw
     imp = get_import(import_id)
-    finished = is_final(imp.status)
+    finished = get_status(imp) in FINALS
     report = resolve_typer_option_default(report)
     logs = resolve_typer_option_default(logs)
     if report and not finished:
@@ -693,11 +694,6 @@ def get_import_payload(project: str, storage: str, **kwargs) -> dict:
     return imp.model_dump(mode="json", exclude_none=True)
 
 
-def is_final(status: t.Optional[str]) -> bool:
-    """Return True IFF the given status is terminal."""
-    return status in {"success", "skipped", "failed", "canceled"}  # pragma: no cover
-
-
 def show_import_progress(
     import_id: str,
     tree: bool = False,
@@ -724,14 +720,14 @@ def show_import_progress(
 
     group = Group(*render(progress))
     with Live(group, refresh_per_second=10, console=console) as live:
-        while wait and not is_final(progress.get("status")):  # pragma: no cover
+        while wait and get_status(progress) not in FINALS:  # pragma: no cover
             time.sleep(1)
             progress = next(progress_stream)
             live.update(Group(*render(progress)), refresh=True)
         progress_stream.join()
         progress = next(progress_stream)
         live.update(Group(*render(progress)), refresh=True)
-    if progress.get("status") == "failed":
+    if get_status(progress) == "failed":
         status_msg = progress.get("status_reason") or "Unknown error"
         report_cmd = f"fw-beta import get {import_id} --report=csv"
         raise Error(f"{status_msg.replace('logs', 'report')}\n" f"> {report_cmd}")
@@ -744,12 +740,12 @@ def format_status(
     id_line = Text.assemble(("Import", "bold"), (f" {import_id}", "cyan"))
     cols: t.Any = [id_line]
     # show spinner if status is not final
-    if wait and not is_final(progress.get("status")):  # pragma: no cover
+    if wait and get_status(progress) not in FINALS:  # pragma: no cover
         cols.append(Spinner("dots"))
     else:
         cols.append(" ")
     # show status
-    cols.append(s.status(progress.get("status", "")))
+    cols.append(s.status(get_status(progress), has_failed(progress)))
     if elapsed_time := progress.get("elapsed_time"):
         cols.append(f" {hrtime(elapsed_time)}")
     if stage := progress.get("stage"):
@@ -859,7 +855,7 @@ def format_tree(
     for item in reversed(progress.get("items", [])):
         item = AttrDict(item)
         status, dst_stat = item.get("status"), item.get("dst_stat", {})
-        if not is_final(status) or not dst_stat:
+        if status not in FINALS or not dst_stat:
             continue
         node = root
         if sub := dst_stat.get("subject"):
@@ -891,7 +887,7 @@ def format_page(page: dict) -> t.Union[Text, Table]:
     for imp in page["results"]:
         cells = []
         cells.append(s.cyan(imp["_id"]))
-        cells.append(s.status(imp["status"]))
+        cells.append(s.status(get_status(imp), has_failed(imp)))
         cells.append(hrtime(imp["total_time"]))
         c_ago = None
         if completed := imp.get("completed"):
@@ -917,25 +913,6 @@ class Progress2(AttrDict):
         self.pop("stage", None)
         self["items"].extend(progress.pop("items", []))
         self.update(progress)
-
-    compat_map = {
-        "status": "status",
-        "status_reason": "status_reason",
-        "stage": "stage",
-        "total_time": "elapsed_time",
-        "total_files": "totals.discovered_files",
-        "total_bytes": "totals.discovered_bytes",
-        "completed_files": "totals.success_files",
-        "completed_bytes": "totals.success_bytes",
-        "skipped_files": "totals.skipped_files",
-        "skipped_bytes": "totals.skipped_bytes",
-        "failed_files": "totals.failed_files",
-        "failed_bytes": "totals.failed_bytes",
-        "processed_files": "totals.processed_files",
-        "processed_bytes": "totals.processed_bytes",
-        "files_per_sec": "current_speed.files_per_sec",
-        "bytes_per_sec": "current_speed.bytes_per_sec",
-    }
 
 
 class ProgressStream(Thread):
