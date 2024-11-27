@@ -467,10 +467,8 @@ def test_import_cancel(cli, api):
     api.add_callback(f"{IMP_URL}/progress2/sse", progress_cb, methods=["GET"])
     result = cli.run(f"import cancel {I_ID} --no-wait")
     assert result.exit_code == 0
-    expected = STATS_1.copy()
-    expected.update(status="canceling", stage=None)
     assert result.stdout == (
-        "Import 000000000000000000000003   canceling  10s\n"
+        "Import 000000000000000000000003   cancelling  10s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
         "Discovered         4 files        20B\n"

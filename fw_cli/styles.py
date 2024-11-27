@@ -1,7 +1,6 @@
 """Styling shorthands."""
 
 import typing as t
-from collections import defaultdict
 from functools import partial
 
 from rich import get_console
@@ -18,10 +17,11 @@ def ansi_fn(style: str) -> t.Callable:
     return partial(ansi, style)
 
 
-def status(status_: str) -> str:
+def status(status_: str, has_failed: bool = False) -> str:
     """Colorize status."""
-    clrs: dict[str, str] = defaultdict(lambda: "yellow", success="green", failed="red")
-    return ansi(clrs[status_.strip()], status_)
+    clrs = {"success": "green", "completed": "green", "failed": "red"}
+    color = "yellow" if has_failed else clrs.get(status_.strip(), "yellow")
+    return ansi(color, status_)
 
 
 red = ansi_fn("red")
