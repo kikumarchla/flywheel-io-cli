@@ -29,7 +29,7 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
-from .utils import FINALS, get_status, has_failed
+from .utils import FINALS, get_status, has_failed, validate_filters
 
 
 def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
@@ -445,7 +445,7 @@ def list_(
     """
     params: dict = {"limit": limit, "join": ["project", "storage"]}
     if filters:  # pragma: no cover
-        params["filter"] = ",".join(filters)
+        params["filter"] = ",".join(validate_filters(filters))
     if after_id:  # pragma: no cover
         params["after_id"] = after_id
     if all_:  # pragma: no cover
@@ -676,7 +676,7 @@ def format_status(
     else:
         cols.append(" ")
     # show status
-    cols.append(s.status(progress.status, has_failed(progress)))
+    cols.append(s.status(get_status(progress), has_failed(progress)))
     if progress.get("elapsed_time"):
         cols.append(f" {hrtime(progress.elapsed_time)}")
     if progress.get("stage"):

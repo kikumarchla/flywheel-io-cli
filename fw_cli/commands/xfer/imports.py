@@ -36,7 +36,7 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
-from .utils import FINALS, get_status, has_failed
+from .utils import FINALS, get_status, has_failed, validate_filters
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
@@ -428,7 +428,7 @@ def list_(
     # TODO how to display after_id in text mode
     params: dict = {"limit": limit, "join": ["project", "storage"]}
     if filters:  # pragma: no cover
-        params["filter"] = ",".join(filters)
+        params["filter"] = ",".join(validate_filters(filters))
     if after_id:  # pragma: no cover
         params["after_id"] = after_id
     if all_:  # pragma: no cover

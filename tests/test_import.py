@@ -514,6 +514,20 @@ def test_import_list(cli, api, mocker):
     )
 
 
+def test_import_list_filter(cli, api, mocker):
+    result = cli.run("imports list --filter foobar")
+    assert result.exit_code == 1
+    api.add_response("/xfer/imports", {"results": []})
+    result = cli.run("imports list --filter status==cancelled --filter project=={P_ID}")
+    assert result.exit_code == 0
+    params = api.request_map["GET /xfer/imports"].params
+    assert params["filter"] == "project=={P_ID},status2==cancelled,status==canceled"
+    result = cli.run("imports list --filter status2==canceling")
+    assert result.exit_code == 0
+    params = api.request_map["GET /xfer/imports"].params
+    assert params["filter"] == "status2==cancelling,status==canceling"
+
+
 def test_list_imports_empty(cli, api):
     api.add_response("/xfer/imports", {"results": []})
     result = cli.run("imports list")

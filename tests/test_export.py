@@ -260,7 +260,7 @@ def test_export_cancel(cli, api):
     result = cli.run(f"export cancel {E_ID} --no-wait")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   canceled  10s\n"
+        "Export 000000000000000000000003   cancelled  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket"
     )
