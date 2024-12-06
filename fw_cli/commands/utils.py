@@ -26,6 +26,7 @@ from rich.segment import Segment
 from rich.syntax import Syntax
 from rich.text import Text
 from typer import Option, echo_via_pager
+from typer.models import OptionInfo
 
 from ..exceptions import Error
 from ..state import get_state
@@ -355,3 +356,8 @@ class MultiColorProgressBar(ProgressBar):
                 remaining_bars -= 1
             if remaining_bars:
                 yield Segment(bar * remaining_bars, style)
+
+
+def resolve_typer_option_default(value):
+    """Return the resolved typer option default unless set otherwise."""
+    return value.default if isinstance(value, OptionInfo) else value

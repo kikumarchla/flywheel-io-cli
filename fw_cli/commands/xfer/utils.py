@@ -1,6 +1,15 @@
 """Common xfer related utils."""
 
+import enum
 import re
+
+
+class ReportFormat(enum.StrEnum):
+    """Available operation report formats."""
+
+    jsonl = "jsonl"
+    csv = "csv"
+
 
 FINALS = {"success", "completed", "skipped", "failed", "canceled", "cancelled"}
 COMPAT = {"canceling": "cancelling", "canceled": "cancelled"}

@@ -29,7 +29,7 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
-from .utils import FINALS, get_status, has_failed, validate_filters
+from .utils import FINALS, ReportFormat, get_status, has_failed, validate_filters
 
 
 def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
@@ -362,19 +362,25 @@ def run(  # noqa: PLR0913
     get(exp["_id"], wait=wait, logs=None, output=output)
 
 
-def get(
+def get(  # noqa PLR0913
     export_id: str = Argument(
         ...,
         metavar="EXPORT",
         help="Export ID to show the details for",
     ),
+    wait: bool = wait_opt,
+    report: t.Optional[ReportFormat] = Option(
+        None,
+        "--report",
+        metavar="FMT",
+        help=r"Print import report in the given format \[jsonl|csv]",
+    ),
     logs: t.Optional[str] = Option(
         None,
         "--logs",
         metavar="FILE",
-        help="Download finished export logs to a file",
+        help="Download finished export logs to a file (deprecated)",
     ),
-    wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get export by ID.
@@ -385,6 +391,23 @@ def get(
     fw = get_state().fw
     exp = get_export(export_id)
     finished = get_status(exp) in FINALS
+    report = utils.resolve_typer_option_default(report)
+    logs = utils.resolve_typer_option_default(logs)
+    if report and not finished:
+        rprint("Reports are only available after completion")
+        return
+    # compat: return the old logs if the new report is not available yet
+    if report and "report" not in exp["refs"]:
+        report, logs = None, "-"  # pragma: no cover
+    if report:
+        report_url = f"/xfer/exports/{export_id}/report?format={report.value}"
+        while not (url := fw.get(report_url).url):
+            # TODO stderr spinner / notification when generating large CSV
+            time.sleep(1)
+        with fw.get(url, stream=True) as resp, gzip.open(resp.raw, "rt") as rf:
+            for line in rf:
+                print(line, end="")
+        return
     if logs:  # pragma: no cover
         if finished:
             url = fw.get(f"/xfer/exports/{export_id}/logs").url
@@ -392,7 +415,8 @@ def get(
             logs = "/dev/stdout" if logs == "-" else logs
             with gzip.open(response.raw) as rf, open(logs, "wb") as wf:
                 shutil.copyfileobj(rf, wf)
-            rprint(f"Export logs downloaded to {logs}")
+            if logs != "/dev/stdout":
+                rprint(f"Export logs downloaded to {logs}")
         else:
             # TODO consider server-side handling
             rprint("Export logs only available after completion")
