@@ -29,14 +29,13 @@ from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, BadParameter, Context, Option
-from typer.models import OptionInfo
 
 from ... import styles as s
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 from . import schedules, storages
-from .utils import FINALS, get_status, has_failed, validate_filters
+from .utils import FINALS, ReportFormat, get_status, has_failed, validate_filters
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
@@ -56,13 +55,6 @@ class MissingMeta(enum.StrEnum):
 
     fail = "fail"
     skip = "skip"
-
-
-class ReportFormat(enum.StrEnum):
-    """Available import report formats."""
-
-    jsonl = "jsonl"
-    csv = "csv"
 
 
 class UIDScope(enum.StrEnum):
@@ -351,8 +343,8 @@ def get(  # noqa PLR0913
     fw = get_state().fw
     imp = get_import(import_id)
     finished = get_status(imp) in FINALS
-    report = resolve_typer_option_default(report)
-    logs = resolve_typer_option_default(logs)
+    report = utils.resolve_typer_option_default(report)
+    logs = utils.resolve_typer_option_default(logs)
     if report and not finished:
         rprint("Reports are only available after completion")
         return
@@ -645,11 +637,6 @@ class ImportCreate(BaseModel):
 
 
 # HELPERS
-
-
-def resolve_typer_option_default(value):
-    """Return the resolved typer option default unless set otherwise."""
-    return value.default if isinstance(value, OptionInfo) else value
 
 
 def has_api_endpoint(endpoint: str) -> bool:

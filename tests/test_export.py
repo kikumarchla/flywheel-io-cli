@@ -19,12 +19,13 @@ E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
 PRJ = {"_id": P_ID, "label": "prj", "parents": {"group": "grp"}}
 STORAGE = {"config": {"type": "s3"}, "url": "s3://bucket"}
+EXP_URL = f"/xfer/exports/{E_ID}"
 EXP = {
     "_id": E_ID,
     "label": "Export",
     "status": "running",
     "total_time": 10,
-    "refs": {"project": P_ID, "storage": S_ID},
+    "refs": {"project": P_ID, "storage": S_ID, "report": None},
     "project": PRJ,
     "storage": STORAGE,
 }
@@ -248,6 +249,31 @@ def test_export_get_yaml(cli):
     assert result.exit_code == 0
     assert result.stdout[0] != "{"
     assert_like(EXP, yaml.safe_load(result.stdout))
+
+
+def test_export_get_report(cli, api, mocker):
+    mocker.patch("time.sleep")
+    report = "foo,bar,baz\nx,z,y\n"
+    report_gz = gzip.compress("foo,bar,baz\nx,z,y\n".encode("utf8"))
+    responses = [
+        ({"url": None}, 202, {}),
+        ({"url": f"{api.url}/download"}, 200, {}),
+    ]
+    response_it = iter(responses)
+    api.add_response(EXP_URL, {**EXP, "status2": "completed"})
+    api.add_callback(f"{EXP_URL}/report", lambda: next(response_it))
+    api.add_response("/download", report_gz)
+
+    result = cli.run(f"export get {E_ID} --report=csv")
+
+    assert result.exit_code == 0
+    assert result.stdout == report
+
+
+def test_export_get_report_before_completion(cli):
+    result = cli.run(f"export get {E_ID} --report=jsonl")
+    assert result.exit_code == 0
+    assert result.stdout == "Reports are only available after completion\n"
 
 
 def test_export_cancel(cli, api):
