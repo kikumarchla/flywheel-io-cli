@@ -7,7 +7,7 @@ test -z "${DEBUG:-}" || set -x
 
 main() {
     cd dist
-    for file in $(find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort); do
+    for file in $(find . -type f -name '*.tar.gz' | sed -E 's|^./||' | sort); do
         file_sha=$file.sha256
         xh -IF "$FLYWHEEL_DIST_URL/$file_sha" >"/tmp/$file_sha" 2>/dev/null || :
         if diff -q "$file_sha" "/tmp/$file_sha" >/dev/null; then
@@ -32,6 +32,9 @@ main() {
         log "Uploading $FLYWHEEL_DIST_URL/$ref/install.sh"
         gs cp install.sh "$FLYWHEEL_DIST/$ref/install.sh"
         gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.sh"
+        log "Uploading $FLYWHEEL_DIST_URL/$ref/install.ps1"
+        gs cp install.ps1 "$FLYWHEEL_DIST/$ref/install.ps1"
+        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.ps1"
     done
 }
 
