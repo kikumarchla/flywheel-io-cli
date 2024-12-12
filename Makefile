@@ -1,12 +1,12 @@
-SHELL    := bash
-SHELLOPT := -Eeuo pipefail
-PLATFORM ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
-XZ_OPT   := -9eT 0
+SHELL     := bash
+SHELLOPT  := -Eeuo pipefail
+PLATFORM  ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
+BUILD_DIR := build
 
 PYTHON_VERSION   := $(shell cat PYTHON_VERSION)
 PYTHON_MINOR     := $(shell PYTHON_VERSION=$(PYTHON_VERSION); echo $${PYTHON_VERSION%.*})
-PYTHON_BUILD_DIR := build/python-$(PLATFORM)
-PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).tar.xz
+PYTHON_BUILD_DIR := $(BUILD_DIR)/python-$(PLATFORM)
+PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).tar.gz
 
 ifdef CI_COMMIT_TAG
 CLI_FULLVER := $(CI_COMMIT_TAG)
@@ -18,12 +18,12 @@ COMMIT := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
 CLI_VERSION := $(subst main,latest,$(BRANCH))
 endif
-CLI_BUILD_DIR    := build/cli-$(PLATFORM)
+CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_WHEEL_VER    := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
 CLI_WHEEL        := dist/fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
-CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.xz
-PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
+CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
+INSTALL_SCRIPT   := install.sh
 
 ifeq ($(PLATFORM),linux-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
@@ -37,21 +37,27 @@ PLATFORM_WHEEL  := macosx_12_0_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
 PLATFORM_WHEEL  := macosx_12_0_arm64
+else ifeq ($(PLATFORM),windows-x86_64)
+PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
+PLATFORM_WHEEL  := win_amd64
+CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
+INSTALL_SCRIPT   := install.ps1
 endif
+PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-" -f 1)
+CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
+PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 
-
-all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64  ## Create all-platform dist/ folder
+all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
 	make dist
-linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64:
+linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64:
 	PLATFORM=$@ make build
 
-build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE)  ## Build python and cli for PLATFORM
+build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER)  ## Build python and cli for PLATFORM
 
 dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
-	cp install.sh dist && cd dist; \
-	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=$(CLI_VERSION)/" install.sh; \
+	cd dist; \
 	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
-	for FILE in `find . -type f -name '*.tar.xz' | sed -E 's|^./||' | sort`; do \
+	for FILE in `find . -type f -name '*.tar.gz' | sed -E 's|^./||' | sort`; do \
 		$$SHA_CMD $$FILE >$$FILE.sha256; \
 	done
 
@@ -70,29 +76,33 @@ $(PYTHON_ARCHIVE):
 		>$(PYTHON_BUILD_DIR)/python-build-standalone
 	xh -IF `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
 		| zstd -fd | tar xC $(PYTHON_BUILD_DIR)
-	cd $(PYTHON_BUILD_DIR)/python/install/lib; \
+	cd $(PYTHON_BUILD_DIR)/python/install/$(shell test $(PLATFORM) = windows-x86_64 && echo "Lib" || echo "lib" ); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
 		find . -type f -name '*.py' | xargs rm -f
 	rm -rf $(PYTHON_BUILD_DIR)/python/install/share
-	tar cJf $(PYTHON_ARCHIVE) -C $(PYTHON_BUILD_DIR)/python/install .
-
+	tar czf $(PYTHON_ARCHIVE) -C $(PYTHON_BUILD_DIR)/python/install .
 
 $(CLI_ARCHIVE): $(CLI_WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
+	sed 's/\(\s*and\s*\)\?platform_system == "$(PLATFORM_SYSTEM)"//g' requirements.txt > $(BUILD_DIR)/requirements-$(PLATFORM).txt
 	poetry run pip install --upgrade pip
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
 		--platform=$(PLATFORM_WHEEL) \
 		--python-version=$(PYTHON_VERSION) \
 		--only-binary=:all: \
-		--requirement=requirements.txt
+		--requirement=$(BUILD_DIR)/requirements-$(PLATFORM).txt
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
 		find . -type f -name '*.py' | xargs rm -f
 	cp PYTHON_VERSION $(CLI_BUILD_DIR)/PYTHON_VERSION
-	tar cJf $(CLI_ARCHIVE) -C $(CLI_BUILD_DIR) .
+	tar czf $(CLI_ARCHIVE) -C $(CLI_BUILD_DIR) .
+
+$(CLI_INSTALLER): $(CLI_WHEEL)
+	cp $(INSTALL_SCRIPT) dist && cd dist; \
+	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT);
 
 $(CLI_WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml

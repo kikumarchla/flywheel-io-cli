@@ -12,7 +12,7 @@ The '$CMD' command is added to the \$PATH via the current user's shell profile.
 "
 
 SHA_CMD=$(which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum)
-DEPS="bash curl grep tar xz ${SHA_CMD%% *}"
+DEPS="bash curl grep tar ${SHA_CMD%% *}"
 DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
 DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw"}
 DIST_DIR=$DIR/dist
@@ -32,9 +32,9 @@ main() {
     rm -rf "$INST_DIR"
     mkdir -p "$DIST_DIR" "$INST_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
-    download "fw-cli-$CLI_VERSION-$PLATFORM.tar.xz"
+    download "fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
     PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
-    download "python-$PYTHON_VERSION-$PLATFORM.tar.xz"
+    download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
     create_bin
     test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
 }
@@ -58,7 +58,7 @@ download() {(
     log "Verifying $ARC_SHA"
     checksum "$ARC_SHA"
     log "Extracting $ARC"
-    tar xJf "$DIST_DIR/$ARC" -C "$INST_DIR"
+    tar xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
 )}
 
 create_bin() {

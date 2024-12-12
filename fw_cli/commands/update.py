@@ -1,9 +1,10 @@
 """Update the CLI."""
 
 import os
+import platform
 import subprocess
 
-import requests
+import httpx
 from rich import print as rprint
 from typer import Argument
 
@@ -24,16 +25,21 @@ def update(
     - <tag>  - previously tagged version
     """
     # validate the specified version
-    install_sh = f"{FW_DIST}/fw-cli/{version}/install.sh"
-    response = requests.head(install_sh, timeout=(5, 10))
+    install_script = "install.ps1" if platform.system() == "Windows" else "install.sh"
+    installer_url = f"{FW_DIST}/fw-cli/{version}/{install_script}"
+    response = httpx.head(installer_url)
     if response.status_code in (403, 404):
         raise Error(f"Could not find the specified version: {version})")
 
     # detect the original installation method and use the same to update
     if os.getenv("FW_CLI_INSTALL_DIR"):
+        rprint(f"Updating CLI to {version} using {install_script}")
+        if platform.system() == "Windows":
+            cmd = ["powershell", "-Command", f"irm {installer_url} | iex"]
+            process = subprocess.run(cmd, shell=False, check=False)
+            return Exit(process.returncode)
         # installed via the recommended script which sets the install dir
-        rprint(f"Updating CLI to {version} using install.sh")
-        curl, bash = ["curl", install_sh], ["bash"]
+        curl, bash = ["curl", installer_url], ["bash"]
         process_curl = subprocess.Popen(curl, stdout=subprocess.PIPE)
         process_wc = subprocess.Popen(bash, stdin=process_curl.stdout)
         process_curl.stdout.close()

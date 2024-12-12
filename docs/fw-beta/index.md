@@ -7,16 +7,17 @@ site configuration within the
 
 ## Installing locally
 
+The `stable` version can be installed on Linux, OSX and Windows using a bootstrap script.
+
+### Linux and OSX
+
 !!! note "Prerequisites"
 
-    The install script requires `bash`, `curl`, `grep`, `tar`, `xz`,
+    The install script requires `bash`, `curl`, `grep`, `tar`,
     and `shasum` (or `sha256sum`) in order to download, extract, and
     verify the CLI.
 
-
     **Note:** The CLI only works on Linux and OSX. Windows support is coming soon.
-
-The `stable` version can be installed on Linux and OSX using a bootstrap script:
 
 ```bash
 curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | bash
@@ -29,6 +30,14 @@ Shell profiles are automatically updated to include `fw-beta` on the `PATH` for
 bash and zsh using `~/.bash_profile` and `~/.zshenv` respectively.
 
 {{asciinema("install.rec", rows="23")}}
+
+### Windows
+
+```powershell
+irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
+```
+
+### Other versions
 
 While `stable` is recommended since it always points to the most recent CLI tag,
 other versions are also available if needed:
