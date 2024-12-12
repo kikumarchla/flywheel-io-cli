@@ -22,10 +22,20 @@ assets = Path(__file__).parent / "assets"
 fw_cli.state.RETRY_BACKOFF_FACTOR = 0
 
 
+def pytest_addoption(parser):
+    parser.addoption("--no-wrap", action="store_true", help="raise raw cli exceptions")
+
+
 @pytest.fixture(scope="session", autouse=True)
-def wrap_errors(pytestconfig):
-    fw_cli.main.wrap_errors = "--pdb" not in pytestconfig.invocation_params.args
-    return fw_cli.main.wrap_errors
+def no_wrap_session(request):
+    # NOTE alters behavior for tests relying on the broad exc handler in main
+    fw_cli.main.wrap_errors = not request.config.getoption("--no-wrap")
+
+
+@pytest.fixture
+def no_wrap(mocker):
+    with mocker.patch("fw_cli.main.wrap_errors", False):
+        yield
 
 
 @pytest.fixture

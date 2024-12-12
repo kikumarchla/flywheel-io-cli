@@ -21,6 +21,7 @@ LOGS_RETAINED = int(os.getenv(f"{ENV_PREFIX}_LOGS_RETAINED", "50"))
 RETRY_BACKOFF_FACTOR = float(os.getenv(f"{ENV_PREFIX}_RETRY_BACKOFF_FACTOR", "0.1"))
 CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
 READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
+SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
 
 
 @functools.lru_cache()
@@ -67,9 +68,11 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
     """Return a Core-API client for the given API key."""
     kwargs.setdefault("connect_timeout", CONNECT_TIMEOUT)
     kwargs.setdefault("read_timeout", READ_TIMEOUT)
+    ssl_verify = kwargs.pop("ssl_verify", SSL_VERIFY)
+    kwargs.setdefault("verify", validate_ssl_verify(ssl_verify))
     return FWClient(
         api_key=api_key,
-        # TODO enable all useful features that are still opt-in
+        # TODO remove when updating to newer client which has these set
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
         client_version=__version__,
@@ -82,13 +85,30 @@ def get_fw_client_for_state(
     profile: Profile,
     connect_timeout: int = CONNECT_TIMEOUT,
     read_timeout: int = READ_TIMEOUT,
+    ssl_verify: str = SSL_VERIFY,
 ) -> FWClient:
     """Return a Core-API client for the given API key - no kwargs for state."""
     return get_fw_client(
         profile.api_key,
         connect_timeout=connect_timeout,
         read_timeout=read_timeout,
+        ssl_verify=ssl_verify,
     )
+
+
+def validate_ssl_verify(ssl_verify: bool | str) -> bool | str:  # pragma: no cover
+    """Return validated SSL verify parameter."""
+    if isinstance(ssl_verify, bool):
+        return ssl_verify
+    if ssl_verify.lower() in ("yes", "true", ""):
+        return True
+    if ssl_verify.lower() in ("no", "false"):
+        return False
+    if Path(ssl_verify).exists():
+        # NOTE requests handles CA bundle paths in verify
+        # TODO replace w/ loaded SSL ctx for httpx where this is deprecated
+        return ssl_verify
+    raise ValueError(f"Invalid SSL verify parameter: {ssl_verify!r}")
 
 
 class State:
@@ -99,6 +119,7 @@ class State:
     container_client: str = "docker"
     connect_timeout: int = CONNECT_TIMEOUT
     read_timeout: int = READ_TIMEOUT
+    ssl_verify: str = SSL_VERIFY
 
     config = Cached(get_config)
     profile = Cached(get_profile)
@@ -111,8 +132,15 @@ class State:
         self.config_file = self.app_dir / "config.yml"
         timestamp = get_datetime().strftime("%Y%m%dT%H%M%S")
         self.log_file = self.app_dir / f"logs/{timestamp}.{os.getpid()}.log"
+        self.ssl_verify = validate_ssl_verify(self.ssl_verify)
         self.secure_config()
         self.truncate_logs()
+
+    def __setattr__(self, name: str, value: t.Any) -> None:
+        """Set an attribute value by name on the instance."""
+        if name == "ssl_verify":
+            value = validate_ssl_verify(value)
+        super().__setattr__(name, value)
 
     def save_config(self) -> None:
         """Save the CLI config to disk."""
@@ -127,9 +155,9 @@ class State:
             self.app_dir.chmod(0o700)
         if self.config_file.exists():
             self.config_file.chmod(0o600)
-        for logfile in self.app_dir.glob("logs/*"):
+        for log_file in self.app_dir.glob("logs/*"):
             with suppress(FileNotFoundError):
-                logfile.chmod(0o600)
+                log_file.chmod(0o600)
 
     def truncate_logs(self, keep: int = LOGS_RETAINED) -> None:
         """Remove old log files, only keeping the N most recent ones."""
@@ -139,9 +167,9 @@ class State:
                 return path.stat().st_ctime
             return 0.0  # pragma: no cover
 
-        logfiles = sorted(self.app_dir.glob("logs/*"), key=sort_key, reverse=True)
-        for logfile in logfiles[keep:]:
-            logfile.unlink(missing_ok=True)
+        log_files = sorted(self.app_dir.glob("logs/*"), key=sort_key, reverse=True)
+        for log_file in log_files[keep:]:
+            log_file.unlink(missing_ok=True)
 
     @property
     def has_profile(self) -> bool:

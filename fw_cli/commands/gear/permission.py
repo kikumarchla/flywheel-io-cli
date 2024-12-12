@@ -109,8 +109,8 @@ def render_gear_permissions(name: str, perms: GearPermissions, fw: FWClient) -> 
     for perm in PERMISSION_TYPES:
         main_table.add_column(perm.capitalize())
     tables = {key: Table(box=None) for key in PERMISSION_TYPES}
-    for table in tables.keys():
-        tables[table].add_column("ID")
+    for table in tables.values():
+        table.add_column("ID")
     tables["projects"].add_column("Label")
 
     # Default don't render if no permissions are set

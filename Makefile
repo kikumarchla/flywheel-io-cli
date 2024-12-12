@@ -33,10 +33,10 @@ PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
 PLATFORM_WHEEL  := manylinux_2_17_aarch64
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_10_13_x86_64
+PLATFORM_WHEEL  := macosx_12_0_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_11_0_arm64
+PLATFORM_WHEEL  := macosx_12_0_arm64
 endif
 
 

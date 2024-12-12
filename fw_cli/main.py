@@ -60,7 +60,7 @@ def global_options(  # noqa: PLR0913
         help="Enable logging to stderr",
     ),
     container_client: Optional[str] = Option(
-        None,
+        "docker",
         "-c",
         "--container-client",
         envvar=f"{ENV_PREFIX}_CONTAINER_CLIENT",
@@ -83,6 +83,15 @@ def global_options(  # noqa: PLR0913
         help="Override default HTTP read timeout",
         show_envvar=False,
         show_default=False,
+        hidden=True,
+    ),
+    ssl_verify: str = Option(
+        "",
+        "--ssl-verify",
+        envvar=f"{ENV_PREFIX}_SSL_VERIFY",
+        show_default=False,
+        show_envvar=False,
+        help="Set SSL cert dir/file or set to 'no' to disable validation",
         hidden=True,
     ),
     completion: bool = Option(
@@ -110,8 +119,8 @@ def global_options(  # noqa: PLR0913
     state.debug = debug
     state.connect_timeout = connect_timeout
     state.read_timeout = read_timeout
-    if container_client:
-        state.container_client = container_client
+    state.ssl_verify = ssl_verify
+    state.container_client = container_client
     if debug:
         setup_logging(level="DEBUG", handler="stderr")
     else:
@@ -155,7 +164,8 @@ class FWRoot(FWGroup):
             # TODO show trace when verbose?
             # TODO offer uploading last run log.tar.gz?
             if wrap_errors:
-                raise Error(msg) from None
+                raise Error(msg) from exc
+            # allow re-raising exceptions as-is for debugging in tests
             raise  # pragma: no cover
 
 
