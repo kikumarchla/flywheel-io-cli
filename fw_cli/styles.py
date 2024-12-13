@@ -20,7 +20,8 @@ def ansi_fn(style: str) -> t.Callable:
 def status(status_: str, has_failed: bool = False) -> str:
     """Colorize status."""
     clrs = {"success": "green", "completed": "green", "failed": "red"}
-    color = "yellow" if has_failed else clrs.get(status_.strip(), "yellow")
+    color = clrs.get(status_.strip(), "yellow")
+    color = "yellow" if has_failed and color == "green" else color
     return ansi(color, status_)
 
 
