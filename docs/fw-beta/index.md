@@ -98,12 +98,12 @@ a limited number of Flywheel release versions is planned, but we aren't there ye
 While in beta, if you run into any issues please use the CLI version that was released
 in tandem with a specific Flywheel release as listed below:
 
-| Flywheel | fw-beta |
-|----------|---------|
-| `19.4`   | `0.19`  |
-| `19.3`   | `0.18`  |
-| `19.2`   | `0.17`  |
-| `19.0`   | `0.16`  |
-| `18.0`   | `0.14`  |
+| Flywheel   | fw-beta   |
+|------------|-----------|
+| `19.5.x`   | `0.20.x`  |
+| `19.4.x`   | `0.19.x`  |
+| `19.3.x`   | `0.18.x`  |
+| `19.2.x`   | `0.17.x`  |
+| `19.0.x`   | `0.16.x`  |
 
 {{usage}}
