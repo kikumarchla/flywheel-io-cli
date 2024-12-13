@@ -58,19 +58,37 @@ source /etc/bash_completion.d/fw-beta
 
 Alteratively, the following commands can also be used to enable tab completion:
 
-For `bash`:
-
 ```bash
+# for bash
 fw-beta --completion | tee -a ~/.bashrc
 source ~/.bashrc
- ```
 
-For `zsh`:
-
-```bash
+# for zsh
 fw-beta --completion | tee -a ~/.zshrc
 source ~/.zshrc
 ```
+
+## Running in Docker
+
+Alternatively the CLI can be run within the
+[`flywheel/cli`](https://hub.docker.com/repository/docker/flywheel/cli) Docker
+image:
+
+```bash
+docker run --rm -itv$HOME:$HOME -w$HOME \
+    -eFW_UID=$(id -u) -eFW_GID=$(id -g) \
+    -hfw-beta flywheel/cli \
+    fw-beta --help
+```
+
+## Environment variables
+
+The Flywheel CLI (beta) can configured via environment variables:
+
+- `FW_CLI_API_KEY` - set an API key directly instead of using `login`
+- `FW_CLI_CONNECT_TIMEOUT` - override the default HTTP connection timeout (10s)
+- `FW_CLI_READ_TIMEOUT` - override the default HTTP read timeout (30s)
+- `FW_CLI_SSL_VERIFY` - use custom CA cert path or disable SSL verification with `no`
 
 ## Version skew
 
@@ -87,18 +105,5 @@ in tandem with a specific Flywheel release as listed below:
 | `19.2`   | `0.17`  |
 | `19.0`   | `0.16`  |
 | `18.0`   | `0.14`  |
-
-## Running in Docker
-
-Alternatively the CLI can be run within the
-[`flywheel/cli`](https://hub.docker.com/repository/docker/flywheel/cli) Docker
-image:
-
-```bash
-docker run --rm -itv$HOME:$HOME -w$HOME \
-    -eFW_UID=$(id -u) -eFW_GID=$(id -g) \
-    -hfw-beta flywheel/cli \
-    fw-beta --help
-```
 
 {{usage}}
