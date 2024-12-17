@@ -39,10 +39,10 @@ def test_gear_perms_add_delete_err(gear_perms, cli):
     gear_perms()
     res = cli.run("gear permission -a -d test")
     assert res.exit_code == 1
-    assert "Only one of add or delete" in res.stderr
+    assert "Only one of (add | delete | reset) may be used at a time" in res.stderr
 
 
-@pytest.mark.parametrize("perms", [None, {"users": [], "projects": [], "groups": []}])
+@pytest.mark.parametrize("perms", [None, {"users": [], "projects": []}])
 def test_gear_perms_show_empty(gear_perms, cli, perms):
     api = gear_perms()
     api.add_response(
@@ -57,7 +57,10 @@ def test_gear_perms_show_empty(gear_perms, cli, perms):
     )
     res = cli.run("gear permission test")
     assert res.exit_code == 0
-    assert "No permissions set on gear 'test'" in res.stdout
+    if isinstance(perms, dict):
+        assert "Users" in res.stdout
+    else:
+        assert "No permissions set on gear 'test'" in res.stdout
 
 
 def test_gear_perms_show(gear_perms, cli):
@@ -70,7 +73,6 @@ def test_gear_perms_show(gear_perms, cli):
             "permissions": {
                 "users": ["naterichman@flywheel.io"],
                 "projects": ["6203198dd1b5b5f8ef99f333"],
-                "groups": ["nate", "drtest"],
             },
             "created": "2022-03-22T19:51:21.464000+00:00",
             "modified": "2022-04-19T14:43:46.054000+00:00",
@@ -89,8 +91,6 @@ def test_gear_perms_show(gear_perms, cli):
     assert "No permissions set on gear 'test'" not in res.stdout
     # Each permission is set
     assert "naterichman@flywheel.io" in res.stdout
-    assert "drtest" in res.stdout
-    assert "test" in res.stdout
     assert "6203198dd1b5b5f8ef99f333" in res.stdout
 
 
@@ -101,8 +101,20 @@ def test_gear_perms_update_add_success(gear_perms, cli):
         {
             "_id": "625ecaa2e3896fb14e70f56f",
             "name": "nifti-to-dicom",
-            "permissions": {"users": [], "projects": [], "groups": []},
+            "permissions": {"users": [], "projects": []},
+            "is_restricted": True,
         },
+        method="GET",
+    )
+    api.add_response(
+        "/api/gears/test/series",
+        {
+            "_id": "625ecaa2e3896fb14e70f56f",
+            "name": "nifti-to-dicom",
+            "permissions": {"users": [], "projects": []},
+            "is_restricted": True,
+        },
+        method="PUT",
     )
     api.add_response(
         "/api/resolve",
@@ -134,24 +146,20 @@ def test_gear_perms_update_add_success(gear_perms, cli):
             "_id": "625ecaa2e3896fb14e70f56f",
             "name": "nifti-to-dicom",
             "permissions": {
-                "groups": ["test1"],
                 "projects": ["6203198dd1b5b5f8ef99f333"],
                 "users": ["test@example.io"],
             },
         },
         method="PUT",
     )
-    res = cli.run("gear permission test -a -g test1 -p test1/test2 -u test@example.io")
+    res = cli.run("gear permission test -a -p test1/test2 -u test@example.io")
     assert res.exit_code == 0
     # Last request is a get on the project to look it up after changing
     # permissinos
     put = api.requests[-2]
+    assert put["name"] == "PUT /api/gears/test/series"
+    put = api.requests[-3]
     assert put["name"] == "PUT /api/gears/test/permissions"
-    assert put["json"] == {
-        "groups": ["test1"],
-        "projects": ["6203198dd1b5b5f8ef99f333"],
-        "users": ["test@example.io"],
-    }
 
 
 def test_gear_perms_parse_input_lookup_not_found(gear_perms, cli):
@@ -181,7 +189,7 @@ def test_gear_perms_parse_input_lookup_unknown_failure(gear_perms, cli):
         {
             "_id": "625ecaa2e3896fb14e70f56f",
             "name": "nifti-to-dicom",
-            "permissions": {"users": [], "projects": [], "groups": []},
+            "permissions": {"users": [], "projects": []},
         },
     )
     api.add_response(
@@ -202,7 +210,7 @@ def test_gear_perms_parse_input_lookup_returns_nothing(gear_perms, cli):
         {
             "_id": "625ecaa2e3896fb14e70f56f",
             "name": "nifti-to-dicom",
-            "permissions": {"users": [], "projects": [], "groups": []},
+            "permissions": {"users": [], "projects": []},
         },
     )
     api.add_response(
@@ -223,7 +231,6 @@ def test_gear_perms_fails(gear_perms, cli):
             "_id": "625ecaa2e3896fb14e70f56f",
             "name": "nifti-to-dicom",
             "permissions": {
-                "groups": ["test1"],
                 "projects": ["6203198dd1b5b5f8ef99f333"],
                 "users": ["test@example.io"],
             },
@@ -246,7 +253,6 @@ def test_gear_perms_fails(gear_perms, cli):
     put = api.requests[-1]
     assert put["name"] == "PUT /api/gears/test/permissions"
     assert put["json"] == {
-        "groups": ["test1"],
         "projects": [],
         "users": ["test@example.io"],
     }
@@ -254,3 +260,75 @@ def test_gear_perms_fails(gear_perms, cli):
     assert res.exit_code == 1
     assert "Could not update gear permissions" in res.stderr
     assert "I'M A TEAPOT" in res.stderr
+
+
+@pytest.mark.parametrize("is_restricted", [False, True])
+def test_gear_perms_reset(gear_perms, cli, is_restricted):
+    api = gear_perms()
+    api.add_response(
+        "/api/gears/test/series",
+        {
+            "_id": "625ecaa2e3896fb14e70f56f",
+            "name": "nifti-to-dicom",
+            "permissions": {
+                "projects": ["6203198dd1b5b5f8ef99f333"],
+                "users": ["test@example.io"],
+            },
+            "is_restricted": True,
+        },
+    )
+    api.add_response(
+        "/api/gears/test/series",
+        {
+            "_id": "625ecaa2e3896fb14e70f56f",
+            "name": "nifti-to-dicom",
+            "permissions": None,
+            "is_restricted": is_restricted,
+        },
+        method="PUT",
+    )
+    api.add_response(
+        "/api/projects/6203198dd1b5b5f8ef99f333",
+        {
+            "_id": "6203198dd1b5b5f8ef99f333",
+            "label": "nifti-to-dicom",
+            "parents": {"group": "nate"},
+        },
+    )
+    api.add_response(
+        "/api/gears/test/permissions",
+        method="DELETE",
+    )
+    res = cli.run("gear permission -r test")
+    if is_restricted:
+        assert res.exit_code == 1
+        assert "Failed to correctly set gear" in res.stderr
+    else:
+        assert res.exit_code == 0
+        assert "Resetting" in res.stdout
+        assert "No permissions" in res.stdout
+
+
+def test_gear_perms_reset_err(gear_perms, cli):
+    api = gear_perms()
+    api.add_response(
+        "/api/gears/test/series",
+        {
+            "_id": "625ecaa2e3896fb14e70f56f",
+            "name": "nifti-to-dicom",
+            "permissions": {
+                "projects": ["6203198dd1b5b5f8ef99f333"],
+                "users": ["test@example.io"],
+            },
+            "is_restricted": True,
+        },
+    )
+    api.add_response(
+        "/api/gears/test/permissions",
+        status=418,
+        method="DELETE",
+    )
+
+    res = cli.run("gear permission -r test")
+    assert res.exit_code == 1
+    assert "Could not reset gear permissions" in res.stderr

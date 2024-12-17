@@ -182,6 +182,7 @@ def test_container_run(mocker, client, exp):
     assert "--gpus all" in call
     assert "-e TEST=/test" in call
     assert "-e PATH='/test'" in call
+    assert "-c python -m pdb run.py" in call
     assert image in call
 
 
