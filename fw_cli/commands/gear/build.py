@@ -174,11 +174,19 @@ def handle_env(
     # If manifest already has some environment keys in it, keep those
     existing_env = dict(manifest.environment or {})
     existing_env.update(docker_env)
+
+    # Are there any env var changes to make to the original manifest
+    real_updates = existing_env != manifest.environment
+
     manifest.manifest["environment"] = existing_env
-    if dry_run:
-        res_str = "Would write to manifest.json env: "
-        res_str += f"{json.dumps(manifest.manifest.get('environment'), indent=2)}"
+
+    if real_updates:
+        if dry_run:
+            res_str = "Would write to manifest.json env: "
+            res_str += f"{json.dumps(manifest.manifest.get('environment'), indent=2)}"
+        else:
+            res_str = "Successfully wrote environment to Manifest: "
+            manifest.to_json(str(manifest_file.resolve()))
     else:
-        res_str = "Successfully wrote environment to Manifest: "
-        manifest.to_json(str(manifest_file.resolve()))
+        res_str = "No changes to make to the manifest."
     rprint(green(res_str))

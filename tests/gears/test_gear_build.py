@@ -157,6 +157,18 @@ def test_update_env_wet_run(default_env, setup_update_env, cli):
         }
 
 
+def test_no_env_updates(setup_update_env, cli):
+    tmp_path, _ = setup_update_env()
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        old_manifest = json.load(fp)
+    res = cli.run(f"gear build {tmp_path}")
+    assert res.exit_code == 0
+    assert "No changes to make" in res.stdout
+    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
+        manifest = json.load(fp)
+        assert manifest == old_manifest
+
+
 def test_skip_invalid_var(default_env, setup_update_env, cli):
     tmp_path, run = setup_update_env()
     run.return_value.run.return_value = CompletedProcess(
