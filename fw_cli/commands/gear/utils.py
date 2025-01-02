@@ -9,10 +9,10 @@ import typing as t
 from http import HTTPStatus
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
-from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
 from fw_client import ClientError, FWClient, ServerError
-from gears.generator import get_master_schema
+from fw_gear.config import Config, ConfigValidationError
+from fw_gear.invocation_schema import get_master_schema
+from fw_gear.manifest import Manifest, ManifestValidationError
 from rich import print as rprint
 from rich.progress import (
     BarColumn,
@@ -92,7 +92,7 @@ def validate_config(
             )
         return None
     try:
-        conf = Config(path=config_path)
+        conf = Config(None, None, path=config_path)
     except ConfigValidationError as exc:
         raise Error(str(exc)) from exc
     return conf

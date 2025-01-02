@@ -8,9 +8,9 @@ import textwrap
 import typing as t
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.config import Config
-from flywheel_gear_toolkit.utils.file import File
 from fw_client import ClientError, FWClient, ServerError
+from fw_gear.config import Config
+from fw_gear.file import File
 from fw_utils import pluralize
 from rich import print as rprint
 from typer import Argument, Exit, Option
@@ -158,7 +158,7 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
             base = manifest.inputs.get(name, {}).get("base", "file")
             try:
                 rprint(f"Setting {name} input in {config._path}")  # type: ignore
-                file_ = File.from_sdk(info) if fw_input else None
+                file_ = File.from_sdk(info, None) if fw_input else None
                 config.add_input(name, str(val), type_=base, file_=file_)  # type: ignore
             except ValueError as err:
                 raise Error(str(err))
@@ -195,7 +195,7 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
             )
             rprint(green(msg))
             conf_update[name] = val
-        config.update_config(conf_update)  # type: ignore
+        config.update_opts(conf_update)  # type: ignore
     if config:
         write_path = (path / "config.json").resolve()
         config.to_json(write_path)

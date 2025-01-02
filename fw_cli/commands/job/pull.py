@@ -7,8 +7,8 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Dict, Optional, cast
 
-from flywheel_gear_toolkit.utils.manifest import Manifest
 from fw_client import ClientError, FWClient, ServerError
+from fw_gear.manifest import Manifest
 from fw_utils.formatters import pluralize
 from rich import print as rprint
 from rich.progress import Progress, TaskID
