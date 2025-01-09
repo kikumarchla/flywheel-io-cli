@@ -156,6 +156,8 @@ class FWRoot(FWGroup):
             msg = str(exc)
             log.error(msg)
             raise Error(msg) from None
+        # TODO custom / nicer handling of some additional common scenarios:
+        # eg. 401 api key expired, etc.
         # log unhandled errors with trace and re-raise for display
         except Exception as exc:
             *trace, exc_str = traceback.format_exception(exc, limit=-1)

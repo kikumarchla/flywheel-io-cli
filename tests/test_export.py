@@ -384,25 +384,15 @@ def export_post(**kwargs):
     return kwargs
 
 
-def test_logs(cli, api):
-    def logs_redirect_cb():
-        data = b"src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n"
-        return gzip.compress(data), 200
-
-    api.add_callback("/signed-url", logs_redirect_cb)
-    api.add_response(f"/xfer/exports/{E_ID}/logs", {"url": f"{api.url}/signed-url"})
+def test_report(cli, api):
+    csv = b"src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n"
+    api.add_response(f"/xfer/exports/{E_ID}/report", {"url": f"{api.url}/signed-url"})
+    api.add_callback("/signed-url", lambda: (gzip.compress(csv), 200))
     exp_resp = EXP.copy()
     exp_resp["status"] = "success"
     api.add_response(f"/xfer/exports/{E_ID}", exp_resp)
-    result = cli.run(f"export get {E_ID} --logs -")
+    result = cli.run(f"export get {E_ID} --report=csv")
     assert result.exit_code == 0
-
-
-def test_logs_not_raises_when_no_logs_available(cli, api):
-    api.add_response(f"/xfer/exports/{ID_0}/logs", status=404)
-    result = cli.run(f"export get {E_ID} --logs -")
-    assert result.exit_code == 0
-    assert result.stdout.strip() == "Export logs only available after completion"
 
 
 def test_export_schedule_create(cli, api):
