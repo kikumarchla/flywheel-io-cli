@@ -21,7 +21,7 @@ from rich.live import Live
 from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
-from typer import Argument, BadParameter, Context, Option
+from typer import Argument, BadParameter, Context, Exit, Option
 
 from ... import styles as s
 from ...exceptions import Error
@@ -411,6 +411,7 @@ def get(  # noqa PLR0913
         utils.autopager(utils.format_yaml(exp))
     else:
         utils.autopager(utils.format_json(exp))
+    raise Exit(code=1 if exp.status == "failed" else 0)
 
 
 def list_(
