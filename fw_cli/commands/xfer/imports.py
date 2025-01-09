@@ -6,7 +6,6 @@ import json
 import logging
 import math
 import re
-import shutil
 import time
 import typing as t
 from collections import defaultdict, deque
@@ -28,7 +27,7 @@ from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
-from typer import Argument, BadParameter, Context, Option
+from typer import Argument, BadParameter, Context, Exit, Option
 
 from ... import styles as s
 from ...exceptions import Error
@@ -327,12 +326,6 @@ def get(  # noqa PLR0913
         metavar="FMT",
         help=r"Print import report in the given format \[jsonl|csv]",
     ),
-    logs: t.Optional[str] = Option(
-        None,
-        "--logs",
-        metavar="FILE",
-        help="Download finished import logs to a file (deprecated)",
-    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get import by ID.
@@ -344,13 +337,9 @@ def get(  # noqa PLR0913
     imp = get_import(import_id)
     finished = get_status(imp) in FINALS
     report = utils.resolve_typer_option_default(report)
-    logs = utils.resolve_typer_option_default(logs)
     if report and not finished:
         rprint("Reports are only available after completion")
         return
-    # compat: return the old logs if the new report is not available yet
-    if report and "report" not in imp["refs"]:
-        report, logs = None, "-"  # pragma: no cover
     if report:
         report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
         while not (url := fw.get(report_url).url):
@@ -359,18 +348,6 @@ def get(  # noqa PLR0913
         with fw.get(url, stream=True) as resp, gzip.open(resp.raw, "rt") as rf:
             for line in rf:
                 print(line, end="")
-        return
-    if logs:  # pragma: no cover
-        if finished:
-            url = fw.get(f"/xfer/imports/{import_id}/logs").url
-            response = fw.get(url, stream=True)
-            logs = "/dev/stdout" if logs == "-" else logs
-            with gzip.open(response.raw) as rf, open(logs, "wb") as wf:
-                shutil.copyfileobj(rf, wf)
-            if logs != "/dev/stdout":
-                rprint(f"Import logs downloaded to {logs}")
-        else:
-            rprint("Import logs only available after completion")
         return
     wait = False if wait is None else wait  # default no-wait on get
     show = partial(show_import_progress, import_id, tree=tree, wait=wait)
@@ -385,6 +362,7 @@ def get(  # noqa PLR0913
         utils.autopager(utils.format_yaml(imp))
     else:
         utils.autopager(utils.format_json(imp))
+    raise Exit(code=1 if imp.status == "failed" else 0)
 
 
 def list_(
@@ -717,7 +695,7 @@ def show_import_progress(
     if get_status(progress) == "failed":
         status_msg = progress.get("status_reason") or "Unknown error"
         report_cmd = f"fw-beta import get {import_id} --report=csv"
-        raise Error(f"{status_msg.replace('logs', 'report')}\n" f"> {report_cmd}")
+        raise Error(f"{status_msg}\n> {report_cmd}")
 
 
 def format_status(
