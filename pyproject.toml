@@ -10,6 +10,7 @@ documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 [tool.poetry.dependencies]
 python = "^3.11"
 
+colorama = "^0"
 croniter = "^5.0.1"
 flywheel-gear-toolkit = ">=0.6.19"
 fw-client = "^0"
