@@ -96,29 +96,24 @@ class ContainerClient(ABC):  # pragma: no cover
         """Get base command."""
         raise NotImplementedError()
 
-    @abstractmethod
     def build(  # noqa: PLR0913
-        self,
-        path: str,
-        tag: str,
-        rm: bool = True,
-        pull: bool = True,
-        cache: bool = True,
-        buildargs: t.Optional[t.Dict[str, str]] = None,
-        platform: t.Optional[t.List[str]] = None,
+        self, path: str, tag: str, pass_thru: t.List[str]
     ):
         """Build container image.
 
         Args:
             path: Path to image dir.
             tag: Tag to apply to image
-            rm: True to remove intermediate containers.
-            pull: True to always pull updates for FROM statements
-            cache: True to cache layers
-            buildargs: Dictionary of build arguments,
-            platform: List of platforms to build for.
+            pass_thru: Pass through arguments
         """
-        raise NotImplementedError()
+        cmdline = [*self.cmd(), "build"]
+        if self.type_ == "podman":
+            cmdline.append("--format docker")
+        cmdline.extend(["-t", tag])
+        if pass_thru:
+            cmdline.extend([shlex.quote(str(a)) for a in pass_thru])
+        cmdline.append(path)
+        run(cmdline)
 
     def run(  # noqa: PLR0913
         self,
@@ -249,32 +244,6 @@ class DockerClient(ContainerClient):
             c.append("-D")
         return c
 
-    def build(  # noqa: PLR0913
-        self,
-        path: str,
-        tag: str,
-        rm: bool = True,
-        pull: bool = True,
-        cache: bool = True,
-        buildargs: t.Optional[t.Dict[str, str]] = None,
-        platform: t.Optional[t.List[str]] = None,
-    ):
-        """Build image using docker."""
-        cmdline = [*self.cmd(), "build"]
-        if pull:
-            cmdline.append("--pull")
-        if not cache:
-            cmdline.append("--no-cache")
-        if rm:
-            cmdline.append("--rm")
-        cmdline.extend(["-t", tag])
-        if platform:
-            cmdline.extend(["--platform", ",".join(platform)])
-        if buildargs is not None:
-            cmdline.extend([f"--build-arg={k + '=' + v}" for k, v in buildargs.items()])
-        cmdline.append(path)
-        run(cmdline)
-
 
 class PodmanClient(ContainerClient):
     """Client for podman container engine."""
@@ -288,38 +257,6 @@ class PodmanClient(ContainerClient):
         if debug:
             c.extend(["--log-level", "debug"])
         return c
-
-    def build(  # noqa: PLR0913
-        self,
-        path: str,
-        tag: str,
-        rm: bool = True,
-        pull: bool = True,
-        cache: bool = True,
-        buildargs: t.Optional[t.Dict[str, str]] = None,
-        platform: t.Optional[t.List[str]] = None,
-    ):
-        """Build container image as docker format using podman."""
-        cmdline = [
-            *self.cmd(),
-            "build",
-            "--format",
-            "docker",
-            "-t",
-            tag,
-        ]
-        if pull:
-            cmdline.append("--pull")
-        if platform:
-            cmdline.extend(["--platform", ",".join(platform)])
-        if not cache:
-            cmdline.append("--no-cache")
-        if rm:
-            cmdline.append("--rm")
-        if buildargs is not None:
-            cmdline.extend([f"--build-arg={k + '=' + v}" for k, v in buildargs.items()])
-        cmdline.append(path)
-        run(cmdline)
 
 
 def run(

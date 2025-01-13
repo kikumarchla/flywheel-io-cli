@@ -478,3 +478,17 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     kwargs.setdefault("check", True)
     assert not kwargs.get("shell"), "Do not use shell=True"
     return sp.run(cmd, **kwargs)  # noqa: PLW1510
+
+
+def extract_and_remove_param(params: t.List[str], param: str) -> t.Optional[str]:
+    """Extract and remove a parameter and its value from a list. Useful for extracting pass through args."""
+    if param in params:
+        idx = params.index(param)
+        params.pop(idx)
+        ret = params.pop(idx)
+    elif any(f"{param}=" in s for s in params):
+        ret = next(s.split("=")[1] for s in params if f"{param}=" in s)
+        params[:] = [s for s in params if f"{param}=" not in s]
+    else:
+        ret = None
+    return ret
