@@ -3,12 +3,12 @@
 import enum
 import logging
 import re
+import shutil
 import subprocess as sp
 import textwrap
 import typing as t
 from http import HTTPStatus
 from pathlib import Path
-import shutil
 
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
@@ -479,10 +479,12 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     kwargs.setdefault("check", True)
     assert not kwargs.get("shell"), "Do not use shell=True"
     if not cmd_exists(cmd[0]):
-        raise OSError(f"Command '{cmd[0]}' not found on system. Cannot execute '{" ".join(cmd)}'")
-    result = sp.run(cmd, **kwargs)
-    
-    
+        raise OSError(
+            f"Command '{cmd[0]}' not found on system. Cannot execute '{" ".join(cmd)}'"
+        )
+    sp.run(cmd, **kwargs, check=False)
+
+
 def cmd_exists(cmd: str) -> bool:
     """Check if a command exists."""
     return shutil.which(cmd) is not None
