@@ -8,6 +8,7 @@ import textwrap
 import typing as t
 from http import HTTPStatus
 from pathlib import Path
+import shutil
 
 from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
 from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
@@ -477,4 +478,11 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     """Run a command (safe, non shell)."""
     kwargs.setdefault("check", True)
     assert not kwargs.get("shell"), "Do not use shell=True"
-    return sp.run(cmd, **kwargs)  # noqa: PLW1510
+    if not cmd_exists(cmd[0]):
+        raise OSError(f"Command '{cmd[0]}' not found on system. Cannot execute '{" ".join(cmd)}'")
+    result = sp.run(cmd, **kwargs)
+    
+    
+def cmd_exists(cmd: str) -> bool:
+    """Check if a command exists."""
+    return shutil.which(cmd) is not None
