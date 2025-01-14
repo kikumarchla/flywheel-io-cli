@@ -113,10 +113,10 @@ def global_options(  # noqa: PLR0913
         show_default=False,
     ),
 ) -> None:
-    print("ARGUMENTS:")
-    print(sys.argv)
     """Setup logging and update the state with the global options."""
     # TODO make this so eager that it happens before version/update/completion
+    print("ARGUMENTS:")
+    print(sys.argv)
     state = get_state()
     state.profile_name = profile
     state.debug = debug
