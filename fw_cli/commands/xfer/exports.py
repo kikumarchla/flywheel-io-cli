@@ -358,7 +358,7 @@ def run(  # noqa: PLR0913
     if not wait:
         utils.print_op_started(output, "Export", exp)
         return
-    get(exp["_id"], wait=wait, output=output)
+    get(exp["_id"], wait=wait, fail=True, output=output)
 
 
 def get(  # noqa PLR0913
@@ -368,6 +368,11 @@ def get(  # noqa PLR0913
         help="Export ID to show the details for",
     ),
     wait: bool = wait_opt,
+    fail: bool = Option(
+        False,
+        "--fail",
+        help="Exit with status code 1 if the import failed",
+    ),
     report: t.Optional[ReportFormat] = Option(
         None,
         "--report",
@@ -411,7 +416,7 @@ def get(  # noqa PLR0913
         utils.autopager(utils.format_yaml(exp))
     else:
         utils.autopager(utils.format_json(exp))
-    raise Exit(code=1 if exp.status == "failed" else 0)
+    raise Exit(code=1 if fail and exp.status2 == "failed" else 0)
 
 
 def list_(
