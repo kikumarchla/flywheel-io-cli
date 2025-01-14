@@ -309,7 +309,7 @@ def run(  # noqa: PLR0913
         utils.print_op_started(output, "Import", imp)
         return
 
-    get(imp["_id"], tree=tree, wait=wait, output=output)
+    get(imp["_id"], tree=tree, wait=wait, fail=True, output=output)
 
 
 def get(  # noqa PLR0913
@@ -318,8 +318,13 @@ def get(  # noqa PLR0913
         metavar="IMPORT",
         help="Import ID to show the details for",
     ),
-    tree: bool = tree_opt,
     wait: bool = wait_opt,
+    fail: bool = Option(
+        False,
+        "--fail",
+        help="Exit with status code 1 if the import failed",
+    ),
+    tree: bool = tree_opt,
     report: t.Optional[ReportFormat] = Option(
         None,
         "--report",
@@ -362,7 +367,7 @@ def get(  # noqa PLR0913
         utils.autopager(utils.format_yaml(imp))
     else:
         utils.autopager(utils.format_json(imp))
-    raise Exit(code=1 if imp.status == "failed" else 0)
+    raise Exit(code=1 if fail and imp.status2 == "failed" else 0)
 
 
 def list_(
