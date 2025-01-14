@@ -480,7 +480,7 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     assert not kwargs.get("shell"), "Do not use shell=True"
     if not cmd_exists(cmd[0]):
         raise OSError(
-            f"Command '{cmd[0]}' not found on system. Cannot execute '{" ".join(cmd)}'"
+            f"Command '{cmd[0]}' not found in system PATH. Cannot execute '{" ".join(cmd)}'"
         )
     sp.run(cmd, **kwargs)
 
