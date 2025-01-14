@@ -482,7 +482,7 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
         raise OSError(
             f"Command '{cmd[0]}' not found in system PATH. Cannot execute '{" ".join(cmd)}'"
         )
-    sp.run(cmd, **kwargs) # noqa: PLW1510
+    sp.run(cmd, **kwargs)  # noqa: PLW1510
 
 
 def cmd_exists(cmd: str) -> bool:
