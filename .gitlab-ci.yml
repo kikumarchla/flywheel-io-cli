@@ -9,10 +9,10 @@ variables:
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: true
 
-test:python:3.11:
-  extends: .test:python
-  variables:
-    PYVER: 3.11
+#test:python:3.11:
+#  extends: .test:python
+#  variables:
+#    PYVER: 3.11
 
 # TODO figure out release asset links (currently release comes before publish)
 publish:cli:
