@@ -45,16 +45,18 @@ def gear_build(  # noqa: PLR0913
 ) -> None:
     """Build a gear container in the specified directory.
 
+    If no directory is specified, the current directory is used.
+
     By default `gear build` will update the environment key in your manifest
     with the environment variables in the built image.
 
-    Examples:
-        `gear build --no-pull`
-            Build the gear in the current directory, but don't pull updates for
-            `FROM` in the Dockerfule.
+    Docker and Podman arguments can be passed through to the container by
+    using `--` followed by the args. In this case, the `directory` argument
+    must be passed explicitly (e.g. "." for the current directory).
 
-        `gear build --build-arg cmd=/bin/bash`
-            Pass in a build arg to the docker build command.
+    Examples:
+        `gear build`
+            Build the gear in the current directory.
 
         `gear build --env-ignore EDITOR`
             Build gear image, update environment and also ignore the
@@ -63,6 +65,10 @@ def gear_build(  # noqa: PLR0913
         `gear build --env-dry-run`
             Build gear image, don't update environment key in manifest, instead
             print out what would be updated.
+
+        `gear build . -- --pull --no-cache`
+            Build the gear in the current directory with `--pull` and `--no-cache`
+            options passed to the underlying container build command.
     """
     if pass_thru is None:
         pass_thru = []

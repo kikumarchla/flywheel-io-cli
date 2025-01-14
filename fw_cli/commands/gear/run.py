@@ -61,7 +61,7 @@ def run_gear(  # noqa: PLR0913
 
     Docker and Podman arguments can be passed through to the container by
     using `--` followed by the args. In this case, the `location` argument
-    must be passed explicitly (i.e. "." for the current directory).
+    must be passed explicitly (e.g. "." for the current directory).
 
     Note that the `--entrypoint` argument is handled differently than all other
     pass-through Docker/Podman arguments. An entrypoint passed in with this flag
