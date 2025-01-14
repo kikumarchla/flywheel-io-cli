@@ -15,6 +15,7 @@ import typer
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from rich import print as rprint
 from rich.prompt import Prompt
+from rich.text import Text
 
 from ...exceptions import Error
 from ...styles import bold, cyan, green, magenta, yellow
@@ -24,10 +25,10 @@ log = logging.getLogger(__name__)
 
 
 images = [
-    "python:3.8-buster",
-    "python:3.7-buster",
-    "flywheel/python:main",
-    "flywheel/python-gdcm:main",
+    "python:3.12-buster",
+    "python:3.10-buster",
+    "flywheel/python:3.12-alpine",
+    "flywheel/python:3.12-debian",
     "ubuntu:latest",
     "neurodebian:latest",
 ]
@@ -36,7 +37,7 @@ images = [
 class Template(StrEnum):
     """Enum of template types."""
 
-    basic = "basic"
+    intro_tutorial = "intro_tutorial"
     flywheel_poetry = "flywheel_poetry"
 
 
@@ -52,6 +53,15 @@ def have_git() -> bool:
         return True
     except (FileNotFoundError, sp.CalledProcessError):  # pragma: no cover
         return False
+
+
+def list_to_choices(lst: list[str]) -> str:
+    """Convert list to string to mimic typer choices."""
+    return "\n".join(
+        textwrap.wrap(
+            " | ".join(lst), width=70, break_long_words=False, break_on_hyphens=False
+        )
+    )
 
 
 def get_author() -> str:
@@ -76,9 +86,20 @@ def get_author() -> str:
     return default
 
 
-def gear_create(  # noqa: PLR0912, PLR0913
+def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to create gear in (optional, default=$PWD)"
+    ),
+    template: str = typer.Option(
+        "",
+        "-t",
+        "--template",
+        prompt=Text("Choose a gear template")
+        .append(" [", style="green")
+        .append(f"{list_to_choices(list(Template.keys()))}", style="green")
+        .append("] ", style="green")
+        .append("(required)", style="bold magenta"),
+        help="Template for building gear (see template details above)",
     ),
     label: str = typer.Option(
         "My new gear",
@@ -101,24 +122,6 @@ def gear_create(  # noqa: PLR0912, PLR0913
         prompt=True,
         help="Enter a gear author, e.g. `Firstname Lastname <name@email.com>",
     ),
-    image: str = typer.Option(
-        "",
-        "-i",
-        "--image",
-        help="Base image from choice (see image details above) or custom image.",
-    ),
-    template: str = typer.Option(
-        "",
-        "-t",
-        "--template",
-        help="Template for building gear (see template details above)",
-    ),
-    category: str = typer.Option(
-        "",
-        "-c",
-        "--category",
-        help=("Gear category." + cyan(f"\nOne of ({'|'.join(GearCategory)})")),
-    ),
     description: str = typer.Option(
         "Awesome new gear",
         "-d",
@@ -126,51 +129,45 @@ def gear_create(  # noqa: PLR0912, PLR0913
         help="Gear description.",
         prompt=True,
     ),
+    category: str = typer.Option(
+        "",
+        "-c",
+        "--category",
+        help=("Gear category." + cyan(f"\nOne of ({'|'.join(GearCategory)})")),
+    ),
     sdk_enabled: bool = typer.Option(
-        False, "-s", "--sdk", help="Enable SDK usage in this gear", prompt=True
+        False, "-s", "--sdk", help="Enable SDK usage in this gear"
     ),
     sdk_readonly: bool = typer.Option(
         False, "--sdk-readonly", help="Make SDK read-only in this gear. Implies `--sdk`"
     ),
-    cite: str = typer.Option(
-        "", "--cite", help="Gear citation information.", prompt=True
-    ),
+    cite: str = typer.Option("", "--cite", help="Gear citation information."),
     lic: str = typer.Option("MIT", "--license", help="Gear license, defaults to MIT."),
     url: str = typer.Option("", "--url", help="Project source URL."),
+    image: str = typer.Option(
+        "",
+        "-i",
+        "--image",
+        help="Base image from choice (see image details above) or custom image.",
+    ),
 ) -> None:
     """Create a new gear for development.
 
     Create a new gear in the specified directory using the specified template,
     base docker image, and provided information.
     """
+    rprint(cyan("Running new version of gear create."))
+    if not directory:
+        directory = (
+            Prompt.ask("Enter the directory to create the gear in") or Path.cwd()
+        )
     if (directory / "manifest.json").exists():
         rprint(yellow(f"Manifest already exists in {directory}.  Exiting."))
         return
-    if not image:
-        image = Prompt.ask(
-            "\nEnter image name. Choose one of\n"
-            + green("[")
-            + green(list_to_choices(images))
-            + green("]")
-            + "\nor any other valid Docker image. "
-            + bold(magenta(r"\[default: python:3.8-buster]"))
-        )
-        rprint("\n")
-        if not image:
-            image = "python:3.8-buster"
-    if not NAME_RE.match(name):
-        raise Error(
-            "Gear name is invalid, must contain only "
-            "lowercase letters, numbers, and hyphens"
-        )
-    if not LABEL_RE.match(label):
-        msg = "Gear label is invalid, must contain only letters, numbers, and hyphens"
-        raise Error(msg)
     if not template:
         template = Prompt.ask(
             "Choose a gear template"
             + green(" [")
-            # if you include sq brackets in main expression line, choices not displayed
             + green(f"{list_to_choices(list(Template.keys()))}")
             + green("] ")
             + bold(magenta("(required)"))
@@ -180,19 +177,67 @@ def gear_create(  # noqa: PLR0912, PLR0913
         raise Error(
             f"Unknown template {template}, choose one of {list(Template.keys())}"
         )
-    if not category:
-        category = Prompt.ask(
-            "Choose a gear category"
-            + green(" [")
-            + green(f"{list_to_choices(list(GearCategory.keys()))}")
-            + green("] ")
-            + bold(magenta("(required)"))
+
+    # Prompt for common inputs
+    while True:
+        if not label:
+            label = Prompt.ask("Enter a Human friendly label for your gear")
+        if LABEL_RE.match(label):
+            break
+        else:
+            rprint(
+                "Gear label is invalid: Must contain only letters, numbers, and hyphens"
+            )
+            label = None  # Reset label to prompt again
+    while True:
+        if not name:
+            name = Prompt.ask("Enter a machine friendly name for your gear")
+        if NAME_RE.match(name):
+            break
+        else:
+            rprint(
+                "Gear name is invalid: Must contain only lowercase letters, numbers, and hyphens"
+            )
+            name = None
+    if not author:
+        author = Prompt.ask(
+            "Enter a gear author, e.g. `Firstname Lastname <name@email.com>"
         )
+    if not description:
+        description = Prompt.ask("Gear description")
+
+    # Additional prompts for non-tutorial templates
+    if template != Template.intro_tutorial:
+        if not category:
+            category = Prompt.ask(
+                "Choose a gear category"
+                + green(" [")
+                + green(f"{list_to_choices(list(GearCategory.keys()))}")
+                + green("] ")
+                + bold(magenta("(required)"))
+            )
+            rprint("\n")
+        if category not in GearCategory.keys():
+            raise Error(
+                f"Unknown category {category}, choose one of {list(GearCategory.keys())}"
+            )
+        sdk_enabled = Prompt.ask("Enable SDK usage in this gear", default=False)
+        cite = Prompt.ask("Gear citation information", default="")
+        lic = Prompt.ask("Gear license", default="MIT")
+        url = Prompt.ask("Project source URL", default="")
+        if not image:
+            image = Prompt.ask(
+                "\nEnter image name. Choose one of\n"
+                + green("[")
+                + green(list_to_choices(images))
+                + green("]")
+                + "\nor any other valid Docker image. "
+                + bold(magenta(r"\[default: flywheel/python:3.12-alpine]"))
+            )
         rprint("\n")
-    if category not in GearCategory.keys():
-        raise Error(
-            f"Unknown category {category}, choose one of {list(GearCategory.keys())}"
-        )
+        if not image:
+            image = "flywheel/python:3.12-alpine"
+
     rprint(green(f"Using docker image '{image}' with template '{template}'"))
     manifest: dict[str, t.Any] = {
         "author": author,
@@ -225,12 +270,49 @@ def gear_create(  # noqa: PLR0912, PLR0913
     if sdk_enabled or sdk_readonly:
         api_key = {"api-key": {"base": "api-key", "read-only": sdk_readonly}}
         manifest["inputs"].update(api_key)
-    if template == Template.basic:
-        basic_template(directory, manifest, image)
+    if template == Template.intro_tutorial:
+        template_fields = {
+            "label": label,
+            "name": name,
+            "author": author,
+            "description": description,
+        }
+        proj_path = (
+            "flywheel-io/scientific-solutions/tutorials/Gear-Building-Tutorial.git"
+        )
+        flywheel_template(
+            template,
+            proj_path,
+            directory,
+            template_fields,
+            manifest=[],
+            image="flywheel/python:3.12-apline",
+            branch="GEAR-7317-hello-world-template",
+        )
     elif template == Template.flywheel_poetry:
+        template_fields = {
+            "label": label,
+            "name": name,
+            "author": author,
+            "description": description,
+            "category": category,
+            "sdk_enabled": sdk_enabled,
+            "sdk_readonly": sdk_readonly,
+            "cite": cite,
+            "lic": lic,
+            "url": url,
+        }
         proj_path = "flywheel-io/scientific-solutions/etc/utils/skeleton-utils.git"
-        git_template(proj_path, directory, manifest, image, branch="mustache-format")
-    rprint("Done, now build your gear with `gear build`")
+        flywheel_template(
+            template,
+            proj_path,
+            directory,
+            template_fields,
+            manifest,
+            image,
+            branch="mustache-format",
+        )
+    rprint("Done, now build your gear with `fw-beta gear build`")
 
 
 def basic_template(directory: Path, manifest: dict, image: str):
@@ -278,9 +360,11 @@ def basic_template(directory: Path, manifest: dict, image: str):
         fp.write("flywheel-gear-toolkit\n")
 
 
-def git_template(
+def flywheel_template(  # noqa: PLR0913
+    gear_template: str,
     proj_path: str,
     directory: Path,
+    template_fields: dict,
     manifest: dict,
     image: str,
     branch: t.Optional[str] = None,
@@ -301,12 +385,19 @@ def git_template(
         run_cmd(["git", "remote", "remove", "origin"], cwd=str(tmpl_dir))
     except sp.CalledProcessError as exc:
         raise Error(f"Could not clone repository: ({exc})") from exc
-    render_files: dict[str, str] = {
-        "pyproject.toml": "pyproject.toml",
-        "run.py.j2": "run.py",
-        "Dockerfile": "Dockerfile",
-        "README.md": "README.md",
-    }
+
+    if gear_template == Template.intro_tutorial:
+        render_files: dict[str, str] = {
+            "README.md": "README.md",
+            "manifest.json": "manifest.json",
+        }
+    else:
+        render_files: dict[str, str] = {
+            "pyproject.toml": "pyproject.toml",
+            "run.py.j2": "run.py",
+            "Dockerfile": "Dockerfile",
+            "README.md": "README.md",
+        }
     for item in tmpl_dir.glob("*"):
         if item.name in render_files:
             continue
@@ -315,33 +406,31 @@ def git_template(
         loader=FileSystemLoader(searchpath=tmpl_dir),
         autoescape=select_autoescape(),
     )
-    gear_package = manifest["name"].replace("-", "_")
+    gear_package = template_fields["name"].replace("-", "_")
+    # gear_package = manifest["name"].replace("-", "_")
     ctx = {
-        "gear_label": manifest["label"],
-        "gear_name": manifest["name"],
+        "gear_label": template_fields["label"],
+        "gear_name": template_fields["name"],
+        "author": template_fields["author"],
         "image": image,
         "gear_package": gear_package,
-        "description": manifest["description"],
+        "description": template_fields["description"],
     }
     for name, out_file in render_files.items():
         template = env.get_template(name)
         with open(directory / out_file, "w", encoding="utf-8") as fp:
             fp.write(template.render(ctx))
-    with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
-        json.dump(manifest, fp, indent=2)
-    shutil.move(directory / "fw_gear_skeleton", directory / f"fw_gear_{gear_package}")
+    print(f"Template: {gear_template}")
+    print(f"Template.intro_tutorial: {Template.intro_tutorial}")
+    if gear_template != Template.intro_tutorial:
+        with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
+            json.dump(manifest, fp, indent=2)
+        shutil.move(
+            directory / "fw_gear_skeleton", directory / f"fw_gear_{gear_package}"
+        )
     shutil.rmtree(tmpl_dir)
     msg = (
         "Successfully initialized template repo, use `git remote add origin "
         "<url>` to link to existing remote repository."
     )
     rprint(green(msg))
-
-
-def list_to_choices(lst: list[str]) -> str:
-    """Convert list to string to mimic typer choices."""
-    return "\n".join(
-        textwrap.wrap(
-            " | ".join(lst), width=70, break_long_words=False, break_on_hyphens=False
-        )
-    )
