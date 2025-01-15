@@ -50,7 +50,7 @@ def have_git() -> bool:
     try:
         run_cmd(["git", "-v"], check=True, capture_output=True)
         return True
-    except (FileNotFoundError, sp.CalledProcessError):  # pragma: no cover
+    except (FileNotFoundError, sp.CalledProcessError, Error):  # pragma: no cover
         return False
 
 

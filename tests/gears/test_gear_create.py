@@ -171,13 +171,28 @@ def test_missing_category_prompts(tmp_path, create_args, cli):
     }
 
 
-def test_git_template_no_git(tmp_path, create_args, cli, mocker):
-    which = mocker.patch("fw_cli.commands.gear.create.have_git")
-    which.return_value = False
+@pytest.mark.parametrize(
+    "module, val, err",
+    [
+        (
+            "fw_cli.commands.gear.create.have_git",
+            False,
+            "Cannot use this template without `git` installed",
+        ),
+        (
+            "fw_cli.commands.gear.utils.shutil.which",
+            None,
+            "Command 'git' not found in system PATH",
+        ),
+    ],
+)
+def test_git_template_no_git(tmp_path, create_args, cli, mocker, module, val, err):
+    which = mocker.patch(module)
+    which.return_value = val
     args = create_args(template="flywheel_poetry")
     res = cli.run(f"gear create {tmp_path} {args}")
     assert res.exit_code == 1
-    assert "Cannot use this template without `git` installed" in res.stderr
+    assert err in res.stderr
 
 
 def test_git_template_dir_exists(tmp_path, create_args, cli):
