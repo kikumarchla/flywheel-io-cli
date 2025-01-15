@@ -91,7 +91,7 @@ if exist "%DIR%inst" >nul 2>&1 (
     move "%DIR%inst" "%DIR%run" >nul 2>&1
 )
 set "FW_CLI_INSTALL_DIR=%DIR%"
-"%FW_CLI_INSTALL_DIR%run\python.exe" -Im fw_cli.main -- %*
+"%FW_CLI_INSTALL_DIR%run\python.exe" -Im fw_cli.main %*
 '@
 }
 
