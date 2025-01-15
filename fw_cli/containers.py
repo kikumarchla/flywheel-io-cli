@@ -12,6 +12,7 @@ from itertools import chain
 from pathlib import Path
 
 from .state import Profile, get_fw_client, get_state
+from .exceptions import Error
 
 log = logging.getLogger(__name__)
 
@@ -344,6 +345,10 @@ def run(
     Returns:
         Completed Process object.
     """
+    if shutil.which(argv[0]) is None:
+        raise Error(
+            f"Command '{argv[0]}' not found in system PATH. Cannot execute '{" ".join(argv)}'"
+        )
     proc = sp.run(
         argv, input=in_, env=env, cwd=cwd, capture_output=capture, check=False
     )
