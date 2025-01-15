@@ -3,9 +3,6 @@ from pathlib import Path
 
 import pytest
 
-from fw_cli.containers import DockerClient, PodmanClient
-from fw_cli.state import get_state
-
 
 @pytest.mark.parametrize("version", [None, 2])
 def test_success(cli, api, tmp_path, mocker, version):
@@ -193,9 +190,7 @@ def test_fails_downloading_input(cli_admin, api, tmp_path, code, exp):
 
 
 @pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
-@pytest.mark.parametrize(
-    "client", ["docker", "podman"]
-)
+@pytest.mark.parametrize("client", ["docker", "podman"])
 def test_missing_command(api, client, cli_admin, mocker, tmp_path):
     mocker.patch("fw_cli.containers.shutil.which", return_value=None)
     api.add_response(

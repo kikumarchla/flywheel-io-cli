@@ -11,8 +11,8 @@ from abc import ABC, abstractmethod
 from itertools import chain
 from pathlib import Path
 
-from .state import Profile, get_fw_client, get_state
 from .exceptions import Error
+from .state import Profile, get_fw_client, get_state
 
 log = logging.getLogger(__name__)
 

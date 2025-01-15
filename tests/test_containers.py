@@ -10,8 +10,8 @@ from fw_cli.containers import (
     get_container_client,
     run,
 )
-from fw_cli.state import get_state
 from fw_cli.exceptions import Error
+from fw_cli.state import get_state
 
 
 @pytest.fixture
@@ -88,9 +88,12 @@ def test_run_raises(mocker, tmp_path):
 def test_run_raises_missing_command(client, mocker):
     mocker.patch("fw_cli.containers.shutil.which", return_value=None)
     cmd = [client, "test"]
-    with pytest.raises(Error, match=f"Command '{client}' not found in system PATH. Cannot execute '{' '.join(cmd)}'"):
+    with pytest.raises(
+        Error,
+        match=f"Command '{client}' not found in system PATH. Cannot execute '{' '.join(cmd)}'",
+    ):
         run(cmd)
-        
+
 
 ##### Client specific tests
 

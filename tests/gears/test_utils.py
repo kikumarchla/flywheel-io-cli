@@ -1,6 +1,6 @@
 import pytest
 
-from fw_cli.commands.gear.utils import attempt_to_correct_manifest, run_cmd
+from fw_cli.commands.gear.utils import attempt_to_correct_manifest
 
 
 @pytest.mark.parametrize(
