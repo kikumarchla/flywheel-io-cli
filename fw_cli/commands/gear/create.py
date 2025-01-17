@@ -10,7 +10,6 @@ import textwrap
 import typing as t
 from pathlib import Path
 
-import requests
 import typer
 from jinja2 import Environment, FileSystemLoader, meta, select_autoescape
 from rich import print as rprint
@@ -38,6 +37,11 @@ template_repo_names: dict[str, str] = {
     "flywheel_poetry": "skeleton-utils",
 }
 
+template_repo_branches: dict[str, str] = {
+    "intro_tutorial": "GEAR-7353-hello-world-gear-template",
+    "flywheel_poetry": "mustache-format",
+}
+
 images = [
     "python:3.12-buster",
     "python:3.10-buster",
@@ -61,15 +65,20 @@ def have_git() -> bool:
         return False
 
 
-def fetch_json_from_gitlab(url: str) -> dict:
-    """Fetch JSON from GitLab."""
-    response = requests.get(url)
-    response.raise_for_status()
-    return response.json()
+def fetch_json_from_local(tmpl_dir: Path) -> str:
+    """Helper function to fetch manifest.json from cloned template."""
+    manifest_file = tmpl_dir / "manifest.json"
+    if not manifest_file.exists():
+        raise FileNotFoundError(f"manifest.json not found in {tmpl_dir}")
+
+    with open(manifest_file, "r") as file:
+        json_data = json.load(file)
+
+    return json.dumps(json_data)
 
 
 def extract_jinja_variables(template_str: str) -> list:
-    """Extract Jinja variables from a template string."""
+    """Helper function to extract Jinja variables from a template string."""
     env = Environment()
     parsed_content = env.parse(template_str)
     return list(meta.find_undeclared_variables(parsed_content))
@@ -84,26 +93,27 @@ def list_to_choices(lst: list[str]) -> str:
     )
 
 
-def get_author() -> str:
-    """Helper function to get author string from git if available."""
-    default = "Firstname Lastname <email@example.com>"
-    name, email = b"", b""
+def clone_template_repo(
+    proj_path: str, directory: Path, branch: t.Optional[str] = None
+) -> Path:
+    """Clone a template repository from GitLab."""
     if not have_git():
-        return default
+        raise Error("Cannot use this template without `git` installed.")
+    tmpl_dir = directory / "templates"
+    if tmpl_dir.exists():
+        raise Error(f"Destination {directory} already contains template folder.")
+    add_branch: list[str] = []
+    if branch:
+        add_branch = ["--branch", branch]
+    url = f"https://gitlab.com/{proj_path}"
+    clone_cmd = ["git", "clone", "--depth", "1", *add_branch, url, str(tmpl_dir)]
     try:
-        run_cmd = sp.check_output
-        name = run_cmd(["git", "config", "--get", "user.name"])
-        email = run_cmd(["git", "config", "--get", "user.email"])
-    except sp.CalledProcessError:
-        log.debug("Couldn't get author name or email.", exc_info=True)
-    res = ""
-    if name and email:
-        name_str = name.decode("utf-8").strip("\n")
-        email_str = email.decode("utf-8").strip("\n")
-        res = f"{name_str} <{email_str}>"
-    if res:
-        return res
-    return default
+        run_cmd(clone_cmd)
+        run_cmd(["git", "remote", "remove", "origin"], cwd=str(tmpl_dir))
+    except sp.CalledProcessError as exc:
+        raise Error(f"Could not clone repository: ({exc})") from exc
+    print(f"Cloned template repository to {tmpl_dir}")
+    return tmpl_dir
 
 
 def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
@@ -144,87 +154,55 @@ def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
         raise Error(
             f"Unknown template {template}, choose one of {list(Template.keys())}"
         )
+    else:
+        rprint(f"Using template: {template}")
 
-    if template == Template.intro_tutorial:
-        json_url = f"https://gitlab.com/{template_repo_path}/{template_repo_names[template]}/-/raw/GEAR-7353-hello-world-gear-template/manifest.json"
-        json_data = fetch_json_from_gitlab(json_url)
-        json_str = json.dumps(json_data)
-        jinja_variables = extract_jinja_variables(json_str)
-        dynamic_options = {}
-        for var in jinja_variables:
-            value = Prompt.ask(f"Enter value for {var}")
-            dynamic_options[var] = value
-        print(f"Gear Name: {dynamic_options['gear_name']}")
+    proj_path = template_repo_path + "/" + template_repo_names[template] + ".git"
+    branch = template_repo_branches[template]
 
-    if template == Template.intro_tutorial:
-        template_fields = {
-            "label": dynamic_options["gear_label"],
-            "name": dynamic_options["gear_name"],
-            "author": dynamic_options["author"],
-            "description": dynamic_options["description"],
-        }
-        proj_path = template_repo_path + "/" + template_repo_names[template] + ".git"
-        flywheel_template(
-            template,
-            proj_path,
-            directory,
-            template_fields,
-            manifest=[],
-            image="flywheel/python:3.12-apline",
-            branch="GEAR-7353-hello-world-gear-template",
-        )
-    elif template == Template.flywheel_poetry:
-        template_fields = {
-            "label": dynamic_options["gear_label"],
-            "name": dynamic_options["gear_name"],
-            "author": dynamic_options["author"],
-            "description": dynamic_options["description"],
-            "category": dynamic_options["category"],
-            "sdk_enabled": dynamic_options["sdk_enabled"],
-            "sdk_readonly": dynamic_options["sdk_readonly"],
-            "cite": dynamic_options["cite"],
-            "lic": dynamic_options["lic"],
-            "url": dynamic_options["url"],
-        }
-        proj_path = template_repo_path + "/" + template_repo_names[template] + ".git"
-        flywheel_template(
-            template,
-            proj_path,
-            directory,
-            template_fields,
-            manifest=[],
-            image="flywheel/python:3.12-apline",
-            branch="mustache-format",
-        )
+    tmpl_dir = clone_template_repo(proj_path, directory, branch=branch)
+
+    json_data = fetch_json_from_local(tmpl_dir)
+    json_str = json.dumps(json_data)
+    jinja_variables = extract_jinja_variables(json_str)
+    template_fields = {}
+    for var in jinja_variables:
+        value = Prompt.ask(f"Enter value for {var}")
+        template_fields[var] = value
+    print(f"Gear Name: {template_fields['gear_name']}")  ## Debugging
+
+    if template != Template.intro_tutorial:
+        if not image:  # noqa: F821
+            image = Prompt.ask(
+                "Choose a base Docker image"
+                + green(" [")
+                + green(f"{list_to_choices(images)}")
+                + green("] ")
+                + bold(magenta("(required)"))
+            )
+            template_fields["image"] = image
+        if not sdk_enabled:  # noqa: F821
+            sdk_enabled = Prompt.ask("Enable SDK usage in this gear", default=False)
+            template_fields["sdk_enabled"] = sdk_enabled
+            sdk_readonly = Prompt.ask("Make SDK read-only in this gear", default=True)
+            template_fields["sdk_readonly"] = sdk_readonly
+
+    flywheel_template(
+        template,
+        tmpl_dir,
+        directory,
+        template_fields,
+    )
     rprint("Done, now build your gear with `fw-beta gear build`")
 
 
 def flywheel_template(  # noqa: PLR0913
     gear_template: str,
-    proj_path: str,
+    tmpl_dir: str,
     directory: Path,
     template_fields: dict,
-    manifest: dict,
-    image: str,
-    branch: t.Optional[str] = None,
 ):
-    """Handler for flywheel_poetry template."""
-    if not have_git():
-        raise Error("Cannot use this template without `git` installed.")
-    tmpl_dir = directory / "templates"
-    if tmpl_dir.exists():
-        raise Error(f"Destination {directory} already contains template folder.")
-    add_branch: list[str] = []
-    if branch:
-        add_branch = ["--branch", branch]
-    url = f"https://gitlab.com/{proj_path}"
-    clone_cmd = ["git", "clone", "--depth", "1", *add_branch, url, str(tmpl_dir)]
-    try:
-        run_cmd(clone_cmd)
-        run_cmd(["git", "remote", "remove", "origin"], cwd=str(tmpl_dir))
-    except sp.CalledProcessError as exc:
-        raise Error(f"Could not clone repository: ({exc})") from exc
-
+    """Handler for rendering template files."""
     if gear_template == Template.intro_tutorial:
         render_files: dict[str, str] = {
             "README.md": "README.md",
@@ -245,25 +223,35 @@ def flywheel_template(  # noqa: PLR0913
         loader=FileSystemLoader(searchpath=tmpl_dir),
         autoescape=select_autoescape(),
     )
-    gear_package = template_fields["name"].replace("-", "_")
-    # gear_package = manifest["name"].replace("-", "_")
-    ctx = {
-        "gear_label": template_fields["label"],
-        "gear_name": template_fields["name"],
-        "author": template_fields["author"],
-        "image": image,
-        "gear_package": gear_package,
-        "description": template_fields["description"],
-    }
+
+    # Render template files
+    ctx = template_fields
     for name, out_file in render_files.items():
         template = env.get_template(name)
         with open(directory / out_file, "w", encoding="utf-8") as fp:
             fp.write(template.render(ctx))
-    print(f"Template: {gear_template}")
-    print(f"Template.intro_tutorial: {Template.intro_tutorial}")
+
+    # Remove .git directory to remove any git history
+    if (directory / ".git").exists():
+        shutil.rmtree(directory / ".git")
+
     if gear_template != Template.intro_tutorial:
+        # Update manifest.json with SDK API key if enabled
         with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
-            json.dump(manifest, fp, indent=2)
+            manifest_data = json.load(fp)
+            if template_fields["sdk_enabled"]:
+                api_key = {
+                    "api-key": {
+                        "base": "api-key",
+                        "read-only": template_fields["sdk_readonly"],
+                    }
+                }
+                manifest_data["inputs"].update(api_key)
+        # Write the updated manifest.json file
+        with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
+            json.dump(manifest_data, fp, indent=4)
+        # Rename the gear skeleton directory to the gear package name
+        gear_package = template_fields["name"].replace("-", "_")
         shutil.move(
             directory / "fw_gear_skeleton", directory / f"fw_gear_{gear_package}"
         )
