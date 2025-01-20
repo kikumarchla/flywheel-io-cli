@@ -108,7 +108,7 @@ class ContainerClient(ABC):  # pragma: no cover
         """
         cmdline = [*self.cmd(), "build"]
         if self.type_ == "podman":
-            cmdline.append("--format docker")
+            cmdline.append("--format=docker")
         cmdline.extend(["-t", tag])
         if pass_thru:
             cmdline.extend([shlex.quote(str(a)) for a in pass_thru])
