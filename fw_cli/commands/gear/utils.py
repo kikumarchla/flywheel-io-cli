@@ -481,7 +481,22 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
 
 
 def extract_and_remove_param(params: t.List[str], param: str) -> t.Optional[str]:
-    """Extract and remove a parameter and its value from a list. Useful for extracting pass through args."""
+    """Extract and remove the first instance of a parameter and its value from a list.
+
+    This function searches for the specified parameter in the list. If the parameter
+    is found as a standalone item, it removes it and the next item in the list,
+    assuming it is the value. If the parameter is found in the form of "param=value",
+    it extracts the value and removes the parameter from the list. The function should
+    not be used for repeated parameters.
+
+    Args:
+        params (List[str]): The list of parameters to search and modify.
+        param (str): The parameter to extract and remove.
+
+    Returns:
+        Optional[str]: The extracted value of the parameter, or None if the parameter
+        is not found.
+    """
     if param in params:
         idx = params.index(param)
         params.pop(idx)
