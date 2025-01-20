@@ -80,7 +80,7 @@ def gear_build(  # noqa: PLR0913
         or image_tag
     )
     # Build image
-    rprint("Building docker image")
+    rprint("Building container image")
     client = get_container_client()
     client.build(str(mount_dir.resolve()), image_tag, pass_thru)
     if update_env:
