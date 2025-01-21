@@ -10,6 +10,7 @@ from fw_cli.containers import (
     get_container_client,
     run,
 )
+from fw_cli.exceptions import Error
 from fw_cli.state import get_state
 
 
@@ -81,6 +82,17 @@ def test_run_raises(mocker, tmp_path):
         capture_output=True,
         check=False,
     )
+
+
+@pytest.mark.parametrize("client", ["docker", "podman"])
+def test_run_raises_missing_command(client, mocker):
+    mocker.patch("fw_cli.containers.shutil.which", return_value=None)
+    cmd = [client, "test"]
+    with pytest.raises(
+        Error,
+        match=f"Missing required command {client!r}",
+    ):
+        run(cmd)
 
 
 ##### Client specific tests

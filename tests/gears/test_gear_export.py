@@ -174,8 +174,10 @@ def test_download(cli, api, tmp_path, mocker):
     assert res.exit_code == 0
 
 
+@pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
 def test_download_import(cli, api, tmp_path, mocker):
     mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    mocker.patch("fw_cli.containers.shutil.which", return_value="valid")
     sp_run = mocker.patch("subprocess.run")
     api.add_response("/api/gears", gear_response([("test", False)]))
     gear = gear_response([("test", False)])[0]
