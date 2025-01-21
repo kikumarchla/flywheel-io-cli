@@ -129,8 +129,8 @@ def test_author_git_config_raises(mocker):
 
 
 def test_author_default_no_git(mocker):
-    have = mocker.patch("fw_cli.commands.gear.create.have_git")
-    have.return_value = False
+    have = mocker.patch("fw_cli.commands.gear.create.shutil.which")
+    have.return_value = None
     res = get_author()
     assert res == "Firstname Lastname <email@example.com>"
 
@@ -171,28 +171,13 @@ def test_missing_category_prompts(tmp_path, create_args, cli):
     }
 
 
-@pytest.mark.parametrize(
-    "module, val, err",
-    [
-        (
-            "fw_cli.commands.gear.create.have_git",
-            False,
-            "Cannot use this template without `git` installed",
-        ),
-        (
-            "fw_cli.commands.gear.utils.shutil.which",
-            None,
-            "Missing required command 'git'",
-        ),
-    ],
-)
-def test_git_template_no_git(tmp_path, create_args, cli, mocker, module, val, err):
-    which = mocker.patch(module)
-    which.return_value = val
+def test_git_template_no_git(tmp_path, create_args, cli, mocker):
+    which = mocker.patch("fw_cli.commands.gear.utils.shutil.which")
+    which.return_value = None
     args = create_args(template="flywheel_poetry")
     res = cli.run(f"gear create {tmp_path} {args}")
     assert res.exit_code == 1
-    assert err in res.stderr
+    assert "Cannot use this template without `git` installed" in res.stderr
 
 
 def test_git_template_dir_exists(tmp_path, create_args, cli):

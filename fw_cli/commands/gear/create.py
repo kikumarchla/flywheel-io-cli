@@ -1,6 +1,5 @@
 """Gear create module."""
 
-import functools
 import inspect
 import json
 import logging
@@ -44,21 +43,11 @@ NAME_RE = re.compile(r"^[a-z0-9\-]{1,100}$")
 LABEL_RE = re.compile(r"^[a-zA-Z0-9\- ]{1,100}$")
 
 
-@functools.lru_cache()
-def have_git() -> bool:
-    """Helper function to see if git is available."""
-    try:
-        run_cmd(["git", "-v"], check=True, capture_output=True)
-        return True
-    except (FileNotFoundError, sp.CalledProcessError, Error):  # pragma: no cover
-        return False
-
-
 def get_author() -> str:
     """Helper function to get author string from git if available."""
     default = "Firstname Lastname <email@example.com>"
     name, email = b"", b""
-    if not have_git():
+    if not shutil.which("git"):
         return default
     try:
         run_cmd = sp.check_output
@@ -286,7 +275,7 @@ def git_template(
     branch: t.Optional[str] = None,
 ):
     """Handler for flywheel_poetry template."""
-    if not have_git():
+    if not shutil.which("git"):
         raise Error("Cannot use this template without `git` installed.")
     tmpl_dir = directory / "templates"
     if tmpl_dir.exists():
