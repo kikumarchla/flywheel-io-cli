@@ -71,7 +71,7 @@ help:  ## Show this help and exit
 
 $(PYTHON_ARCHIVE):
 	mkdir -p $(PYTHON_BUILD_DIR) dist
-	xh -IF https://api.github.com/repos/indygreg/python-build-standalone/releases \
+	xh -jIF https://api.github.com/repos/indygreg/python-build-standalone/releases \
 		| jq -r ".[].assets[].browser_download_url" | grep $(PLATFORM_PYTHON) | head -n1 \
 		>$(PYTHON_BUILD_DIR)/python-build-standalone
 	xh -IF `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
