@@ -90,7 +90,7 @@ def test_run_raises_missing_command(client, mocker):
     cmd = [client, "test"]
     with pytest.raises(
         Error,
-        match=f"Missing required command '{client}'",
+        match=f"Missing required command {client!r}",
     ):
         run(cmd)
 
