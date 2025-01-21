@@ -55,6 +55,7 @@ def test_gear_build_debug(cli, mocker, tmp_path):
 def test_gear_build_docker_error(cli, mocker, tmp_path):
     (tmp_path / "Dockerfile").touch()
     manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    mocker.patch("fw_cli.containers.shutil.which", return_value="valid")
     run = mocker.patch("fw_cli.containers.sp.run")
     run.return_value.returncode = 1
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
