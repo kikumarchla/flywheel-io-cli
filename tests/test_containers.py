@@ -90,7 +90,7 @@ def test_run_raises_missing_command(client, mocker):
     cmd = [client, "test"]
     with pytest.raises(
         Error,
-        match=f"Command '{client}' not found in system PATH. Cannot execute '{' '.join(cmd)}'",
+        match=f"Missing required command '{client}'",
     ):
         run(cmd)
 

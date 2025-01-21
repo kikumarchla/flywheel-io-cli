@@ -182,7 +182,7 @@ def test_missing_category_prompts(tmp_path, create_args, cli):
         (
             "fw_cli.commands.gear.utils.shutil.which",
             None,
-            "Command 'git' not found in system PATH",
+            "Missing required command 'git'",
         ),
     ],
 )

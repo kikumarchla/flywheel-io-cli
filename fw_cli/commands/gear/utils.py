@@ -479,7 +479,5 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     kwargs.setdefault("check", True)
     assert not kwargs.get("shell"), "Do not use shell=True"
     if shutil.which(cmd[0]) is None:
-        raise Error(
-            f"Command '{cmd[0]}' not found in system PATH. Cannot execute '{" ".join(cmd)}'"
-        )
+        raise Error(f"Missing required command {cmd[0]!r}")
     sp.run(cmd, **kwargs)  # noqa: PLW1510

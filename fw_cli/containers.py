@@ -346,9 +346,7 @@ def run(
         Completed Process object.
     """
     if shutil.which(argv[0]) is None:
-        raise Error(
-            f"Command '{argv[0]}' not found in system PATH. Cannot execute '{" ".join(argv)}'"
-        )
+        raise Error(f"Missing required command {argv[0]!r}")
     proc = sp.run(
         argv, input=in_, env=env, cwd=cwd, capture_output=capture, check=False
     )

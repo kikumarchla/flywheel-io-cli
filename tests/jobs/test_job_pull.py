@@ -217,4 +217,4 @@ def test_missing_command(api, client, cli_admin, mocker, tmp_path):
     assert "Getting job test" in res.stdout
     assert "Pulling manifest for test-gear" in res.stdout
     assert f"Using container client {client}" in res.stderr
-    assert f"Command '{client}' not found" in res.stderr
+    assert f"Missing required command '{client}'" in res.stderr
