@@ -187,3 +187,34 @@ def test_fails_downloading_input(cli_admin, api, tmp_path, code, exp):
     assert exp in res.stderr
     req = api.request_map["GET /api/acquisitions/test/files/test-file"]
     assert req["params"] == {}
+
+
+@pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
+@pytest.mark.parametrize("client", ["docker", "podman"])
+def test_missing_command(api, client, cli_admin, mocker, tmp_path):
+    mocker.patch("fw_cli.containers.shutil.which", return_value=None)
+    api.add_response(
+        "/api/jobs/test",
+        {
+            "id": "test",
+            "gear_id": "test-gear",
+            "gear_info": {"name": "test-gear", "version": "0.1.0"},
+            "config": {"inputs": {}},
+        },
+    )
+    api.add_response(
+        "/api/gears/test-gear/",
+        {
+            "gear": {
+                "name": "test-gear",
+                "environment": {"PATH": "/my/favorite/path"},
+                "custom": {"gear-builder": {"image": "test:0.1.0"}},
+            }
+        },
+    )
+    res = cli_admin.run(f"--container-client {client} job pull test {tmp_path} ")
+    assert res.exit_code == 1
+    assert "Getting job test" in res.stdout
+    assert "Pulling manifest for test-gear" in res.stdout
+    assert f"Using container client {client}" in res.stderr
+    assert f"Missing required command {client!r}" in res.stderr
