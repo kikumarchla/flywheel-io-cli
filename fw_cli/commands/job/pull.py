@@ -122,10 +122,10 @@ def pull_input(
     url = f"/api/{container}/{parent_id}/files/{filename}"
     params = {"version": int(version)} if version else {}
     try:
-        resp = client.get(url, params=params, stream=True)
-        progress.update(task_id, total=int(resp.headers["Content-Length"]))
-        with open(dest / filename, "wb") as dest_file:
-            for data in resp.iter_content():
+        response = client.get(url, params=params, stream=True)
+        with response, open(dest / filename, "wb") as dest_file:
+            progress.update(task_id, total=int(response.headers["Content-Length"]))
+            for data in response.iter_content():
                 dest_file.write(data)
                 progress.update(task_id, advance=len(data))
     except (ServerError, ClientError) as exc:

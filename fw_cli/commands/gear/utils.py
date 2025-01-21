@@ -154,7 +154,7 @@ def download_gear(
     Returns:
         Downloaded gear document.
     """
-    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    domain = fw.base_url.netloc.decode()
     gear_tag = f"{domain}/{gear['name']}:{gear['version']}"
 
     def print_gear(msg):
@@ -199,7 +199,7 @@ def upload_gear(
         src_image: Local gear image name
         gear_doc (t.Dict): Gear document.
     """
-    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    domain = fw.base_url.netloc.decode()
     gear_name = gear_doc["gear"]["name"]
     version = gear_doc["gear"]["version"]
     dst_gear = f"{domain}/{gear_name}"

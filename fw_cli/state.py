@@ -66,8 +66,8 @@ def get_profile(config: Config, profile_name: str) -> Profile:
 
 def get_fw_client(api_key: str, **kwargs) -> FWClient:
     """Return a Core-API client for the given API key."""
-    kwargs.setdefault("connect_timeout", CONNECT_TIMEOUT)
-    kwargs.setdefault("read_timeout", READ_TIMEOUT)
+    connect_timeout = kwargs.pop("connect_timeout", CONNECT_TIMEOUT)
+    read_timeout = kwargs.pop("read_timeout", READ_TIMEOUT)
     ssl_verify = kwargs.pop("ssl_verify", SSL_VERIFY)
     kwargs.setdefault("verify", validate_ssl_verify(ssl_verify))
     return FWClient(
@@ -77,6 +77,7 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
         client_name="fw-cli",
         client_version=__version__,
         retry_backoff_factor=RETRY_BACKOFF_FACTOR,
+        timeout=(connect_timeout, read_timeout),
         **kwargs,
     )
 

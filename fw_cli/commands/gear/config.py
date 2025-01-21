@@ -220,22 +220,22 @@ def add_fw_input(client: FWClient, val: str) -> tuple[Path, dict]:
         raise Error(f"Path {val} is not a file")
     parent = result.path[-2]
     rprint(f"Found Flywheel file {file_.name}")
-    dest_path = tmpdir / "downloads"
-    dest_path.mkdir(exist_ok=True)
+    dst_dir = tmpdir / "downloads"
+    dst_dir.mkdir(exist_ok=True)
     container = pluralize(parent.container_type)
-    rprint(f"Downloading input to {dest_path / file_.name}")
+    dst_file = dst_dir / file_.name
+    rprint(f"Downloading input to {dst_file}")
     url = f"/api/{container}/{parent._id}/files/{file_.name}"
     with default_progress_bar as progress:
         task_id = progress.add_task(f"Downloading {file_.name}")
-        resp = client.get(url, stream=True)
-        progress.update(task_id, total=int(resp.headers["Content-Length"]))
-        with open(dest_path / file_.name, "wb") as dest_file:
+        with client.get(url, stream=True) as resp, open(dst_file, "wb") as dest_file:
+            progress.update(task_id, total=int(resp.headers["Content-Length"]))
             for data in resp.iter_content():
                 dest_file.write(data)
                 progress.update(task_id, advance=len(data))
     info_url = f"/api/{container}/{parent._id}/files/{file_.name}/info"
     info = client.get(info_url)
-    return (dest_path / file_.name), info
+    return dst_file, info
 
 
 def format_val(name: str, val: t.Dict[str, str]) -> str:

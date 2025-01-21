@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 
 import fw_cli.main
 import fw_cli.state
+from fw_cli.exceptions import Error
 from fw_cli.main import fw
 from fw_cli.state import get_fw_client, get_state
 
@@ -63,6 +64,10 @@ def app_dir(tmp_path):
 
 @pytest.fixture
 def env(app_dir, mocker):
+    try:
+        get_state().fw.close()
+    except Error:
+        pass
     get_state.cache_clear()
     env = {
         "LANG": "C.UTF-8",

@@ -308,7 +308,7 @@ def test_login(mocker, client, start):
     client.login()
 
     call = " ".join(run.call_args[0][0])
-    domain = state.fw.config.baseurl.split("://")[1]  # type: ignore
+    domain = state.fw.base_url.netloc.decode()
     assert call.startswith(f"{start} login")
     assert domain in call
     assert f"-u {state.profile.id}" in call

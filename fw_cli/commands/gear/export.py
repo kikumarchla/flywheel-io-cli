@@ -109,7 +109,7 @@ def export_gear(
             assert profile and fw, "Could not get destination profile."
             rprint(
                 f"[bold]({gear_name})[/] Uploading to {profile.name} "
-                f"({fw.config.baseurl})"
+                f"({fw.base_url})"
             )
             # Log client into destination repo
             client.login(profile=profile)
