@@ -696,6 +696,7 @@ def show_import_progress(
             live.update(Group(*render(progress)), refresh=True)
         progress_stream.join()
         progress = next(progress_stream)
+        progress["items"] = []
         live.update(Group(*render(progress)), refresh=True)
     if get_status(progress) == "failed":
         status_msg = progress.get("status_reason") or "Unknown error"
