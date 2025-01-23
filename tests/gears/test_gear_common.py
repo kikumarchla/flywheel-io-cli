@@ -4,8 +4,23 @@ import pytest
 
 from .conftest import gear_response
 
-pytest.importorskip("flywheel_gear_toolkit")
-pytest_plugins = "flywheel_gear_toolkit.testing"
+
+@pytest.fixture
+def manifest():
+    """Return a default manifest for a gear."""
+    return {
+        "name": "test",
+        "version": "0.0.1",
+        "author": "",
+        "config": {},
+        "description": "",
+        "inputs": {},
+        "label": "",
+        "license": "MIT",
+        "source": "",
+        "url": "",
+        "custom": {"gear-builder": {"image": "flywheel/test:0.0.1"}},
+    }
 
 
 def test_gear_validate_manifest_success(cli, app_dir, manifest):

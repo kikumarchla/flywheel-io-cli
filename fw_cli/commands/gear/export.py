@@ -6,7 +6,7 @@ import tempfile
 import typing as t
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.manifest import Manifest
+from fw_gear.manifest import Manifest
 from rich import print as rprint
 from rich.console import Console
 from rich.prompt import Prompt

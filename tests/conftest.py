@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import rich
 import yaml
+from httpcore._sync import connection as httpcore_connection
 from typer.testing import CliRunner
 
 import fw_cli.main
@@ -21,6 +22,7 @@ pytest_plugins = "fw_http_testserver"
 assets = Path(__file__).parent / "assets"
 # patch retry backoff to avoid hanging tests
 fw_cli.state.RETRY_BACKOFF_FACTOR = 0
+httpcore_connection.RETRIES_BACKOFF_FACTOR = 0
 
 
 def pytest_addoption(parser):
