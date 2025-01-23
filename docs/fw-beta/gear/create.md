@@ -33,7 +33,7 @@ development, contains
 * Package organization
   * Main entrypoint
   * Package split into `main.py` for main logic, and `parser.py` to parse the
-      `GearToolkitContext`
+      `GearContext`
   * Tests directory for testing
   * Docs for documentation
 * Poetry for dependency management

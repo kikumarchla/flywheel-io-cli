@@ -678,116 +678,42 @@ async = ["asgiref (>=3.2)"]
 dotenv = ["python-dotenv"]
 
 [[package]]
-name = "flywheel-gear-toolkit"
-version = "0.6.20"
-description = "Tooling for developing Flywheel gears"
-optional = false
-python-versions = "<4.0,>=3.8"
-groups = ["main"]
-files = [
-    {file = "flywheel_gear_toolkit-0.6.20-py3-none-any.whl", hash = "sha256:5262da9ecb2bf1e39e90c8c98f23495768b312311c0b57aeee1f44c84eaedd26"},
-]
-
-[package.dependencies]
-dotty-dict = ">=1.2.1,<2.0.0"
-flywheel-gears = ">=0,<1"
-fw-gear = "0.1.3"
-jsonschema = ">=4.0.0,<5.0.0"
-
-[package.extras]
-all = ["flywheel-bids (>=1.0.8,<2.0.0)", "flywheel-sdk (>=14.2.0)", "fw-file (>=2)", "nibabel (>=5.1.0,<6.0.0)", "nipype (>=1.6,<2.0)", "numpy (>=1,<2)"]
-dicom = ["fw-file (>=2)", "nibabel (>=5.1.0,<6.0.0)"]
-fw-file = ["fw-file (>=2)"]
-nipype = ["nibabel (>=5.1.0,<6.0.0)", "nipype (>=1.6,<2.0)"]
-numpy = ["numpy (>=1,<2)"]
-sdk = ["flywheel-bids (>=1.0.8,<2.0.0)", "flywheel-sdk (>=14.2.0)"]
-
-[[package]]
-name = "flywheel-gears"
-version = "0.3.1"
-description = "Flywheel Gear tools"
-optional = false
-python-versions = "*"
-groups = ["main"]
-files = [
-    {file = "flywheel_gears-0.3.1-py2.py3-none-any.whl", hash = "sha256:b049a5a51cca3658767f8afbc362ed049df154ce6091f439307f1794b98e3573"},
-]
-
-[package.dependencies]
-jsonschema = ">=2.5.1"
-rfc3987 = ">=1.3.7"
-
-[[package]]
-name = "flywheel-sdk"
-version = "19.4.0"
-description = "Flywheel SDK"
-optional = false
-python-versions = "*"
-groups = ["main", "dev"]
-files = [
-    {file = "flywheel_sdk-19.4.0-py2.py3-none-any.whl", hash = "sha256:08204241e5e65b1e79e3398c3f7bb36232007410f06da97bb68e2373020258f6"},
-]
-
-[package.dependencies]
-certifi = ">=2024.2.2"
-packaging = "*"
-python-dateutil = ">=2.8.1"
-requests = ">=2.18.4"
-requests-toolbelt = "*"
-six = ">=1.16"
-urllib3 = ">=2.2.1"
-
-[[package]]
 name = "fw-client"
-version = "0.8.6"
+version = "2.0.1"
 description = "Flywheel HTTP API client."
 optional = false
-python-versions = "<4.0,>=3.8"
+python-versions = "<4.0,>=3.10"
 groups = ["main"]
 files = [
-    {file = "fw_client-0.8.6-py3-none-any.whl", hash = "sha256:7297562451cbed89f38af6a8457600479f322cbf2be6bf177471b5f631128968"},
+    {file = "fw_client-2.0.1-py3-none-any.whl", hash = "sha256:69cdac9497c83f6a155ee9b1e36085050c391c1b3e2e55ae549674c9152e3d28"},
 ]
 
 [package.dependencies]
 backoff = ">=2.2.1,<3.0.0"
-fw-http-client = ">=1.4.1,<2.0.0"
+fw-utils = ">=5.0.3,<6.0.0"
 httpx = {version = ">=0,<1", extras = ["http2"]}
 packaging = ">=23"
-requests = ">=2.27.1,<3.0.0"
-urllib3 = ">=1.26"
 
 [[package]]
 name = "fw-gear"
-version = "0.1.3"
+version = "0.2.1"
 description = "Flywheel Gear Tools"
 optional = false
 python-versions = "<4.0,>=3.8"
 groups = ["main"]
 files = [
-    {file = "fw_gear-0.1.3-py3-none-any.whl", hash = "sha256:9af4f20e7f2f37c4a0be5c3b067dd2c810ccbc343726e75995d2fb60e45624e9"},
+    {file = "fw_gear-0.2.1-py3-none-any.whl", hash = "sha256:e1ad24bfdc89127657c681ed87b6e3f1926671631531157058c7644052a7d7c6"},
 ]
 
 [package.dependencies]
 dotty-dict = ">=1.3.1,<2.0.0"
-flywheel-sdk = ">=14.2.0"
+fw-meta = ">=4.2.2,<5.0.0"
 jsonschema = ">=4.0.0,<5.0.0"
 
-[[package]]
-name = "fw-http-client"
-version = "1.7.3"
-description = "Prod-ready HTTP client with timeout and retries"
-optional = false
-python-versions = "<4.0,>=3.9"
-groups = ["main"]
-files = [
-    {file = "fw_http_client-1.7.3-py3-none-any.whl", hash = "sha256:18ed8ab80d4d4a7f93517793af5dada8240b91f6c14456f1f06ca88f5489d5ee"},
-]
-
-[package.dependencies]
-fw-utils = ">=3"
-pydantic = ">=2.1.1,<3.0.0"
-requests = ">=2.24.0,<3.0.0"
-urllib3 = ">=1.26.15"
+[package.extras]
+all = ["flywheel-sdk (>=14.2.0)", "numpy (>=1,<2)"]
+numpy = ["numpy (>=1,<2)"]
+sdk = ["flywheel-sdk (>=14.2.0)"]
 
 [[package]]
 name = "fw-http-testserver"
@@ -2408,33 +2334,6 @@ socks = ["PySocks (>=1.5.6,!=1.5.7)"]
 use-chardet-on-py3 = ["chardet (>=3.0.2,<6)"]
 
 [[package]]
-name = "requests-toolbelt"
-version = "1.0.0"
-description = "A utility belt for advanced users of python-requests"
-optional = false
-python-versions = ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*, !=3.3.*"
-groups = ["main", "dev"]
-files = [
-    {file = "requests-toolbelt-1.0.0.tar.gz", hash = "sha256:7681a0a3d047012b5bdc0ee37d7f8f07ebe76ab08caeccfc3921ce23c88d5bc6"},
-    {file = "requests_toolbelt-1.0.0-py2.py3-none-any.whl", hash = "sha256:cccfdd665f0a24fcf4726e690f65639d272bb0637b9b92dfd91a5568ccf6bd06"},
-]
-
-[package.dependencies]
-requests = ">=2.0.1,<3.0.0"
-
-[[package]]
-name = "rfc3987"
-version = "1.3.8"
-description = "Parsing and validation of URIs (RFC 3986) and IRIs (RFC 3987)"
-optional = false
-python-versions = "*"
-groups = ["main"]
-files = [
-    {file = "rfc3987-1.3.8-py2.py3-none-any.whl", hash = "sha256:10702b1e51e5658843460b189b185c0366d2cf4cff716f13111b0ea9fd2dce53"},
-    {file = "rfc3987-1.3.8.tar.gz", hash = "sha256:d3c4d257a560d544e9826b38bc81db676890c79ab9d7ac92b39c7a253d5ca733"},
-]
-
-[[package]]
 name = "rich"
 version = "13.9.4"
 description = "Render rich text, tables, progress bars, syntax highlighting, markdown and more to the terminal"
@@ -2789,4 +2688,4 @@ watchdog = ["watchdog (>=2.3)"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "66f7d51e932098f69ab70b9faafa1fcda27da2339ea720a162a7f89d77b98f1c"
+content-hash = "cd0f28b2b5b7b30a45be9039834058cd61d3f89663040700f3c11f17bab6ea3b"

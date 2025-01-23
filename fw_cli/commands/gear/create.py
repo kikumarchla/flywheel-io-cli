@@ -230,8 +230,8 @@ def basic_template(directory: Path, manifest: dict, image: str):
     with open(directory / "run.py", "w", encoding="utf-8") as fp:
         run_file = """
         #!/usr/bin/env python
-        from flywheel_gear_toolkit import GearToolkitContext
-        # See docs at https://flywheel-io.gitlab.io/public/gear-toolkit/index.html
+        from fw_gear import GearContext
+        # See docs at https://flywheel-io.gitlab.io/scientific-solutions/lib/fw-gear/
 
         def main(context):
             # Get input defined in manifest
@@ -240,8 +240,8 @@ def basic_template(directory: Path, manifest: dict, image: str):
             print(f"I found an input 'input_file' at {input_file}")
 
         if __name__ == '__main__':
-            # Initialize Gear Toolkit context
-            with GearToolkitContext() as context:
+            # Initialize Gear Context
+            with GearContext() as context:
                 context.init_logging()
                 main(context)
         """
