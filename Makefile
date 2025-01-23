@@ -2,7 +2,7 @@ SHELL     := bash
 SHELLOPT  := -Eeuo pipefail
 PLATFORM  ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
 BUILD_DIR := build
-CACHE_DIR := cache
+CACHE_DIR := .cache
 
 PYTHON_VERSION   := $(shell cat PYTHON_VERSION)
 PYTHON_MINOR     := $(shell PYTHON_VERSION=$(PYTHON_VERSION); echo $${PYTHON_VERSION%.*})
@@ -48,6 +48,7 @@ PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-"
 CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 
+# github started playing dirty against bots (http 5xx) - need a user-agent to counter
 UA := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
@@ -74,10 +75,14 @@ help:  ## Show this help and exit
 
 $(PYTHON_ARCHIVE):
 	mkdir -p $(PYTHON_BUILD_DIR) dist $(CACHE_DIR)
-	test -s $(CACHE_DIR)/releases.json || xh -IF https://api.github.com/repos/indygreg/python-build-standalone/releases user-agent:$(UA) -o $(CACHE_DIR)/releases.json
-	jq -r ".[].assets[].browser_download_url" $(CACHE_DIR)/releases.json | grep $(PLATFORM_PYTHON) | head -n1 \
-		>$(PYTHON_BUILD_DIR)/python-build-standalone
-	test -s $(CACHE_DIR)/python_$(PLATFORM).tar.zst || xh -IF `cat $(PYTHON_BUILD_DIR)/python-build-standalone` user-agent:$(UA) -o $(CACHE_DIR)/python_$(PLATFORM).tar.zst
+	test -s $(CACHE_DIR)/python-build-standalone-releases.json \
+		|| xh -IFo$(CACHE_DIR)/python-build-standalone-releases.json \
+			https://api.github.com/repos/indygreg/python-build-standalone/releases user-agent:$(UA)
+	jq -r ".[].assets[].browser_download_url" $(CACHE_DIR)/python-build-standalone-releases.json \
+		| grep $(PLATFORM_PYTHON) | head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
+	test -s $(CACHE_DIR)/python-$(PYTHON_VERSION)_$(PLATFORM).tar.zst \
+		|| xh -IFo$(CACHE_DIR)/python-$(PYTHON_VERSION)_$(PLATFORM).tar.zst \
+			`cat $(PYTHON_BUILD_DIR)/python-build-standalone` user-agent:$(UA)
 	zstd -cfd $(CACHE_DIR)/python_$(PLATFORM).tar.zst | tar xC $(PYTHON_BUILD_DIR)
 	cd $(PYTHON_BUILD_DIR)/python/install/$(shell test $(PLATFORM) = windows-x86_64 && echo "Lib" || echo "lib" ); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
