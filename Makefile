@@ -66,7 +66,7 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	done
 
 clean:  ## Delete all files generated via make
-	rm -rf build dist install cache
+	rm -rf build cache dist install
 
 help:  ## Show this help and exit
 	@printf "Usage: make TARGET\n\n"
