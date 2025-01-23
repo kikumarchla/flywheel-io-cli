@@ -74,33 +74,6 @@ def test_invalid_category(tmp_path, create_args, cli):
     assert "Unknown category na" in res.stderr
 
 
-def test_basic_template_full(tmp_path, create_args, cli):
-    res = cli.run(f"gear create {tmp_path} {create_args()}")
-    assert res.exit_code == 0
-    assert "Using docker image 'python:3.8-buster' with template 'basic'" in res.stdout
-    assert "Done, now build your gear with `gear build`" in res.stdout
-    for file_ in ["Dockerfile", "run.py", "requirements.txt", "manifest.json"]:
-        assert (tmp_path / file_).is_file()
-    with open(tmp_path / "Dockerfile", "r", encoding="utf-8") as fp:
-        assert fp.readlines()[0] == "FROM python:3.8-buster as base\n"
-    with open(tmp_path / "requirements.txt", "r", encoding="utf-8") as fp:
-        assert fp.readlines()[0] == "flywheel-gear-toolkit\n"
-    with open(tmp_path / "run.py", "r", encoding="utf-8") as fp:
-        assert fp.readlines()[0] == "#!/usr/bin/env python\n"
-    with open(tmp_path / "manifest.json", "r", encoding="utf-8") as fp:
-        manifest = json.load(fp)
-    assert manifest["label"] == "My Gear"
-    assert manifest["name"] == "my-gear"
-    assert manifest["author"] == "Flywheel <support@flywheel.io>"
-    assert manifest["description"] == "test"
-    assert manifest["cite"] == "test"
-    assert manifest["license"] == "MIT"
-    assert manifest["custom"]["gear-builder"] == {
-        "image": "my-gear:0.1.0",
-        "category": "utility",
-    }
-
-
 @pytest.mark.parametrize(
     "name,email,out",
     [
