@@ -281,7 +281,7 @@ def test_gear_private_install_upload_err(cli, get_exc, get_file, new_gear, mocke
     m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
     m.pull.return_value = None
     u = mocker.patch("fw_cli.commands.gear.install.upload_gear")
-    u.side_effect = ClientError("Error")
+    u.side_effect = ClientError("Error", request=None, response=None)
 
     runscript = "gear install -n private-gear -v latest -c utility --yes"
     res = cli.run(runscript)

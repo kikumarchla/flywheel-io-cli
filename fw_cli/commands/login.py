@@ -1,11 +1,9 @@
 """Login and logout commands."""
 
-from pydantic import ValidationError
 from rich import print as rprint
 from typer import Context, Exit, Option
 
 from .. import ENV_PREFIX
-from ..exceptions import Error
 from ..state import Profile, get_fw_client, get_state
 from ..styles import cyan
 
@@ -72,11 +70,7 @@ def login(
     fw-beta login --status
     """
     state = get_state()
-    # TODO 400 500 connection
-    try:
-        fw = get_fw_client(api_key=api_key)
-    except ValidationError as exc:
-        raise Error("Invalid API key format - expected <site>:<key>") from exc
+    # TODO TODO gracefully handle 400 500 errors
     fw = get_fw_client(api_key=api_key)
     auth_status = fw.get("/api/auth/status")
     profile = Profile(

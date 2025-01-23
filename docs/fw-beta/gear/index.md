@@ -121,8 +121,8 @@ These leave `run.py` looking like this:
 
 ```python
 #!/usr/bin/env python
-from flywheel_gear_toolkit import GearToolkitContext
-# See docs at https://flywheel-io.gitlab.io/public/gear-toolkit/index.html
+from fw_gear import GearContext
+# See docs at https://flywheel-io.gitlab.io/scientific-solutions/lib/fw-gear/
 
 import zipfile
 from fw_file.dicom import DICOMCollection
@@ -153,8 +153,8 @@ def main(context):
     modify_dicom(input_file)
 
 if __name__ == '__main__':
-    # Initialize Gear Toolkit context
-    with GearToolkitContext() as context:
+    # Initialize Gear Context
+    with GearContext() as context:
         context.init_logging()
         main(context)
 ```

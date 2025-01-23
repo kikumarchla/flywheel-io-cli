@@ -350,7 +350,7 @@ def get(  # noqa PLR0913
         while not (url := fw.get(report_url).url):
             # TODO stderr spinner / notification when generating large CSV
             time.sleep(1)
-        with fw.get(url, stream=True) as resp, gzip.open(resp.raw, "rt") as rf:
+        with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
             for line in rf:
                 print(line, end="")
         return
@@ -904,7 +904,7 @@ class ProgressStream(Thread):
         """Run progress streaming thread."""
         self.running = True
         url = f"{self.url}/progress2/sse?wait={self.wait}&tree={self.tree}"
-        with self.fw.get(url, stream=True) as resp:
+        with self.fw.stream("GET", url) as resp:
             for event in resp.iter_events():
                 # TODO fix performance - capping items in xfer at 25 for now
                 # NOTE w/ 100, the progress display lagged 2x behind actual
