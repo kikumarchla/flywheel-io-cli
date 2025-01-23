@@ -9,6 +9,9 @@ PYTHON_MINOR     := $(shell PYTHON_VERSION=$(PYTHON_VERSION); echo $${PYTHON_VER
 PYTHON_BUILD_DIR := $(BUILD_DIR)/python-$(PLATFORM)
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).tar.gz
 
+PYTHON_RELEASES := $(CACHE_DIR)/python-build-standalone-releases.json
+PYTHON_DOWNLOAD := $(CACHE_DIR)/python-$(PYTHON_VERSION)_$(PLATFORM).tar.zst
+
 ifdef CI_COMMIT_TAG
 CLI_FULLVER := $(CI_COMMIT_TAG)
 CLI_VERSION := $(CI_COMMIT_TAG)
@@ -48,8 +51,11 @@ PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-"
 CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 
-# github started playing dirty against bots (http 5xx) - need a user-agent to counter
-UA := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+# github started playing dirty against bots - adding headers and auth if available
+GITHUB_HEADERS := $(shell xh https://headers.scrapeops.io/v1/browser-headers | jq -r '.result[0]|to_entries[]|[.key,.value]|join(":")|@sh')
+ifdef GITHUB_TOKEN
+GITHUB_HEADERS += 'authorization:bearer $(GITHUB_TOKEN)'
+endif
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
 	make dist
@@ -74,15 +80,15 @@ help:  ## Show this help and exit
 
 
 $(PYTHON_ARCHIVE):
-	mkdir -p $(PYTHON_BUILD_DIR) dist $(CACHE_DIR)
-	test -s $(CACHE_DIR)/python-build-standalone-releases.json \
-		|| xh -IFo$(CACHE_DIR)/python-build-standalone-releases.json \
-			https://api.github.com/repos/indygreg/python-build-standalone/releases user-agent:$(UA)
-	jq -r ".[].assets[].browser_download_url" $(CACHE_DIR)/python-build-standalone-releases.json \
+	mkdir -p $(PYTHON_BUILD_DIR) $(CACHE_DIR) dist
+	test -s $(PYTHON_RELEASES) || xh -IFo$(PYTHON_RELEASES) \
+		https://api.github.com/repos/astral-sh/python-build-standalone/releases \
+		$(GITHUB_HEADERS)
+	jq -r ".[].assets[].browser_download_url" $(PYTHON_RELEASES) \
 		| grep $(PLATFORM_PYTHON) | head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
-	test -s $(CACHE_DIR)/python-$(PYTHON_VERSION)_$(PLATFORM).tar.zst \
-		|| xh -IFo$(CACHE_DIR)/python-$(PYTHON_VERSION)_$(PLATFORM).tar.zst \
-			`cat $(PYTHON_BUILD_DIR)/python-build-standalone` user-agent:$(UA)
+	test -s $(PYTHON_DOWNLOAD) || xh -IFo$(PYTHON_DOWNLOAD) \
+		`cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
+		$(GITHUB_HEADERS)
 	zstd -cfd $(CACHE_DIR)/python_$(PLATFORM).tar.zst | tar xC $(PYTHON_BUILD_DIR)
 	cd $(PYTHON_BUILD_DIR)/python/install/$(shell test $(PLATFORM) = windows-x86_64 && echo "Lib" || echo "lib" ); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
