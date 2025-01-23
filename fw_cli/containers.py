@@ -11,6 +11,7 @@ from abc import ABC, abstractmethod
 from itertools import chain
 from pathlib import Path
 
+from .exceptions import Error
 from .state import Profile, get_fw_client, get_state
 
 log = logging.getLogger(__name__)
@@ -344,6 +345,8 @@ def run(
     Returns:
         Completed Process object.
     """
+    if shutil.which(argv[0]) is None:
+        raise Error(f"Missing required command {argv[0]!r}")
     proc = sp.run(
         argv, input=in_, env=env, cwd=cwd, capture_output=capture, check=False
     )
