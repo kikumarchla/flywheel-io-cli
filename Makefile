@@ -16,9 +16,9 @@ ifdef CI_COMMIT_TAG
 CLI_FULLVER := $(CI_COMMIT_TAG)
 CLI_VERSION := $(CI_COMMIT_TAG)
 else
-VERSION := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
-BRANCH := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
-COMMIT := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
+VERSION     := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
+BRANCH      := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
+COMMIT      := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
 CLI_VERSION := $(subst main,latest,$(BRANCH))
 endif
@@ -30,20 +30,20 @@ CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
 INSTALL_SCRIPT   := install.sh
 
 ifeq ($(PLATFORM),linux-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
-PLATFORM_WHEEL  := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
+PLATFORM_WHEEL   := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
 else ifeq ($(PLATFORM),linux-aarch64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
-PLATFORM_WHEEL  := manylinux_2_17_aarch64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
+PLATFORM_WHEEL   := manylinux_2_17_aarch64
 else ifeq ($(PLATFORM),darwin-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_12_0_x86_64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
+PLATFORM_WHEEL   := macosx_12_0_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_12_0_arm64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
+PLATFORM_WHEEL   := macosx_12_0_arm64
 else ifeq ($(PLATFORM),windows-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
-PLATFORM_WHEEL  := win_amd64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
+PLATFORM_WHEEL   := win_amd64
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
 INSTALL_SCRIPT   := install.ps1
 endif
@@ -51,10 +51,9 @@ PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-"
 CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
 
-# github started playing dirty against bots - adding headers and auth if available
-GITHUB_HEADERS := $(shell xh https://headers.scrapeops.io/v1/browser-headers | jq -r '.result[0]|to_entries[]|[.key,.value]|join(":")|@sh')
+# github started playing dirty against bots - adding auth if available
 ifdef GITHUB_TOKEN
-GITHUB_HEADERS += 'authorization:bearer $(GITHUB_TOKEN)'
+GITHUB_HEADERS := 'authorization:bearer $(GITHUB_TOKEN)'
 endif
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
