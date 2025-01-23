@@ -88,7 +88,7 @@ $(PYTHON_ARCHIVE):
 	test -s $(PYTHON_DOWNLOAD) || xh -IFo$(PYTHON_DOWNLOAD) \
 		`cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
 		$(GITHUB_HEADERS)
-	zstd -cfd $(CACHE_DIR)/python_$(PLATFORM).tar.zst | tar xC $(PYTHON_BUILD_DIR)
+	zstd -cfd $(PYTHON_DOWNLOAD) | tar xC $(PYTHON_BUILD_DIR)
 	cd $(PYTHON_BUILD_DIR)/python/install/$(shell test $(PLATFORM) = windows-x86_64 && echo "Lib" || echo "lib" ); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
