@@ -31,12 +31,12 @@ publish:cli:
     - FORCE_COLOR=1
     - PIP_CACHE_DIR=$PWD/.cache/pip
     - POETRY_CACHE_DIR=$PWD/.cache/poetry
-    - env | grep -E "^(CI_COMMIT|CI_DEFAULT|FLYWHEEL|GOOGLE)_" | sort >.env
+    - env | grep -E "^(CI_COMMIT|CI_DEFAULT|FLYWHEEL|GITHUB|GOOGLE)_" | sort >.env
     - COMMIT_SHA="${CI_MERGE_REQUEST_SOURCE_BRANCH_SHA:-${CI_COMMIT_SHA:-}}"
     - podman login "$CI_REGISTRY" -u"$CI_REGISTRY_USER" -p"$CI_REGISTRY_PASSWORD"
     - DEV_IMG="$CI_REGISTRY_IMAGE/dev:${COMMIT_SHA:0:8}"
     - prun() { podman run --rm -v"$PWD:$PWD" -w"$PWD" --env-file=.env "$@"; }
-    - prun "$DEV_IMG" make
+    - prun "$DEV_IMG" make -d
     - prun debian bash -euxc '
         apt-get -yq update;
         apt-get -yq install --no-install-recommends ca-certificates curl xz-utils;
