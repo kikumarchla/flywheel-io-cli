@@ -9,20 +9,17 @@ from pathlib import Path
 import pytest
 import rich
 import yaml
-from httpcore._sync import connection as httpcore_connection
 from typer.testing import CliRunner
 
 import fw_cli.main
 import fw_cli.state
-from fw_cli.exceptions import Error
 from fw_cli.main import fw
 from fw_cli.state import get_fw_client, get_state
 
 pytest_plugins = "fw_http_testserver"
 assets = Path(__file__).parent / "assets"
-# patch retry backoff to avoid hanging tests
-fw_cli.state.RETRY_BACKOFF_FACTOR = 0
-httpcore_connection.RETRIES_BACKOFF_FACTOR = 0
+# patch retry total to avoid hanging tests
+fw_cli.state.RETRY_TOTAL = 0
 
 
 def pytest_addoption(parser):
@@ -66,10 +63,8 @@ def app_dir(tmp_path):
 
 @pytest.fixture
 def env(app_dir, mocker):
-    try:
+    if "fw" in vars(get_state()):
         get_state().fw.close()
-    except Error:
-        pass
     get_state.cache_clear()
     env = {
         "LANG": "C.UTF-8",
