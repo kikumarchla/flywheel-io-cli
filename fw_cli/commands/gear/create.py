@@ -65,6 +65,28 @@ def have_git() -> bool:
         return False
 
 
+def get_author() -> str:
+    """Helper function to get author string from git if available."""
+    default = "Firstname Lastname <email@example.com>"
+    name, email = b"", b""
+    if not have_git():
+        return default
+    try:
+        run_cmd = sp.check_output
+        name = run_cmd(["git", "config", "--get", "user.name"])
+        email = run_cmd(["git", "config", "--get", "user.email"])
+    except sp.CalledProcessError:
+        log.debug("Couldn't get author name or email.", exc_info=True)
+    res = ""
+    if name and email:
+        name_str = name.decode("utf-8").strip("\n")
+        email_str = email.decode("utf-8").strip("\n")
+        res = f"{name_str} <{email_str}>"
+    if res:
+        return res
+    return default
+
+
 def fetch_json_from_local(tmpl_dir: Path) -> str:
     """Helper function to fetch manifest.json from cloned template."""
     manifest_file = tmpl_dir / "manifest.json"
@@ -167,9 +189,18 @@ def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
     jinja_variables = extract_jinja_variables(json_str)
     template_fields = {}
     for var in jinja_variables:
-        value = Prompt.ask(f"Enter value for {var}")
+        # Try to get author from git if available
+        # If returned author_value is the default, prompt for input
+        if var == "author":
+            author_value = get_author()
+            if author_value == "Firstname Lastname <email@example.com>":
+                value = Prompt.ask(f"Enter value for {var}")
+            else:
+                value = author_value
+        else:
+            value = Prompt.ask(f"Enter value for {var}")
         template_fields[var] = value
-    print(f"Gear Name: {template_fields['gear_name']}")  ## Debugging
+    print(f"Gear Name: {template_fields['author']}")  ## Debugging
 
     if template != Template.intro_tutorial:
         if not image:  # noqa: F821
