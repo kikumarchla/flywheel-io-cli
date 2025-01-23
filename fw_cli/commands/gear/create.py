@@ -55,6 +55,16 @@ NAME_RE = re.compile(r"^[a-z0-9\-]{1,100}$")
 LABEL_RE = re.compile(r"^[a-zA-Z0-9\- ]{1,100}$")
 
 
+@functools.lru_cache()
+def have_git() -> bool:
+    """Helper function to see if git is available."""
+    try:
+        run_cmd(["git", "-v"], check=True, capture_output=True)
+        return True
+    except (FileNotFoundError, sp.CalledProcessError):  # pragma: no cover
+        return False
+
+
 def get_author() -> str:
     """Helper function to get author string from git if available."""
     default = "Firstname Lastname <email@example.com>"
