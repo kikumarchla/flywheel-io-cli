@@ -22,8 +22,8 @@ def test_gear_list(cli, api, cmd, args, expected_filter):
     api_request = api.pop_first()
     assert api_request["params"] == {
         "filter": expected_filter,
-        "all_versions": "True",
-        "include_invalid": "True",
+        "all_versions": "true",
+        "include_invalid": "true",
         "limit": "1000",
     }
 

@@ -18,8 +18,8 @@ from fw_cli.state import get_fw_client, get_state
 
 pytest_plugins = "fw_http_testserver"
 assets = Path(__file__).parent / "assets"
-# patch retry backoff to avoid hanging tests
-fw_cli.state.RETRY_BACKOFF_FACTOR = 0
+# patch retry total to avoid hanging tests
+fw_cli.state.RETRY_TOTAL = 0
 
 
 def pytest_addoption(parser):
@@ -63,6 +63,8 @@ def app_dir(tmp_path):
 
 @pytest.fixture
 def env(app_dir, mocker):
+    if "fw" in vars(get_state()):
+        get_state().fw.close()
     get_state.cache_clear()
     env = {
         "LANG": "C.UTF-8",

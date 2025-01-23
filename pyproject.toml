@@ -12,8 +12,8 @@ python = "^3.11"
 
 colorama = "^0"
 croniter = "^5.0.1"
-flywheel-gear-toolkit = ">=0.6.19"
-fw-client = "^0"
+fw-client = "^2.0.1"
+fw-gear = "^0"
 fw-logging = "^1.0.9"
 fw-meta = ">=4.0.0"
 fw-storage = ">=3.3.0"
@@ -29,7 +29,6 @@ typing-extensions = "^4.0.0"
 
 [tool.poetry.group.dev.dependencies]
 asciinema = "^2.1.0"
-flywheel-sdk = "*"  # indirect dep - gear toolkit testing
 fw-http-testserver = "^1.1.0"
 jinja2 = "^3.0.3"
 mkdocs = "^1.2.3"
@@ -66,10 +65,7 @@ addopts = """
   --junitxml=junit.xml
   -o=junit_family=xunit2
 """
-filterwarnings = [
-    "error",
-    "ignore:The distutils package is deprecated:DeprecationWarning:docker",
-]
+filterwarnings = ["error"]
 
 [build-system]
 requires = ["poetry-core>=1.0.8"]

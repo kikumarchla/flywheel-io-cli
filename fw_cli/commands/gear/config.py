@@ -8,10 +8,10 @@ import textwrap
 import typing as t
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.config import Config
-from flywheel_gear_toolkit.utils.file import File
 from fw_client import ClientError, FWClient, ServerError
-from fw_utils import pluralize
+from fw_gear.config import Config
+from fw_gear.file import File
+from fw_utils import AttrDict, pluralize
 from rich import print as rprint
 from typer import Argument, Exit, Option
 
@@ -158,7 +158,7 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
             base = manifest.inputs.get(name, {}).get("base", "file")
             try:
                 rprint(f"Setting {name} input in {config._path}")  # type: ignore
-                file_ = File.from_sdk(info) if fw_input else None
+                file_ = File.from_sdk(info, AttrDict(client=None)) if fw_input else None
                 config.add_input(name, str(val), type_=base, file_=file_)  # type: ignore
             except ValueError as err:
                 raise Error(str(err))
@@ -195,7 +195,7 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
             )
             rprint(green(msg))
             conf_update[name] = val
-        config.update_config(conf_update)  # type: ignore
+        config.update_opts(conf_update)  # type: ignore
     if config:
         write_path = (path / "config.json").resolve()
         config.to_json(write_path)
@@ -220,22 +220,22 @@ def add_fw_input(client: FWClient, val: str) -> tuple[Path, dict]:
         raise Error(f"Path {val} is not a file")
     parent = result.path[-2]
     rprint(f"Found Flywheel file {file_.name}")
-    dest_path = tmpdir / "downloads"
-    dest_path.mkdir(exist_ok=True)
+    dst_dir = tmpdir / "downloads"
+    dst_dir.mkdir(exist_ok=True)
     container = pluralize(parent.container_type)
-    rprint(f"Downloading input to {dest_path / file_.name}")
+    dst_file = dst_dir / file_.name
+    rprint(f"Downloading input to {dst_file}")
     url = f"/api/{container}/{parent._id}/files/{file_.name}"
     with default_progress_bar as progress:
         task_id = progress.add_task(f"Downloading {file_.name}")
-        resp = client.get(url, stream=True)
-        progress.update(task_id, total=int(resp.headers["Content-Length"]))
-        with open(dest_path / file_.name, "wb") as dest_file:
+        with client.stream("GET", url) as resp, open(dst_file, "wb") as dest_file:
+            progress.update(task_id, total=int(resp.headers["Content-Length"]))
             for data in resp.iter_content():
                 dest_file.write(data)
                 progress.update(task_id, advance=len(data))
     info_url = f"/api/{container}/{parent._id}/files/{file_.name}/info"
     info = client.get(info_url)
-    return (dest_path / file_.name), info
+    return dst_file, info
 
 
 def format_val(name: str, val: t.Dict[str, str]) -> str:

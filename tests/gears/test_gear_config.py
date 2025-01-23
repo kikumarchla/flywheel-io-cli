@@ -5,8 +5,6 @@ import pytest
 
 from .conftest import assets
 
-pytest.importorskip("flywheel_gear_toolkit")
-
 
 def test_create_no_manifest(cli, default_man):
     tmp_path = default_man()
