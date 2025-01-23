@@ -224,7 +224,7 @@ class ContainerClient(ABC):  # pragma: no cover
             state = get_state()
             curr_profile = state.profile
         fw = get_fw_client(curr_profile.api_key)
-        domain = fw.config.baseurl
+        domain = str(fw.base_url)
         cmdline = [
             *self.cmd(),
             "login",

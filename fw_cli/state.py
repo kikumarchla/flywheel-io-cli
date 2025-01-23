@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 
 LOGS_RETAINED = int(os.getenv(f"{ENV_PREFIX}_LOGS_RETAINED", "50"))
 RETRY_BACKOFF_FACTOR = float(os.getenv(f"{ENV_PREFIX}_RETRY_BACKOFF_FACTOR", "0.1"))
+RETRY_TOTAL = float(os.getenv(f"{ENV_PREFIX}_RETRY_TOTAL", "3"))
 CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
 READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
 SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
@@ -66,8 +67,8 @@ def get_profile(config: Config, profile_name: str) -> Profile:
 
 def get_fw_client(api_key: str, **kwargs) -> FWClient:
     """Return a Core-API client for the given API key."""
-    kwargs.setdefault("connect_timeout", CONNECT_TIMEOUT)
-    kwargs.setdefault("read_timeout", READ_TIMEOUT)
+    connect_timeout = kwargs.pop("connect_timeout", CONNECT_TIMEOUT)
+    read_timeout = kwargs.pop("read_timeout", READ_TIMEOUT)
     ssl_verify = kwargs.pop("ssl_verify", SSL_VERIFY)
     kwargs.setdefault("verify", validate_ssl_verify(ssl_verify))
     return FWClient(
@@ -77,6 +78,8 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
         client_name="fw-cli",
         client_version=__version__,
         retry_backoff_factor=RETRY_BACKOFF_FACTOR,
+        retry_total=RETRY_TOTAL,
+        timeout=(connect_timeout, read_timeout),
         **kwargs,
     )
 

@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from dateutil import parser
 from fw_client import FWClient
-from fw_http_client.errors import ClientError, InvalidJSONError, ServerError
+from fw_client.errors import ClientError, InvalidJSONError, ServerError
 from rich.console import Console
 from rich.table import Column, Table
 from typer import Option
@@ -132,7 +132,7 @@ def job_ls(  # noqa: PLR0913
             utils.autopager(utils.format_yaml(jobs))
         else:
             utils.autopager(utils.format_json(jobs))
-    except (ClientError, ServerError, InvalidJSONError) as e:
+    except (ClientError, InvalidJSONError, ServerError) as e:
         raise Error(f"Could not get list of jobs: {repr(e)}") from e
 
 
