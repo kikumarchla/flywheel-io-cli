@@ -3,6 +3,7 @@
 import enum
 import logging
 import re
+import shutil
 import subprocess as sp
 import textwrap
 import typing as t
@@ -477,4 +478,6 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     """Run a command (safe, non shell)."""
     kwargs.setdefault("check", True)
     assert not kwargs.get("shell"), "Do not use shell=True"
-    return sp.run(cmd, **kwargs)  # noqa: PLW1510
+    if shutil.which(cmd[0]) is None:
+        raise Error(f"Missing required command {cmd[0]!r}")
+    sp.run(cmd, **kwargs)  # noqa: PLW1510

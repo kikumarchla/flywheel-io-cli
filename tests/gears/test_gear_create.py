@@ -102,8 +102,8 @@ def test_author_git_config_raises(mocker):
 
 
 def test_author_default_no_git(mocker):
-    have = mocker.patch("fw_cli.commands.gear.create.have_git")
-    have.return_value = False
+    have = mocker.patch("fw_cli.commands.gear.create.shutil.which")
+    have.return_value = None
     res = get_author()
     assert res == "Firstname Lastname <email@example.com>"
 
@@ -145,8 +145,8 @@ def test_missing_category_prompts(tmp_path, create_args, cli):
 
 
 def test_git_template_no_git(tmp_path, create_args, cli, mocker):
-    which = mocker.patch("fw_cli.commands.gear.create.have_git")
-    which.return_value = False
+    which = mocker.patch("fw_cli.commands.gear.utils.shutil.which")
+    which.return_value = None
     args = create_args(template="flywheel_poetry")
     res = cli.run(f"gear create {tmp_path} {args}")
     assert res.exit_code == 1
