@@ -2,19 +2,23 @@ SHELL     := bash
 SHELLOPT  := -Eeuo pipefail
 PLATFORM  ?= $(shell uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
 BUILD_DIR := build
+CACHE_DIR := .cache
 
 PYTHON_VERSION   := $(shell cat PYTHON_VERSION)
 PYTHON_MINOR     := $(shell PYTHON_VERSION=$(PYTHON_VERSION); echo $${PYTHON_VERSION%.*})
 PYTHON_BUILD_DIR := $(BUILD_DIR)/python-$(PLATFORM)
 PYTHON_ARCHIVE   := dist/python-$(PYTHON_VERSION)-$(PLATFORM).tar.gz
 
+PYTHON_RELEASES := $(CACHE_DIR)/python-build-standalone-releases.json
+PYTHON_DOWNLOAD := $(CACHE_DIR)/python-$(PYTHON_VERSION)_$(PLATFORM).tar.zst
+
 ifdef CI_COMMIT_TAG
 CLI_FULLVER := $(CI_COMMIT_TAG)
 CLI_VERSION := $(CI_COMMIT_TAG)
 else
-VERSION := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
-BRANCH := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
-COMMIT := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
+VERSION     := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
+BRANCH      := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
+COMMIT      := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
 CLI_VERSION := $(subst main,latest,$(BRANCH))
 endif
@@ -26,26 +30,31 @@ CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
 INSTALL_SCRIPT   := install.sh
 
 ifeq ($(PLATFORM),linux-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
-PLATFORM_WHEEL  := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
+PLATFORM_WHEEL   := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
 else ifeq ($(PLATFORM),linux-aarch64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
-PLATFORM_WHEEL  := manylinux_2_17_aarch64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
+PLATFORM_WHEEL   := manylinux_2_17_aarch64
 else ifeq ($(PLATFORM),darwin-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_12_0_x86_64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
+PLATFORM_WHEEL   := macosx_12_0_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL  := macosx_12_0_arm64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
+PLATFORM_WHEEL   := macosx_12_0_arm64
 else ifeq ($(PLATFORM),windows-x86_64)
-PLATFORM_PYTHON := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
-PLATFORM_WHEEL  := win_amd64
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
+PLATFORM_WHEEL   := win_amd64
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
 INSTALL_SCRIPT   := install.ps1
 endif
 PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-" -f 1)
 CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
 PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR)
+
+# github started playing dirty against bots - adding auth if available
+ifdef GITHUB_TOKEN
+GITHUB_HEADERS := 'authorization:bearer $(GITHUB_TOKEN)'
+endif
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
 	make dist
@@ -62,7 +71,7 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	done
 
 clean:  ## Delete all files generated via make
-	rm -rf build dist install
+	rm -rf build cache dist install
 
 help:  ## Show this help and exit
 	@printf "Usage: make TARGET\n\n"
@@ -70,12 +79,16 @@ help:  ## Show this help and exit
 
 
 $(PYTHON_ARCHIVE):
-	mkdir -p $(PYTHON_BUILD_DIR) dist
-	xh -IF https://api.github.com/repos/indygreg/python-build-standalone/releases \
-		| jq -r ".[].assets[].browser_download_url" | grep $(PLATFORM_PYTHON) | head -n1 \
-		>$(PYTHON_BUILD_DIR)/python-build-standalone
-	xh -IF `cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
-		| zstd -fd | tar xC $(PYTHON_BUILD_DIR)
+	mkdir -p $(PYTHON_BUILD_DIR) $(CACHE_DIR) dist
+	test -s $(PYTHON_RELEASES) || xh -IFo$(PYTHON_RELEASES) \
+		https://api.github.com/repos/astral-sh/python-build-standalone/releases \
+		$(GITHUB_HEADERS)
+	jq -r ".[].assets[].browser_download_url" $(PYTHON_RELEASES) \
+		| grep $(PLATFORM_PYTHON) | head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
+	test -s $(PYTHON_DOWNLOAD) || xh -IFo$(PYTHON_DOWNLOAD) \
+		`cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
+		$(GITHUB_HEADERS)
+	zstd -cfd $(PYTHON_DOWNLOAD) | tar xC $(PYTHON_BUILD_DIR)
 	cd $(PYTHON_BUILD_DIR)/python/install/$(shell test $(PLATFORM) = windows-x86_64 && echo "Lib" || echo "lib" ); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
