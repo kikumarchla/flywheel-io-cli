@@ -28,10 +28,13 @@ publish:cli:
   script:
     - set -Eeuo pipefail
     - test -n "${DEBUG:-}" && set -x
-    - FORCE_COLOR=1
-    - PIP_CACHE_DIR=$PWD/.cache/pip
-    - POETRY_CACHE_DIR=$PWD/.cache/poetry
-    - env | grep -E "^(CI_COMMIT|CI_DEFAULT|FLYWHEEL|GITHUB|GOOGLE)_" | sort >.env
+    - env | grep -E "^(CI_COMMIT|CI_DEFAULT|FLYWHEEL|GITHUB|GOOGLE)_" >.env
+    - echo >>.env DEBUG=${DEBUG:-}
+    - echo >>.env FORCE_COLOR=1
+    - echo >>.env PIP_CACHE_DIR=$PWD/.cache/pip
+    - echo >>.env POETRY_CACHE_DIR=$PWD/.cache/poetry
+    - sort .env | sponge .env
+    - test -z "${DEBUG:-}" || cat .env
     - COMMIT_SHA="${CI_MERGE_REQUEST_SOURCE_BRANCH_SHA:-${CI_COMMIT_SHA:-}}"
     - DEV_IMG="$CI_REGISTRY_IMAGE/dev:${COMMIT_SHA:0:8}"
     - podman login "$CI_REGISTRY" -u"$CI_REGISTRY_USER" -p"$CI_REGISTRY_PASSWORD"
