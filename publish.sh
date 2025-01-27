@@ -28,6 +28,7 @@ main() {
         vadd_newer "${CI_COMMIT_TAG%.*}"  # 1.2.3 -> 1.2 (if existing 1.2 <= 1.2.3)
         vadd_newer stable                 # 1.2.3 -> stable (if existing stable <= 1.2.3)
     fi
+    log "Plublishing for refs ${refs[*]}"
     for ref in "${refs[@]}"; do
         log "Uploading $FLYWHEEL_DIST_URL/$ref/install.sh"
         gs cp install.sh "$FLYWHEEL_DIST/$ref/install.sh"
