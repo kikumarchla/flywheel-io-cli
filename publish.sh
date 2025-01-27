@@ -43,8 +43,7 @@ log() {( set +x; printf >&2 "${cg}INFO${c0} %b\n" "$*"; )}
 vle() { [[ "$1" = "$(printf "%s\n" "$@"|sort -V|head -n1)" ]]; }
 vlt() { [[ "$1" != "$2" ]] && vle "$@"; }
 vget() { xh -IF "$FLYWHEEL_DIST_URL/$1/install.sh" \
-    | rg "^CLI_VERSION=" \
-    | sd "CLI_VERSION=" "" \
+    | sed -En 's/^CLI_VERSION="?([^"]+)"?$/\1/p' \
     || echo "0.0.0"
 }
 
