@@ -10,6 +10,33 @@ environment from the built gear image. See [Gear environment](#gear-environment)
 
 {{usage}}
 
+## Pass-through Arguments
+
+All arguments and options that can be passed to a `docker build` or `podman build`
+command can also be passed to the `gear build` command as pass-through arguments.
+Pass-through arguments should be prepended by `--` (see example below). These
+arguments will NOT be validated by the Flywheel CLI. It is the responsibility of
+the user to verify the correctness and safety of any pass-through arguments.
+
+Example: Build a gear without caching (`--no-cache`) and while attempting to pull the
+newest image version (`--pull`).
+
+`gear build --update-env $EXAMPLE_GEAR_DIRECTORY -- --pull --no-cache`
+
+Note the lone double dash `--` that separates `gear build` arguments/options from
+pass-through arguments.
+
+The only pass-through argument with custom behavior is the `--tag / -t` option.
+If specified, the built image will be tagged with this value. Otherwise, the image
+will be automatically tagged with the gear name and version.
+
+<!-- markdownlint-disable MD046 -->
+!!! danger "Issues With Custom Tags"
+
+    Supplying a custom tag (via `--tag / -t`) is NOT recommended as it may break
+    other CLI commands (e.g., `gear run`).
+<!-- markdownlint-enable MD046 -->
+
 ## Gear environment
 
 In Flywheel, the environment variables specified in the Dockerfile are _overridden_ by
@@ -50,3 +77,9 @@ security configuration and defaults:
   no defaults, so all registries will have to be configured in the
   [registries.conf](https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md)
   file.
+
+### The --pull option
+
+In previous versions of this CLI, the `--pull` option for `docker/podman build`
+was enabled implicitly. This is no longer the case. To attempt to pull a newer version
+of the image during `build`, pass `--pull` as a pass-through argument.

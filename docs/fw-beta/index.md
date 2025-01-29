@@ -42,7 +42,7 @@ irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
 While `stable` is recommended since it always points to the most recent CLI tag,
 other versions are also available if needed:
 
-- `latest` - the bleeding-egde build from the tip of the `main` branch
+- `latest` - the bleeding-edge build from the tip of the `main` branch
 - `<branch>` - branch-specific builds for feature testing
 - `<tag>` - tag builds for explicitly using a specific version
 
