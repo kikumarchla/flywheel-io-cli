@@ -7,8 +7,8 @@ import tempfile
 import typing as t
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.config import Config
-from flywheel_gear_toolkit.utils.manifest import Manifest
+from fw_gear.config import Config
+from fw_gear.manifest import Manifest
 from rich import print as rprint
 from typer import Argument, Option
 

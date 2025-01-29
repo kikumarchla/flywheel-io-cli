@@ -3,16 +3,17 @@
 import enum
 import logging
 import re
+import shutil
 import subprocess as sp
 import textwrap
 import typing as t
 from http import HTTPStatus
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.config import Config, ConfigValidationError
-from flywheel_gear_toolkit.utils.manifest import Manifest, ManifestValidationError
 from fw_client import ClientError, FWClient, ServerError
-from gears.generator import get_master_schema
+from fw_gear.config import Config, ConfigValidationError
+from fw_gear.invocation_schema import get_master_schema
+from fw_gear.manifest import Manifest, ManifestValidationError
 from rich import print as rprint
 from rich.progress import (
     BarColumn,
@@ -92,7 +93,7 @@ def validate_config(
             )
         return None
     try:
-        conf = Config(path=config_path)
+        conf = Config(None, None, path=config_path)
     except ConfigValidationError as exc:
         raise Error(str(exc)) from exc
     return conf
@@ -153,7 +154,7 @@ def download_gear(
     Returns:
         Downloaded gear document.
     """
-    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    domain = fw.base_url.netloc.decode()
     gear_tag = f"{domain}/{gear['name']}:{gear['version']}"
 
     def print_gear(msg):
@@ -180,7 +181,7 @@ def download_gear(
         run_cmd(["docker", "import", rootfs_url, tag])
 
     im = client.inspect(tag)
-    print_gear(f"Local image tagged as: \n\t{im.get('RepoTags','')}")  # type: ignore
+    print_gear(f"Local image tagged as: \n\t{im.get('RepoTags', '')}")  # type: ignore
     return dict(gear_doc)
 
 
@@ -198,7 +199,7 @@ def upload_gear(
         src_image: Local gear image name
         gear_doc (t.Dict): Gear document.
     """
-    domain = fw.config.baseurl.split("://")[1]  # type: ignore
+    domain = fw.base_url.netloc.decode()
     gear_name = gear_doc["gear"]["name"]
     version = gear_doc["gear"]["version"]
     dst_gear = f"{domain}/{gear_name}"
@@ -477,7 +478,9 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     """Run a command (safe, non shell)."""
     kwargs.setdefault("check", True)
     assert not kwargs.get("shell"), "Do not use shell=True"
-    return sp.run(cmd, **kwargs)  # noqa: PLW1510
+    if shutil.which(cmd[0]) is None:
+        raise Error(f"Missing required command {cmd[0]!r}")
+    sp.run(cmd, **kwargs)  # noqa: PLW1510
 
 
 def extract_and_remove_param(params: t.List[str], param: str) -> t.Optional[str]:

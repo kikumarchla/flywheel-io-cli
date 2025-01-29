@@ -7,7 +7,7 @@ import traceback
 from typing import Optional
 
 from click import ClickException
-from fw_client import errors
+from fw_client import ConnectError, ServerError, TimeoutException, ValidationError
 from fw_logging import setup_logging
 from rich import print as rprint
 from typer import Option
@@ -152,10 +152,12 @@ class FWRoot(FWGroup):
         except (Abort, ClickException, Exit):
             raise
         # log connection/server errors and re-raise for display
-        except (errors.ConnectionError, errors.Timeout, errors.ServerError) as exc:
+        except (ConnectError, ServerError, TimeoutException, ValidationError) as exc:
             msg = str(exc)
             log.error(msg)
             raise Error(msg) from None
+        # TODO custom / nicer handling of some additional common scenarios:
+        # eg. 401 api key expired, etc.
         # log unhandled errors with trace and re-raise for display
         except Exception as exc:
             *trace, exc_str = traceback.format_exception(exc, limit=-1)

@@ -6,7 +6,7 @@ import tempfile
 import typing as t
 from pathlib import Path
 
-from flywheel_gear_toolkit.utils.manifest import Manifest
+from fw_gear.manifest import Manifest
 from rich import print as rprint
 from rich.console import Console
 from rich.prompt import Prompt
@@ -109,7 +109,7 @@ def export_gear(
             assert profile and fw, "Could not get destination profile."
             rprint(
                 f"[bold]({gear_name})[/] Uploading to {profile.name} "
-                f"({fw.config.baseurl})"
+                f"({fw.base_url})"
             )
             # Log client into destination repo
             client.login(profile=profile)

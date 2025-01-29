@@ -1,6 +1,5 @@
 """Gear create module."""
 
-import functools
 import inspect
 import json
 import logging
@@ -44,21 +43,11 @@ NAME_RE = re.compile(r"^[a-z0-9\-]{1,100}$")
 LABEL_RE = re.compile(r"^[a-zA-Z0-9\- ]{1,100}$")
 
 
-@functools.lru_cache()
-def have_git() -> bool:
-    """Helper function to see if git is available."""
-    try:
-        run_cmd(["git", "-v"], check=True, capture_output=True)
-        return True
-    except (FileNotFoundError, sp.CalledProcessError):  # pragma: no cover
-        return False
-
-
 def get_author() -> str:
     """Helper function to get author string from git if available."""
     default = "Firstname Lastname <email@example.com>"
     name, email = b"", b""
-    if not have_git():
+    if not shutil.which("git"):
         return default
     try:
         run_cmd = sp.check_output
@@ -241,8 +230,8 @@ def basic_template(directory: Path, manifest: dict, image: str):
     with open(directory / "run.py", "w", encoding="utf-8") as fp:
         run_file = """
         #!/usr/bin/env python
-        from flywheel_gear_toolkit import GearToolkitContext
-        # See docs at https://flywheel-io.gitlab.io/public/gear-toolkit/index.html
+        from fw_gear import GearContext
+        # See docs at https://flywheel-io.gitlab.io/scientific-solutions/lib/fw-gear/
 
         def main(context):
             # Get input defined in manifest
@@ -251,8 +240,8 @@ def basic_template(directory: Path, manifest: dict, image: str):
             print(f"I found an input 'input_file' at {input_file}")
 
         if __name__ == '__main__':
-            # Initialize Gear Toolkit context
-            with GearToolkitContext() as context:
+            # Initialize Gear Context
+            with GearContext() as context:
                 context.init_logging()
                 main(context)
         """
@@ -286,7 +275,7 @@ def git_template(
     branch: t.Optional[str] = None,
 ):
     """Handler for flywheel_poetry template."""
-    if not have_git():
+    if not shutil.which("git"):
         raise Error("Cannot use this template without `git` installed.")
     tmpl_dir = directory / "templates"
     if tmpl_dir.exists():

@@ -7,8 +7,8 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Dict, Optional, cast
 
-from flywheel_gear_toolkit.utils.manifest import Manifest
 from fw_client import ClientError, FWClient, ServerError
+from fw_gear.manifest import Manifest
 from fw_utils.formatters import pluralize
 from rich import print as rprint
 from rich.progress import Progress, TaskID
@@ -94,7 +94,7 @@ def pull_config(client: FWClient, job: Any, root_dir: Path) -> Manifest:
     attempt_to_correct_manifest(gear)
 
     # GEAR-3593: populate config.job with job id
-    job["config"]["job"] = job["id"]
+    job["config"]["job"] = {"id": job["id"]}
 
     # Dump to config file
     config_file = Path(root_dir) / "config.json"
@@ -122,12 +122,12 @@ def pull_input(
     url = f"/api/{container}/{parent_id}/files/{filename}"
     params = {"version": int(version)} if version else {}
     try:
-        resp = client.get(url, params=params, stream=True)
-        progress.update(task_id, total=int(resp.headers["Content-Length"]))
-        with open(dest / filename, "wb") as dest_file:
-            for data in resp.iter_content():
-                dest_file.write(data)
-                progress.update(task_id, advance=len(data))
+        with open(dest / filename, "wb") as file:
+            with client.stream("GET", url, params=params) as response:
+                progress.update(task_id, total=int(response.headers["Content-Length"]))
+                for data in response.iter_content():
+                    file.write(data)
+                    progress.update(task_id, advance=len(data))
     except (ServerError, ClientError) as exc:
         if exc.response.status_code == HTTPStatus.NOT_FOUND:
             return "Input file doesn't exist"

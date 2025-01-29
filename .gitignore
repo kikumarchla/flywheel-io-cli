@@ -8,4 +8,5 @@ coverage.xml
 dist
 install
 junit.xml
+mise.toml
 public
