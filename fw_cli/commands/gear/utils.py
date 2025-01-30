@@ -413,7 +413,7 @@ def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
             g["name"],
             g["label"],
             g["version"],
-            ":white_check_mark:" if g["enabled"] else ":x:",
+            "yes" if g["enabled"] else "no",
         )
     return table
 
