@@ -46,7 +46,7 @@ def test_gear_run_prepare_structure_present(cli, tmp_path, _manifest, _config, m
     # Exit early since we're only testing up to this portion
     e_mock = mocker.patch("fw_cli.commands.gear.run.populate_inputs")
     e_mock.side_effect = Exit()
-    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path /'test'} {tmp_path}")
+    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path / 'test'} {tmp_path}")
     calls = [list(val)[0] for val in shutil_mock.copy.call_args_list]
     assert len(calls) == 2
     assert (tmp_path / "config.json", tmp_path / "test/config.json") in calls
@@ -59,7 +59,7 @@ def test_gear_run_prepare_structure_present(cli, tmp_path, _manifest, _config, m
 def test_gear_run_mount_dirs_skips(cli, tmp_path, mocker):
     mocker.patch("fw_cli.commands.gear.run.shutil.copy")
     mocker.patch("fw_cli.commands.gear.run.populate_inputs")
-    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path /'test'} {tmp_path}")
+    res = cli.run(f"gear run --prepare --prepare-dir {tmp_path / 'test'} {tmp_path}")
     assert "A manifest is required in directory" in res.stderr
 
 

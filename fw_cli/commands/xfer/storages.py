@@ -73,8 +73,7 @@ def create(  # noqa: PLR0913
         metavar="M",
         show_default=False,
         help=(
-            "Set mode to allow only imports or exports"
-            f"  [{cyan('all')}|import|export]"
+            f"Set mode to allow only imports or exports  [{cyan('all')}|import|export]"
         ),
     ),
     scan: t.Optional[bool] = Option(

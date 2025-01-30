@@ -80,8 +80,7 @@ def test_ls_group(api, cli):
     assert request.json == {"path": ["group"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms Size Modified         Name    \n"
-        "prwd     - 1999-12-31 23:59 Project \n"
+        "Perms Size Modified         Name    \nprwd     - 1999-12-31 23:59 Project \n"
     )
 
 
@@ -96,8 +95,7 @@ def test_ls_group_no_project_perms(api, cli):
     assert request.json == {"path": ["group"]}
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms Size Modified         Name    \n"
-        "p---     - 1999-12-31 23:59 Project \n"
+        "Perms Size Modified         Name    \np---     - 1999-12-31 23:59 Project \n"
     )
 
 
@@ -157,6 +155,5 @@ def test_ls_acquisition(api, cli):
     }
     assert result.exit_code == 0
     assert result.stdout == (
-        "Perms Size Modified         Name     \n"
-        ".rwd  512B 1999-12-31 23:59 file.txt \n"
+        "Perms Size Modified         Name     \n.rwd  512B 1999-12-31 23:59 file.txt \n"
     )
