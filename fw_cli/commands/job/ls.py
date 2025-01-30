@@ -13,16 +13,21 @@ from typer import Option
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
-
-VALID_STATES = ["complete", "failed", "cancelled", "pending", "running"]
-
+from ... import styles as s
 
 def render_state(state: str) -> str:  # pragma: no cover
     """Render 'state' column values."""
-    if state in VALID_STATES:
-        return state
+    if state == "complete":
+        return s.green("complete")
+    if state == "failed":
+        return s.red("failed")
+    if state == "cancelled":
+        return s.yellow("cancelled")
+    if state == "pending":
+        return "pending"
+    if state == "running":
+        return "running"
     return "Unknown"
-
 
 def render_date(date: str) -> str:
     """Render date-time column values."""
