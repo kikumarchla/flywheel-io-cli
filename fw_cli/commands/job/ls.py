@@ -14,19 +14,13 @@ from ...exceptions import Error
 from ...state import get_state
 from .. import utils
 
+VALID_STATES = ["complete", "failed", "cancelled", "pending", "running"]
+
 
 def render_state(state: str) -> str:  # pragma: no cover
     """Render 'state' column values."""
-    if state == "complete":
-        return ":white_check_mark:"
-    if state == "failed":
-        return ":x:"
-    if state == "cancelled":
-        return ":prohibited:"
-    if state == "pending":
-        return ":double_vertical_bar:"
-    if state == "running":
-        return ":repeat:"
+    if state in VALID_STATES:
+        return state
     return "Unknown"
 
 
