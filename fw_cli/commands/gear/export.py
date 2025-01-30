@@ -82,8 +82,7 @@ def export_gear(
                 profile = p
         if not profile:
             raise Error(
-                f"Could not find profile {dest}. "
-                f"Please login using `--profile {dest}`"
+                f"Could not find profile {dest}. Please login using `--profile {dest}`"
             )
         fw = get_fw_client(api_key=profile.api_key)
     gear_dict, idx_list, to_handle_export = get_and_render_gears(
@@ -108,8 +107,7 @@ def export_gear(
         if export:
             assert profile and fw, "Could not get destination profile."
             rprint(
-                f"[bold]({gear_name})[/] Uploading to {profile.name} "
-                f"({fw.base_url})"
+                f"[bold]({gear_name})[/] Uploading to {profile.name} ({fw.base_url})"
             )
             # Log client into destination repo
             client.login(profile=profile)
@@ -128,9 +126,7 @@ def export_gear(
         with open(gear_dir / "manifest.json", "w", encoding="utf-8") as fp:
             json.dump(gear_doc["gear"], fp, indent=2)  # type: ignore
         gear_tag = f"{g['name']}:{g['version']}"
-        rprint(
-            f"[bold]{gear_tag}[/]: Gear downloaded to " f"{gear_dir / 'manifest.json'}"
-        )
+        rprint(f"[bold]{gear_tag}[/]: Gear downloaded to {gear_dir / 'manifest.json'}")
 
 
 def get_and_render_gears(

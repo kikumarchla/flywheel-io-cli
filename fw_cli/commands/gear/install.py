@@ -25,9 +25,7 @@ def gear_install(
         "-v",
         "--version",
         prompt=True,
-        help=(
-            "Version of the gear to install. " "Latest version pulled if unspecified."
-        ),
+        help=("Version of the gear to install. Latest version pulled if unspecified."),
     ),
     category: GearCategory = Option(
         None,
@@ -124,7 +122,7 @@ def get_gear_category(manifest) -> str:
     except KeyError:
         gear_category = prompt(
             "Could not determine category from manifest, "
-            f'please enter category (one of [{"|".join(GearCategory)}])',
+            f"please enter category (one of [{'|'.join(GearCategory)}])",
             type=GearCategory,
         )
     return gear_category
