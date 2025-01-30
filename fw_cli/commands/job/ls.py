@@ -10,10 +10,11 @@ from rich.console import Console
 from rich.table import Column, Table
 from typer import Option
 
+from ... import styles as s
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
-from ... import styles as s
+
 
 def render_state(state: str) -> str:  # pragma: no cover
     """Render 'state' column values."""
@@ -28,6 +29,7 @@ def render_state(state: str) -> str:  # pragma: no cover
     if state == "running":
         return "running"
     return "Unknown"
+
 
 def render_date(date: str) -> str:
     """Render date-time column values."""
