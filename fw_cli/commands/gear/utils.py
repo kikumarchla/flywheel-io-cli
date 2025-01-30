@@ -27,9 +27,9 @@ from rich.progress import (
 )
 from rich.table import Column, Table
 
+from ... import styles as s
 from ...containers import ContainerClient
 from ...exceptions import Error, Exit
-from ... import styles as s
 
 log = logging.getLogger(__name__)
 
