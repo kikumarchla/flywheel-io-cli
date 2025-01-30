@@ -61,7 +61,7 @@ def test_basic_success(api, cli, monkeypatch):
         "3.0.0-dev.5",  # Gear version
         "naterichman@flywheel.io",  # Gear runner
         "Feb 17, 2021 23:11:29",  # Created date
-        "✅",  # State
+        "complete",  # State
     ]
     assert all(c in res.stdout for c in components)
     assert api.request_map["GET /api/jobs"]["params"] == {

@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.table import Column, Table
 from typer import Option
 
+from ... import styles as s
 from ...exceptions import Error
 from ...state import get_state
 from .. import utils
@@ -18,15 +19,15 @@ from .. import utils
 def render_state(state: str) -> str:  # pragma: no cover
     """Render 'state' column values."""
     if state == "complete":
-        return ":white_check_mark:"
+        return s.green("complete")
     if state == "failed":
-        return ":x:"
+        return s.red("failed")
     if state == "cancelled":
-        return ":prohibited:"
+        return s.yellow("cancelled")
     if state == "pending":
-        return ":double_vertical_bar:"
+        return "pending"
     if state == "running":
-        return ":repeat:"
+        return "running"
     return "Unknown"
 
 
