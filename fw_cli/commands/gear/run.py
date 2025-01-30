@@ -16,7 +16,13 @@ from ...containers import get_container_client
 from ...exceptions import Error
 from ...styles import green, red, yellow
 from ..utils import collapse_path
-from .utils import mount_dirs, validate_config, validate_manifest, write_run_sh
+from .utils import (
+    extract_and_remove_param,
+    mount_dirs,
+    validate_config,
+    validate_manifest,
+    write_run_sh,
+)
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +61,7 @@ def run_gear(  # noqa: PLR0913
 
     Docker and Podman arguments can be passed through to the container by
     using `--` followed by the args. In this case, the `location` argument
-    must be passed explicitly (i.e. "." for the current directory).
+    must be passed explicitly (e.g. "." for the current directory).
 
     Note that the `--entrypoint` argument is handled differently than all other
     pass-through Docker/Podman arguments. An entrypoint passed in with this flag
@@ -87,14 +93,7 @@ def run_gear(  # noqa: PLR0913
         gear_dir = location
     assert manifest is not None
     assert config is not None
-    entrypoint = None
-    if "--entrypoint" in pass_thru:
-        idx = pass_thru.index("--entrypoint")
-        pass_thru.pop(idx)
-        entrypoint = pass_thru.pop(idx)
-    elif any("--entrypoint=" in s for s in pass_thru):
-        entrypoint = next(s.split("=")[1] for s in pass_thru if "--entrypoint=" in s)
-        pass_thru = [s for s in pass_thru if "--entrypoint=" not in s]
+    entrypoint = extract_and_remove_param(pass_thru, "--entrypoint")
     command = entrypoint or manifest.manifest.get("command", "")
     image = manifest.get_docker_image_name_tag()
     vols = mount_dirs(gear_dir)

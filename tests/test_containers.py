@@ -101,17 +101,18 @@ def test_run_raises_missing_command(client, mocker):
 def test_docker_build(tmp_path, mocker):
     run = mocker.patch("fw_cli.containers.run")
     tag = "test:0.1"
-    buildargs = {"test": "test1"}
 
     c = DockerClient()
     c.build(
         str(tmp_path),
         tag,
-        rm=True,
-        pull=True,
-        cache=True,
-        buildargs=buildargs,
-        platform=["linux/arm64", "darwin/amd64"],
+        pass_thru=[
+            "--rm",
+            "--pull",
+            "--build-arg=test=test1",
+            "--platform",
+            "linux/arm64,darwin/amd64",
+        ],
     )
     call = " ".join(run.call_args[0][0])
     assert call.startswith("docker build")
@@ -119,33 +120,35 @@ def test_docker_build(tmp_path, mocker):
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
     assert "--platform linux/arm64,darwin/amd64" in call
-    assert str(tmp_path) in call
+    assert call.endswith(str(tmp_path))
 
 
 def test_podman_build(tmp_path, mocker):
     run = mocker.patch("fw_cli.containers.run")
     tag = "test:0.1"
-    buildargs = {"test": "test1"}
 
     c = PodmanClient()
     c.build(
         str(tmp_path),
         tag,
-        rm=True,
-        pull=True,
-        cache=False,
-        buildargs=buildargs,
-        platform=["linux/arm64", "darwin/amd64"],
+        pass_thru=[
+            "--rm",
+            "--pull",
+            "--no-cache",
+            "--build-arg=test=test1",
+            "--platform",
+            "linux/arm64,darwin/amd64",
+        ],
     )
     call = " ".join(run.call_args[0][0])
-    assert call.startswith("podman build --format docker")
+    assert call.startswith("podman build --format=docker")
     assert "--pull" in call
     assert "--rm" in call
     assert "--no-cache" in call
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
     assert "--platform linux/arm64,darwin/amd64" in call
-    assert str(tmp_path) in call
+    assert call.endswith(str(tmp_path))
 
 
 ##### General tests

@@ -15,7 +15,7 @@ from ...exceptions import Error, Exit
 
 # from ...state import get_state
 from ...styles import green, red, yellow
-from .utils import validate_manifest
+from .utils import extract_and_remove_param, validate_manifest
 
 log = logging.getLogger(__name__)
 
@@ -26,12 +26,6 @@ IGNORE: t.Set[str] = {"TERM", "HOSTNAME", "HOME", "LSCOLORS"}
 def gear_build(  # noqa: PLR0913
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to mount (optional, default=$PWD"
-    ),
-    rm: bool = typer.Option(True, help="Remove intermediate containers."),
-    pull: bool = typer.Option(True, help="Download updates for FROM in Dockerfile."),
-    cache: bool = typer.Option(True, help="Cache layers."),
-    build_arg: t.Optional[t.List[str]] = typer.Option(
-        None, help="<key>=<value> argument to pass to the container"
     ),
     update_env: bool = typer.Option(
         True, help="Update environment in manifest from built image"
@@ -47,19 +41,22 @@ def gear_build(  # noqa: PLR0913
         "--env-dry-run",
         help="Don't update environment, only show what would be updated",
     ),
+    pass_thru: t.List[str] = typer.Argument(None, hidden=True),
 ) -> None:
     """Build a gear container in the specified directory.
+
+    If no directory is specified, the current directory is used.
 
     By default `gear build` will update the environment key in your manifest
     with the environment variables in the built image.
 
-    Examples:
-        `gear build --no-pull`
-            Build the gear in the current directory, but don't pull updates for
-            `FROM` in the Dockerfule.
+    Docker and Podman arguments can be passed through to the container by
+    using `--` followed by the args. In this case, the `directory` argument
+    must be passed explicitly (e.g. "." for the current directory).
 
-        `gear build --build-arg cmd=/bin/bash`
-            Pass in a build arg to the docker build command.
+    Examples:
+        `gear build`
+            Build the gear in the current directory.
 
         `gear build --env-ignore EDITOR`
             Build gear image, update environment and also ignore the
@@ -68,19 +65,30 @@ def gear_build(  # noqa: PLR0913
         `gear build --env-dry-run`
             Build gear image, don't update environment key in manifest, instead
             print out what would be updated.
+
+        `gear build . -- --pull --no-cache`
+            Build the gear in the current directory with `--pull` and `--no-cache`
+            options passed to the underlying container build command.
     """
+    if pass_thru is None:
+        pass_thru = []
     # Validate args
-    image_tag, mount_dir, build_args, manifest = validate_args(directory, build_arg)
+    image_tag, mount_dir, manifest = validate_args(directory)
+    image_tag = (
+        extract_and_remove_param(pass_thru, "--tag")
+        or extract_and_remove_param(pass_thru, "-t")
+        or image_tag
+    )
     # Build image
-    rprint("Building docker image")
+    rprint("Building container image")
     client = get_container_client()
-    client.build(str(mount_dir.resolve()), image_tag, rm, pull, cache, build_args)
+    client.build(str(mount_dir.resolve()), image_tag, pass_thru)
     if update_env:
         ignorelist = handle_ignore(env_ignore)
         # Docker client
         rprint("Getting container environment")
         res = client.run(
-            str(manifest.get_docker_image_name_tag()),
+            image_tag,
             entrypoint="printenv",
             capture=True,
         )
@@ -93,9 +101,7 @@ def gear_build(  # noqa: PLR0913
         )
 
 
-def validate_args(
-    directory: Path, build_args: t.Optional[t.List[str]] = None
-) -> t.Tuple[str, Path, t.Dict[str, str], Manifest]:
+def validate_args(directory: Path) -> t.Tuple[str, Path, Manifest]:
     """Helper function to validate arguments."""
     # Manifest must exist
     manifest = validate_manifest(directory)
@@ -107,17 +113,9 @@ def validate_args(
             f"Could not find Dockerfile."
             f" Please make sure there is a Dockerfile in {directory.resolve()}"
         )
-    image_tag = ""
-    manifest.validate()  # type: ignore
     image_tag = manifest.get_docker_image_name_tag()  # type: ignore
 
-    build_args_dict = {}
-    if build_args:
-        for arg in build_args:
-            key, val = arg.split("=")
-            build_args_dict[key] = val
-
-    return image_tag, directory, build_args_dict, manifest  # type: ignore
+    return image_tag, directory, manifest  # type: ignore
 
 
 def handle_ignore(block: t.List[str]) -> t.Set[str]:

@@ -181,7 +181,7 @@ def download_gear(
         run_cmd(["docker", "import", rootfs_url, tag])
 
     im = client.inspect(tag)
-    print_gear(f"Local image tagged as: \n\t{im.get('RepoTags','')}")  # type: ignore
+    print_gear(f"Local image tagged as: \n\t{im.get('RepoTags', '')}")  # type: ignore
     return dict(gear_doc)
 
 
@@ -481,3 +481,32 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     if shutil.which(cmd[0]) is None:
         raise Error(f"Missing required command {cmd[0]!r}")
     sp.run(cmd, **kwargs)  # noqa: PLW1510
+
+
+def extract_and_remove_param(params: t.List[str], param: str) -> t.Optional[str]:
+    """Extract and remove the first instance of a parameter and its value from a list.
+
+    This function searches for the specified parameter in the list. If the parameter
+    is found as a standalone item, it removes it and the next item in the list,
+    assuming it is the value. If the parameter is found in the form of "param=value",
+    it extracts the value and removes the parameter from the list. The function should
+    not be used for repeated parameters.
+
+    Args:
+        params (List[str]): The list of parameters to search and modify.
+        param (str): The parameter to extract and remove.
+
+    Returns:
+        Optional[str]: The extracted value of the parameter, or None if the parameter
+        is not found.
+    """
+    if param in params:
+        idx = params.index(param)
+        params.pop(idx)
+        ret = params.pop(idx)
+    elif any(f"{param}=" in s for s in params):
+        ret = next(s.split("=")[1] for s in params if f"{param}=" in s)
+        params[:] = [s for s in params if f"{param}=" not in s]
+    else:
+        ret = None
+    return ret

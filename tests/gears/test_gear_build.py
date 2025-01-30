@@ -22,18 +22,34 @@ def test_gear_build_renders(cli, mocker, tmp_path):
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
     res = cli.run(
-        f"gear build --no-rm --no-pull --no-cache "
-        f"--build-arg test=test_val --build-arg test2=test2_val {tmp_path}"
+        f"gear build {tmp_path} -- --no-cache "
+        f"--build-arg=test=test_val --build-arg test2=test2_val"
     )
     assert res.exit_code == 0
     build_c = run.call_args_list[0]
     run_c = run.call_args_list[1]
     exp_build = (
-        "docker -D build --no-cache -t test:0.1.1 --build-arg=test=test_val"
-        f" --build-arg=test2=test2_val {tmp_path}"
+        "docker -D build -t test:0.1.1 --no-cache --build-arg=test=test_val"
+        f" --build-arg test2=test2_val {tmp_path}"
     )
     assert " ".join(build_c[0][0]) == exp_build
     exp_run = "docker -D run --entrypoint=/bin/sh test:0.1.1 -c printenv"
+    assert " ".join(run_c[0][0]) == exp_run
+
+
+def test_gear_build_custom_tag(cli, mocker, tmp_path):
+    (tmp_path / "Dockerfile").touch()
+    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    run = mocker.patch("fw_cli.containers.run")
+    manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
+    res = cli.run(f"gear build {tmp_path} -- --tag alt:0.1.1")
+    assert res.exit_code == 0
+    build_c = run.call_args_list[0]
+    run_c = run.call_args_list[1]
+    exp_build = f"docker -D build -t alt:0.1.1 {tmp_path}"
+    assert " ".join(build_c[0][0]) == exp_build
+    assert "test:0.1.1" not in " ".join(build_c[0][0])
+    exp_run = "docker -D run --entrypoint=/bin/sh alt:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
 
 
@@ -46,7 +62,7 @@ def test_gear_build_debug(cli, mocker, tmp_path):
     assert res.exit_code == 0
     build_c = run.call_args_list[0]
     run_c = run.call_args_list[1]
-    exp_build = f"docker -D build --pull --rm -t test:0.1.1 {tmp_path}"
+    exp_build = f"docker -D build -t test:0.1.1 {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
     exp_run = "docker -D run --entrypoint=/bin/sh test:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
@@ -62,7 +78,7 @@ def test_gear_build_docker_error(cli, mocker, tmp_path):
     res = cli.run(f"gear build {tmp_path}")
     assert res.exit_code == 1
     assert "Exception while running command" in res.stderr
-    assert "docker -D build --pull --rm ..." in res.stderr
+    assert "docker -D build -t test:0.1.1 ..." in res.stderr
 
 
 ######### Test update-env
