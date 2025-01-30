@@ -29,7 +29,7 @@ from rich.table import Column, Table
 
 from ...containers import ContainerClient
 from ...exceptions import Error, Exit
-from ...styles import yellow
+from ... import styles as s
 
 log = logging.getLogger(__name__)
 
@@ -133,7 +133,7 @@ def mount_dirs(directory: Path) -> t.List[str]:
     ]
     for local_p, docker_p in dirs_to_mount:
         if not local_p.exists():
-            rprint(yellow(f"{local_p} does not exist, skipping."))
+            rprint(s.yellow(f"{local_p} does not exist, skipping."))
             continue
         dirs.append(f"{local_p}:{docker_p}")
     return dirs
@@ -413,7 +413,7 @@ def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
             g["name"],
             g["label"],
             g["version"],
-            "yes" if g["enabled"] else "no",
+            s.bold(s.green("yes")) if g["enabled"] else s.bold(s.red("no")),
         )
     return table
 
