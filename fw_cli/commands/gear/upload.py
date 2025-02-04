@@ -45,7 +45,7 @@ def gear_upload(
     if gear_category not in GearCategory.keys():
         gear_category = prompt(
             "Could not determine category from manifest, "
-            f'please enter category (one of [{"|".join(GearCategory)}])'
+            f"please enter category (one of [{'|'.join(GearCategory)}])"
         )
         if gear_category not in GearCategory.keys():
             raise Error(f"Gear category {gear_category} not allowed.")

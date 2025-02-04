@@ -180,7 +180,7 @@ def test_git_template(tmp_path, create_args, cli):
     res = cli.run(f"gear create {tmp_path} {args}")
     assert res.exit_code == 0
     assert (
-        "Using docker image 'python:3.8-buster' with template " "'flywheel_poetry'"
+        "Using docker image 'python:3.8-buster' with template 'flywheel_poetry'"
     ) in res.stdout
     assert "Done, now build your gear with `gear build`" in res.stdout
     for file_ in [
