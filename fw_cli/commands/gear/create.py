@@ -6,18 +6,17 @@ import logging
 import re
 import shutil
 import subprocess as sp
-import textwrap
 import typing as t
 from pathlib import Path
 
+import questionary
 import typer
 from jinja2 import Environment, FileSystemLoader, meta, select_autoescape
 from rich import print as rprint
 from rich.prompt import Prompt
-from rich.text import Text
 
 from ...exceptions import Error
-from ...styles import bold, cyan, green, magenta, yellow
+from ...styles import cyan, green, yellow
 from .utils import StrEnum, run_cmd
 
 log = logging.getLogger(__name__)
@@ -30,16 +29,16 @@ class Template(StrEnum):
     flywheel_poetry = "flywheel_poetry"
 
 
-template_repo_path = "flywheel-io/scientific-solutions/etc/utils"
+template_repo_path = "flywheel-io/scientific-solutions/gears/templates"
 
 template_repo_names: dict[str, str] = {
     "intro_tutorial": "gear-building-tutorial-utils",
-    "flywheel_poetry": "skeleton-utils",
+    "flywheel_poetry": "skeleton",
 }
 
 template_repo_branches: dict[str, str] = {
     "intro_tutorial": "GEAR-7353-hello-world-gear-template",
-    "flywheel_poetry": "mustache-format",
+    "flywheel_poetry": "GEAR-7354-add-mustache-branch-to-skeleton-template",
 }
 
 images = [
@@ -49,6 +48,7 @@ images = [
     "flywheel/python:3.12-debian",
     "ubuntu:latest",
     "neurodebian:latest",
+    "other",
 ]
 
 NAME_RE = re.compile(r"^[a-z0-9\-]{1,100}$")
@@ -106,13 +106,13 @@ def extract_jinja_variables(template_str: str) -> list:
     return list(meta.find_undeclared_variables(parsed_content))
 
 
-def list_to_choices(lst: list[str]) -> str:
-    """Convert list to string to mimic typer choices."""
-    return "\n".join(
-        textwrap.wrap(
-            " | ".join(lst), width=70, break_long_words=False, break_on_hyphens=False
-        )
-    )
+def generate_template_doc():
+    """Generate the template documentation string."""
+    templates = [
+        f"- {template.value}: {template.name.replace('_', ' ').capitalize()}."
+        for template in Template
+    ]
+    return "\n    ".join(templates)
 
 
 def clone_template_repo(
@@ -138,43 +138,57 @@ def clone_template_repo(
     return tmpl_dir
 
 
+def set_docstring(func):
+    """Decorator to set the docstring of a function."""
+    func.__doc__ = f"""
+    Create a new gear for development.
+
+    Create a new gear in the specified directory using the specified template,
+    base docker image, and provided information.
+
+    Available templates:
+    {generate_template_doc()}
+    """
+    return func
+
+
+@set_docstring
 def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
     directory: Path = typer.Argument(
         Path.cwd(), help="Directory to create gear in (optional, default=$PWD)"
     ),
-    template: str = typer.Option(
-        "",
+    template: Template = typer.Option(
+        None,
         "-t",
         "--template",
-        prompt=Text("Choose a gear template")
-        .append(" [", style="green")
-        .append(f"{list_to_choices(list(Template.keys()))}", style="green")
-        .append("] ", style="green")
-        .append("(required)", style="bold magenta"),
         help="Template for building gear (see template details above)",
     ),
+    gear_label: str = typer.Option(
+        None,
+        "-l",
+        "--label",
+        help="Enter a human friendly label for your gear.",
+    ),
+    gear_name: str = typer.Option(
+        None,
+        "-n",
+        "--name",
+        help="Enter a machine friendly name for your gear.",
+    ),
 ) -> None:
-    """Create a new gear for development.
-
-    Create a new gear in the specified directory using the specified template,
-    base docker image, and provided information.
-    """
+    """Create a new gear for development."""
     rprint(cyan("Running new version of gear create."))
     if (directory / "manifest.json").exists():
         rprint(yellow(f"Manifest already exists in {directory}.  Exiting."))
         return
     if not template:
-        template = Prompt.ask(
-            "Choose a gear template"
-            + green(" [")
-            + green(f"{list_to_choices(list(Template.keys()))}")
-            + green("] ")
-            + bold(magenta("(required)"))
-        )
+        template = questionary.select(
+            "Choose a gear template", choices=[template.value for template in Template]
+        ).ask()
         rprint("\n")
-    if template not in Template.keys():
-        raise Error(
-            f"Unknown template {template}, choose one of {list(Template.keys())}"
+    if template not in Template._value2member_map_:
+        raise ValueError(
+            f"Unknown template {template}, choose one of {list(Template._value2member_map_.keys())}"
         )
     else:
         rprint(f"Using template: {template}")
@@ -187,6 +201,7 @@ def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
     json_data = fetch_json_from_local(tmpl_dir)
     json_str = json.dumps(json_data)
     jinja_variables = extract_jinja_variables(json_str)
+    jinja_variables.sort()
     template_fields = {}
     for var in jinja_variables:
         # Try to get author from git if available
@@ -194,29 +209,65 @@ def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
         if var == "author":
             author_value = get_author()
             if author_value == "Firstname Lastname <email@example.com>":
-                value = Prompt.ask(f"Enter value for {var}")
+                value = Prompt.ask(
+                    f"Enter Firstname Lastname <email@example.com> for {var}:"
+                )
             else:
                 value = author_value
+        # Prompt for machine friendly name and human friendly label
+        elif var == "gear_name":
+            if not gear_name:
+                value = Prompt.ask("Enter a machine friendly name for your gear: ")
+            if not NAME_RE.match(value):
+                value = Prompt.ask(
+                    "Machine friendly name can only contain letters, numbers, and hyphens (e.g., my-new-gear): "
+                )
+        elif var == "gear_label":
+            if not gear_label:
+                value = Prompt.ask("Enter a human friendly label for your gear: ")
+            if not LABEL_RE.match(value):
+                value = Prompt.ask(
+                    "Human friendly label cannot contain special characters except hyphens (e.g, My New Gear): "
+                )
+        # Prompt for gear category and suite using hard-coded lists
+        elif var == "gear_category":
+            value = questionary.select(
+                "Choose a gear category",
+                choices=["analysis", "utility", "converter", "classifier", "qa"],
+            ).ask()
+        elif var == "gear_suite":
+            value = questionary.select(
+                "Choose a gear suite",
+                choices=[
+                    "conversion",
+                    "curation",
+                    "quality assurance",
+                    "utility",
+                    "export",
+                    "report",
+                    "image processing",
+                    "other",
+                ],
+            ).ask()
+        # Prompt for all other variables
         else:
-            value = Prompt.ask(f"Enter value for {var}")
+            value = Prompt.ask(f"Enter value for {var}: ")
         template_fields[var] = value
-    print(f"Gear Name: {template_fields['author']}")  ## Debugging
+        print(f"{var}: {template_fields[var]}")  ## Debugging
 
     if template != Template.intro_tutorial:
-        if not image:  # noqa: F821
-            image = Prompt.ask(
-                "Choose a base Docker image"
-                + green(" [")
-                + green(f"{list_to_choices(images)}")
-                + green("] ")
-                + bold(magenta("(required)"))
-            )
-            template_fields["image"] = image
-        if not sdk_enabled:  # noqa: F821
-            sdk_enabled = Prompt.ask("Enable SDK usage in this gear", default=False)
-            template_fields["sdk_enabled"] = sdk_enabled
-            sdk_readonly = Prompt.ask("Make SDK read-only in this gear", default=True)
-            template_fields["sdk_readonly"] = sdk_readonly
+        image = questionary.select(
+            "Choose a base Docker image", choices=[image for image in images]
+        ).ask()
+        rprint("\n")
+        if image == "other":
+            image = Prompt.ask("Enter a custom base Docker image: ")
+        template_fields["image"] = image
+        # sdk_enabled = Prompt.ask("Enable SDK usage in this gear", default=False)
+        # template_fields["sdk_enabled"] = sdk_enabled
+        # if sdk_enabled:
+        #      sdk_readonly = Prompt.ask("Make SDK read-only in this gear", default=True)
+        #      template_fields["sdk_readonly"] = sdk_readonly
 
     flywheel_template(
         template,
@@ -224,7 +275,7 @@ def gear_create(  # noqa: PLR0912, PLR0913, PLR0915
         directory,
         template_fields,
     )
-    rprint("Done, now build your gear with `fw-beta gear build`")
+    rprint(f"Done! Navigate to {directory} to continue developing your new gear.")
 
 
 def flywheel_template(  # noqa: PLR0913
@@ -245,6 +296,7 @@ def flywheel_template(  # noqa: PLR0913
             "run.py.j2": "run.py",
             "Dockerfile": "Dockerfile",
             "README.md": "README.md",
+            "manifest.json": "manifest.json",
         }
     for item in tmpl_dir.glob("*"):
         if item.name in render_files:
@@ -257,6 +309,8 @@ def flywheel_template(  # noqa: PLR0913
 
     # Render template files
     ctx = template_fields
+    gear_package = template_fields["gear_name"].replace("-", "_")
+    ctx["gear_package"] = gear_package
     for name, out_file in render_files.items():
         template = env.get_template(name)
         with open(directory / out_file, "w", encoding="utf-8") as fp:
@@ -267,22 +321,21 @@ def flywheel_template(  # noqa: PLR0913
         shutil.rmtree(directory / ".git")
 
     if gear_template != Template.intro_tutorial:
-        # Update manifest.json with SDK API key if enabled
-        with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
-            manifest_data = json.load(fp)
-            if template_fields["sdk_enabled"]:
-                api_key = {
-                    "api-key": {
-                        "base": "api-key",
-                        "read-only": template_fields["sdk_readonly"],
-                    }
-                }
-                manifest_data["inputs"].update(api_key)
-        # Write the updated manifest.json file
-        with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
-            json.dump(manifest_data, fp, indent=4)
+        # # Update manifest.json with SDK API key if enabled
+        # with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
+        #     manifest_data = json.load(fp)
+        #     if template_fields["sdk_enabled"]:
+        #         api_key = {
+        #             "api-key": {
+        #                 "base": "api-key",
+        #                 "read-only": template_fields["sdk_readonly"],
+        #             }
+        #         }
+        #         manifest_data["inputs"].update(api_key)
+        # # Write the updated manifest.json file
+        # with open(directory / "manifest.json", "w", encoding="utf-8") as fp:
+        #     json.dump(manifest_data, fp, indent=4)
         # Rename the gear skeleton directory to the gear package name
-        gear_package = template_fields["name"].replace("-", "_")
         shutil.move(
             directory / "fw_gear_skeleton", directory / f"fw_gear_{gear_package}"
         )
