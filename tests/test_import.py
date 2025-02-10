@@ -726,6 +726,10 @@ def test_import_local_files(cli, api, tmp_path):
         import_prog["status"] = "success"
         return BLOB_SESSION
 
+    imp = copy.deepcopy(IMP)
+    imp["refs"]["blob_session"] = BS_ID
+    api.add_response("/xfer/imports", imp, method="POST")
+    api.add_response(f"/xfer/imports/{I_ID}", imp)
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", progress2)
     api.add_response("/xfer/blob-sessions", BLOB_SESSION, method="POST")
     api.add_response(f"/xfer/blob-sessions/{BS_ID}", BLOB_SESSION)

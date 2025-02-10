@@ -14,6 +14,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from itertools import islice
 from pathlib import Path
 from threading import Thread
 
@@ -328,7 +329,7 @@ def run(  # noqa: PLR0913
     if blob_session:
         wait = True
         src_dir = Path(storage).expanduser().resolve()
-        uploader = LocalFileUploader(imp._id, blob_session._id, src_dir)
+        uploader = LocalFileUploader(imp, src_dir)
         uploader.start()
 
     try:
@@ -1074,12 +1075,12 @@ def rules_backward_compat(exc: ClientError, payload: dict) -> dict:
 class LocalFileUploader(Thread):
     """Local file uploader thread."""
 
-    def __init__(self, import_id: str, blob_session_id: str, source_dir: Path) -> None:
+    def __init__(self, imp: AttrDict, source_dir: Path) -> None:
         """Initiate the local file uploader thread instance."""
         super().__init__(daemon=True)
+        self.imp = imp
         self.blob_session = None
-        self.blob_session_id = blob_session_id
-        self.import_id = import_id
+        self.blob_session_id = imp.refs.blob_session
         self.source_dir = source_dir
         self.running = False
         self.scanning = False
@@ -1100,7 +1101,7 @@ class LocalFileUploader(Thread):
             msg = "Unexpected upload error"
             log.exception(msg)
             self.exception = exc
-            get_state().fw.post(f"/xfer/imports/{self.import_id}/cancel")
+            get_state().fw.post(f"/xfer/imports/{self.imp._id}/cancel")
         finally:
             self.loop.close()
         self.running = False
@@ -1119,7 +1120,7 @@ class LocalFileUploader(Thread):
         self.scanning = True
         with create_storage_client(f"fs://{self.source_dir}") as client:
             # TODO apply import filters to early skip files
-            iter_files = enumerate(client.ls())
+            iter_files = enumerate(islice(client.ls(), self.imp.get("limit")))
             while val := await asyncio.to_thread(next, iter_files, DONE):
                 await self.queue.put(val)
                 if val is DONE:
