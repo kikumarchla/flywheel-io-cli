@@ -18,6 +18,8 @@ P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 I_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
+BS_ID = "000000000000000000000005"
+B_ID = "000000000000000000000006"
 PRJ = {"_id": P_ID, "label": "Project", "parents": {"group": "group"}}
 STORAGE = {"config": {"type": "s3"}, "url": "s3://bucket"}
 IMP_URL = f"/xfer/imports/{I_ID}"
@@ -145,6 +147,8 @@ SCHEDULE = {
     "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
+BLOB_SESSION = {"_id": BS_ID}
+BLOB = {"_id": B_ID}
 
 
 @pytest.fixture
@@ -700,6 +704,41 @@ def test_import_schedule_cancel_raises_w_invalid_op_type(cli, api):
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert "Unexpected schedule operation type" in result.stderr
+
+
+@pytest.mark.timeout(3)
+def test_import_local_files(cli, api, tmp_path):
+    # prep file
+    p = tmp_path / "test.txt"
+    p.write_text("test")
+    # prep api
+    import_prog = PROG_1.copy()
+
+    def progress2():
+        def stream():
+            while import_prog["status"] == "running":
+                yield prog2_sse(import_prog)
+            yield prog2_sse(import_prog)
+
+        return stream(), SSE_HDR
+
+    def finish():
+        import_prog["status"] = "success"
+        return BLOB_SESSION
+
+    api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", progress2)
+    api.add_response("/xfer/blob-sessions", BLOB_SESSION, method="POST")
+    api.add_response(f"/xfer/blob-sessions/{BS_ID}", BLOB_SESSION)
+    api.add_callback(f"/xfer/blob-sessions/{BS_ID}/finish", finish, methods=["POST"])
+    api.add_response("/xfer/blobs", BLOB, method="POST")
+    upload_resp = {"upload_url": f"{api.url}/uploads/{B_ID}"}
+    api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
+    api.add_response(f"/uploads/{B_ID}", method="PUT")
+    api.add_response(f"/xfer/blobs/{B_ID}/finish", BLOB, method="POST")
+    # run
+    cmd = f"import run -p {P_ID} -s{tmp_path}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
 
 
 # HELPERS

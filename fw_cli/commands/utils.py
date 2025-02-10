@@ -311,7 +311,7 @@ class MultiColorProgressBar(ProgressBar):
         color_system: str,
         no_color: bool,
         ascii: bool = False,
-    ) -> t.List[Segment]:
+    ) -> t.List[Segment]:  # pragma: no cover
         """Get a list of segments to render a pulse animation."""
         bar = "-" if ascii else "━"
         segments: t.List[Segment] = []
@@ -327,7 +327,7 @@ class MultiColorProgressBar(ProgressBar):
         is_ascii = options.legacy_windows or options.ascii_only
 
         should_pulse = self.pulse or self.total is None
-        if should_pulse:
+        if should_pulse:  # pragma: no cover
             yield from self._render_pulse(console, width, ascii=is_ascii)
             return
 

@@ -21,6 +21,11 @@ def get_status(op_or_progress: dict) -> str:
     return COMPAT.get(status, status)
 
 
+def is_final(op_or_progress: dict) -> bool:
+    """Return True if the operation is in a final state."""
+    return get_status(op_or_progress) in FINALS
+
+
 def has_failed(op_or_progress: dict) -> bool:
     """Return True if the operation has failed files."""
     return op_or_progress.get("totals", {}).get("failed_files", 0) > 0
