@@ -733,7 +733,7 @@ def show_import_progress(  # noqa: PLR0915
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()
     progress = next(progress_stream)
-    keyboard_interrupt = False
+    upload_interrupt = None
 
     def render(progress):
         yield format_status(import_id, src, dst, progress, wait)
@@ -744,10 +744,10 @@ def show_import_progress(  # noqa: PLR0915
             yield from format_tree(dst, progress)
         elif wait:
             yield from format_lines(progress)
-        if keyboard_interrupt and not is_final(progress):  # pragma: no cover
-            yield "Received CTRL+C: cancelling the operation ..."
-        elif keyboard_interrupt:  # pragma: no cover
-            yield "Received CTRL+C: operation cancelled."
+        if upload_interrupt and not is_final(progress):  # pragma: no cover
+            yield f"{upload_interrupt}: cancelling the operation ..."
+        elif upload_interrupt:  # pragma: no cover
+            yield f"{upload_interrupt}: operation cancelled."
 
     group = Group(*render(progress))
     with Live(group, refresh_per_second=10, console=console) as live:
@@ -756,11 +756,13 @@ def show_import_progress(  # noqa: PLR0915
                 time.sleep(1)
                 progress = next(progress_stream)
                 live.update(Group(*render(progress)), refresh=True)
-        except KeyboardInterrupt:  # pragma: no cover
-            if local_uploader:
-                keyboard_interrupt = True
-                local_uploader.stop()
-                local_uploader.join()
+                if local_uploader:
+                    local_uploader.raise_for_error()
+        except (UploaderError, KeyboardInterrupt) as exc:  # pragma: no cover
+            progress = next(progress_stream)
+            if local_uploader and not is_final(progress):
+                is_ctrl_c = isinstance(exc, KeyboardInterrupt)
+                upload_interrupt = "Received CTRL+C" if is_ctrl_c else str(exc)
                 get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
                 while not is_final(progress):  # pragma: no cover
                     time.sleep(1)
@@ -1101,7 +1103,6 @@ class LocalFileUploader(Thread):
             msg = "Unexpected upload error"
             log.exception(msg)
             self.exception = exc
-            get_state().fw.post(f"/xfer/imports/{self.imp._id}/cancel")
         finally:
             self.loop.close()
         self.running = False
@@ -1190,10 +1191,17 @@ class LocalFileUploader(Thread):
         grid.add_row(*cols)
         yield grid
 
+    def raise_for_error(self):
+        """Raise if an exception occurred."""
+        if self.exception:  # pragma: no cover
+            raise UploaderError("Unexpected upload error") from self.exception
+
     def stop(self):
         """Stop the uploader."""
-        for task in asyncio.all_tasks(self.loop):
-            task.cancel()  # pragma: no cover
+        if self.loop.is_closed():
+            return
+        for task in asyncio.all_tasks(self.loop):  # pragma: no cover
+            task.cancel()
 
     def join(self, timeout: t.Optional[float] = None):
         """Wait until the thread terminates."""
@@ -1271,3 +1279,7 @@ class UploadTotals:
     def __sub__(self, other: "UploadTotals") -> UploadTotalsDelta:
         """Return the delta between two upload totals samples."""
         return UploadTotalsDelta(self, other)
+
+
+class UploaderError(Exception):
+    """Unexpected error during the upload."""
