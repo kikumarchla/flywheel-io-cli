@@ -121,7 +121,7 @@ def test_export_with_wait(cli, api):
         "Export 000000000000000000000003   success  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "━━━━━━━━━━━━╸━━━━━━━━━━━━╸                          60% 10B/s\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
         "Discovered         10 files        20B\n"
         "Processed           6 files        10B\n"
         "Skipped             3 files         5B\n"

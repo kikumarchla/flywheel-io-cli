@@ -288,10 +288,10 @@ def test_run_import_with_failure(cli, api):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} -m {META}")
     assert result.exit_code == 1
     assert result.stdout == (
-        "Import 000000000000000000000003   failed  20s\n"
+        "ID 000000000000000000000003   failed  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Discovered         4 files        20B\n"
         "Processed          4 files        20B\n"
         "Success            3 files        15B\n"
@@ -332,7 +332,7 @@ def test_get_import_text(cli, api):
     result = cli.run(f"import get {I_ID}")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   running  10s - processing ...\n"
+        "ID 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
         "Discovered         4 files        20B\n"
@@ -359,10 +359,10 @@ def test_get_import_wait(cli, api):
     result = cli.run(f"import get {I_ID} --wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   success  20s\n"
+        "ID 000000000000000000000003   success  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Discovered         4 files        20B\n"
         "Processed          4 files        20B\n"
         "Success            3 files        15B\n"
@@ -379,10 +379,10 @@ def test_get_import_tree(cli, api):
     result = cli.run(f"import get {I_ID} --wait --tree")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   success  20s\n"
+        "ID 000000000000000000000003   success  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━╸━━━━━━━━━╸ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Discovered         5 files        26B\n"
         "Processed          5 files        26B\n"
         "Success            3 files        15B\n"
@@ -468,7 +468,7 @@ def test_import_cancel(cli, api):
     result = cli.run(f"import cancel {I_ID} --no-wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   cancelling  10s\n"
+        "ID 000000000000000000000003   cancelling  10s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
         "Discovered         4 files        20B\n"
@@ -483,7 +483,7 @@ def test_import_rerun(cli, api):
     assert api.request_log[0] == f"POST /xfer/imports/{I_ID}/rerun"
     assert result.exit_code == 0
     assert result.stdout == (
-        "Import 000000000000000000000003   running  10s - processing ...\n"
+        "ID 000000000000000000000003   running  10s - processing ...\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
         "Discovered         4 files        20B\n"
