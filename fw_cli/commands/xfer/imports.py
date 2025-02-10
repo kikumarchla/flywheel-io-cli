@@ -780,10 +780,11 @@ def show_import_progress(  # noqa: PLR0915
                 report_cmd = f"fw-beta import get {import_id} --report=csv"
                 raise Error(f"{status_msg}\n> {report_cmd}")
             if local_uploader and local_uploader.exception:  # pragma: no cover
-                msg = "Cancelled upload and the imports operation. "
-                msg += f"Reason: {local_uploader.exception}.\n"
-                msg += f"Check the cli logs for details at '{get_state().app_dir}'."
-                raise Error(msg)
+                raise Error(
+                    "Cancelled upload and the import operation. "
+                    f"Reason: {local_uploader.exception}.\n"
+                    f"Check the cli logs for details at '{get_state().app_dir}'."
+                )
 
 
 def format_status(

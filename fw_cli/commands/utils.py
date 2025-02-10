@@ -357,16 +357,12 @@ class MultiColorProgressBar(ProgressBar):
 
         if complete_bar_count:
             yield Segment(bar * (complete_bar_count), complete_style)
-            # yield Segment(half_bar_right, complete_style)
         if skipped_bar_count:
             yield Segment(bar * (skipped_bar_count), skipped_style)
-            # yield Segment(half_bar_right, skipped_style)
         if review_bar_count:
             yield Segment(bar * (review_bar_count), review_style)
-            # yield Segment(half_bar_right, review_style)
         if failed_bar_count:
             yield Segment(bar * (failed_bar_count), failed_style)
-            # yield Segment(half_bar_right, failed_style)
 
         if console.no_color:  # pragma: no cover
             return

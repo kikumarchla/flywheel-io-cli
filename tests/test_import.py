@@ -740,7 +740,7 @@ def test_import_local_files(cli, api, tmp_path):
     api.add_response(f"/uploads/{B_ID}", method="PUT")
     api.add_response(f"/xfer/blobs/{B_ID}/finish", BLOB, method="POST")
     # run
-    cmd = f"import run -p {P_ID} -s{tmp_path}"
+    cmd = f"import run -p{P_ID} -s{tmp_path}"
     result = cli.run(cmd)
     assert result.exit_code == 0
 
