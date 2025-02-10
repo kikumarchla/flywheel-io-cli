@@ -1,5 +1,6 @@
 """Import data from a storage to FW."""
 
+import asyncio
 import enum
 import gzip
 import json
@@ -9,12 +10,17 @@ import re
 import time
 import typing as t
 from collections import defaultdict, deque
-from datetime import UTC, datetime
+from copy import deepcopy
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from functools import partial
+from itertools import islice
+from pathlib import Path
 from threading import Thread
 
-from fw_client import ClientError, NotFound
+from fw_client import ClientError, Conflict, NotFound
 from fw_meta.imports import ImportLevel, ImportRule
+from fw_storage import create_storage_client
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
@@ -31,13 +37,15 @@ from typer import Argument, BadParameter, Context, Exit, Option
 
 from ... import styles as s
 from ...exceptions import Error
-from ...state import get_state
+from ...state import CONCURRENT_UPLOADS, get_state
 from .. import utils
 from . import schedules, storages
-from .utils import FINALS, ReportFormat, get_status, has_failed, validate_filters
+from .utils import ReportFormat, get_status, has_failed, is_final, validate_filters
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
+
+DONE = object()
 
 
 class ConflictStrategy(enum.StrEnum):
@@ -276,10 +284,18 @@ def run(  # noqa: PLR0913
         --exclude 'path=~.DS_Store' \
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
     """
+    blob_session = None
+    if Path(storage).is_dir():
+        wait = True
+        project_id = utils.lookup_project_id(project)
+        payload = {"project_id": project_id}
+        blob_session = get_state().fw.post("/xfer/blob-sessions", json=payload)
+
     wait = True if wait is None else wait  # default wait on run
     payload = get_import_payload(
-        project=project,
-        storage=storage,
+        project=project if not blob_session else None,
+        storage=storage if not blob_session else None,
+        blob_session=blob_session._id if blob_session else None,
         label=label,
         description=description,
         level=level,
@@ -309,7 +325,26 @@ def run(  # noqa: PLR0913
         utils.print_op_started(output, "Import", imp)
         return
 
-    get(imp["_id"], tree=tree, wait=wait, fail=True, output=output)
+    uploader = None
+    if blob_session:
+        wait = True
+        src_dir = Path(storage).expanduser().resolve()
+        uploader = LocalFileUploader(imp, src_dir)
+        uploader.start()
+
+    try:
+        get_(
+            imp["_id"],
+            tree=tree,
+            wait=wait,
+            fail=True,
+            output=output,
+            local_uploader=uploader,
+        )
+    finally:
+        if uploader:
+            uploader.stop()
+            uploader.join()
 
 
 def get(  # noqa PLR0913
@@ -338,11 +373,23 @@ def get(  # noqa PLR0913
     Examples:
     fw-beta import get <IMPORT>
     """
+    get_(import_id, wait, fail, tree, report, output)
+
+
+def get_(  # noqa: PLR0913
+    import_id,
+    wait: bool = False,
+    fail: bool = False,
+    tree: bool = False,
+    report: ReportFormat | None = None,
+    output: utils.OutputFormat = utils.OutputFormat.text,
+    local_uploader=None,
+):
+    """Low level get import by ID function shared between multiple commands."""
     fw = get_state().fw
     imp = get_import(import_id)
-    finished = get_status(imp) in FINALS
     report = utils.resolve_typer_option_default(report)
-    if report and not finished:
+    if report and not is_final(imp):
         rprint("Reports are only available after completion")
         return
     if report:
@@ -355,11 +402,17 @@ def get(  # noqa PLR0913
                 print(line, end="")
         return
     wait = False if wait is None else wait  # default no-wait on get
-    show = partial(show_import_progress, import_id, tree=tree, wait=wait)
+    show = partial(
+        show_import_progress,
+        import_id,
+        tree=tree,
+        wait=wait,
+        local_uploader=local_uploader,
+    )
     if output == utils.OutputFormat.text:
         show()
         return
-    if wait and not finished:  # pragma: no cover
+    if wait and not is_final(imp):  # pragma: no cover
         stderr_console = Console(stderr=True)
         show(console=stderr_console)
     imp = get_import(import_id, join=["project", "storage"])
@@ -594,8 +647,9 @@ def get_default_label():
 class Refs(BaseModel):
     """Import references."""
 
-    project: str
-    storage: str
+    project: str | None = None
+    storage: str | None = None
+    blob_session: str | None = None
 
 
 PartialField: t.Any = partial(partial, Field)
@@ -622,11 +676,6 @@ class ImportCreate(BaseModel):
 # HELPERS
 
 
-def has_api_endpoint(endpoint: str) -> bool:
-    """Return True if the HTTP API response status is other than NotFound."""
-    return get_state().fw.head(endpoint, raw=True).status_code != 404
-
-
 def get_import(import_id: str, **params) -> AttrDict:
     """Get an import."""
     try:
@@ -635,13 +684,17 @@ def get_import(import_id: str, **params) -> AttrDict:
         raise Error(exc.json()["message"]) from None
 
 
-def get_import_payload(project: str, storage: str, **kwargs) -> dict:
+def get_import_payload(**kwargs) -> dict:
     """Return ImportCreate model instance."""
-    project_id = utils.lookup_project_id(project)
-    storage_type = storages.get_storage(storage)["config"]["type"]
+    project_id: t.Optional[str] = None
     override_dict: t.Optional[dict] = None
-    if storage_override := kwargs.pop("storage_override", None):
-        override_dict = utils.load_storage_override(storage_type, storage_override)
+    if project := kwargs.pop("project", None):
+        project_id = utils.lookup_project_id(project)
+    if storage := kwargs.pop("storage", None):
+        storage_type = storages.get_storage(storage)["config"]["type"]
+        if storage_override := kwargs.pop("storage_override", None):
+            override_dict = utils.load_storage_override(storage_type, storage_override)
+    blob_session = kwargs.pop("blob_session", None)
     first_rule = {
         "level": kwargs.pop("level", None),
         "include": kwargs.pop("include", []),
@@ -656,7 +709,7 @@ def get_import_payload(project: str, storage: str, **kwargs) -> dict:
     if first_rule := {k: v for k, v in first_rule.items() if v}:
         rules.insert(0, first_rule)
     imp = ImportCreate(
-        refs={"project": project_id, "storage": storage},
+        refs={"project": project_id, "storage": storage, "blob_session": blob_session},
         rules=rules or None,
         storage_override=override_dict,
         **{k: v for k, v in kwargs.items() if v is not None},
@@ -664,10 +717,11 @@ def get_import_payload(project: str, storage: str, **kwargs) -> dict:
     return imp.model_dump(mode="json", exclude_none=True)
 
 
-def show_import_progress(
+def show_import_progress(  # noqa: PLR0915
     import_id: str,
     tree: bool = False,
     wait: bool = False,
+    local_uploader: t.Any = None,
     console: Console = None,
 ) -> None:
     """Display import progress and optionally wait and live-update until completion."""
@@ -679,39 +733,68 @@ def show_import_progress(
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()
     progress = next(progress_stream)
+    upload_interrupt = None
 
     def render(progress):
         yield format_status(import_id, src, dst, progress, wait)
-        yield from format_progress(progress, show_pbar=wait)
+        yield from format_progress(
+            progress, show_pbar=wait, local_uploader=local_uploader
+        )
         if tree:  # pragma: no cover
             yield from format_tree(dst, progress)
         elif wait:
             yield from format_lines(progress)
+        if upload_interrupt and not is_final(progress):  # pragma: no cover
+            yield f"{upload_interrupt}: cancelling the operation ..."
+        elif upload_interrupt:  # pragma: no cover
+            yield f"{upload_interrupt}: operation cancelled."
 
     group = Group(*render(progress))
     with Live(group, refresh_per_second=10, console=console) as live:
-        while wait and get_status(progress) not in FINALS:  # pragma: no cover
-            time.sleep(1)
+        try:
+            while wait and not is_final(progress):
+                time.sleep(1)
+                progress = next(progress_stream)
+                live.update(Group(*render(progress)), refresh=True)
+                if local_uploader:
+                    local_uploader.raise_for_error()
+        except (UploaderError, KeyboardInterrupt) as exc:  # pragma: no cover
             progress = next(progress_stream)
+            if local_uploader and not is_final(progress):
+                is_ctrl_c = isinstance(exc, KeyboardInterrupt)
+                upload_interrupt = "Received CTRL+C" if is_ctrl_c else str(exc)
+                get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
+                while not is_final(progress):  # pragma: no cover
+                    time.sleep(1)
+                    progress = next(progress_stream)
+                    live.update(Group(*render(progress)), refresh=True)
+            raise
+        finally:
             live.update(Group(*render(progress)), refresh=True)
-        progress_stream.join()
-        progress = next(progress_stream)
-        progress["items"] = []
-        live.update(Group(*render(progress)), refresh=True)
-    if get_status(progress) == "failed":
-        status_msg = progress.get("status_reason") or "Unknown error"
-        report_cmd = f"fw-beta import get {import_id} --report=csv"
-        raise Error(f"{status_msg}\n> {report_cmd}")
+            progress_stream.join()
+            progress = next(progress_stream)
+            progress["items"] = []
+            live.update(Group(*render(progress)), refresh=True)
+            if get_status(progress) == "failed":
+                status_msg = progress.get("status_reason") or "Unknown error"
+                report_cmd = f"fw-beta import get {import_id} --report=csv"
+                raise Error(f"{status_msg}\n> {report_cmd}")
+            if local_uploader and local_uploader.exception:  # pragma: no cover
+                raise Error(
+                    "Cancelled upload and the import operation. "
+                    f"Reason: {local_uploader.exception}.\n"
+                    f"Check the cli logs for details at '{get_state().app_dir}'."
+                )
 
 
 def format_status(
     import_id: str, src: str, dst: str, progress: "Progress2", wait: bool
 ) -> Group:
     """Format status and source/destination lines."""
-    id_line = Text.assemble(("Import", "bold"), (f" {import_id}", "cyan"))
+    id_line = Text.assemble(("ID", "bold"), (f" {import_id}", "cyan"))
     cols: t.Any = [id_line]
     # show spinner if status is not final
-    if wait and get_status(progress) not in FINALS:  # pragma: no cover
+    if wait and not is_final(progress):  # pragma: no cover
         cols.append(Spinner("dots"))
     else:
         cols.append(" ")
@@ -733,9 +816,9 @@ def format_status(
 def format_progress(
     progress: "Progress2",
     show_pbar: bool = False,
+    local_uploader: t.Optional["LocalFileUploader"] = None,
 ) -> t.Iterable[Table]:
     """Format progress information."""
-    cols: t.Any = []
     totals: dict[str, int] = defaultdict(int)
     totals.update(progress.get("totals", {}))
     df, db = totals["discovered_files"], totals["discovered_bytes"]
@@ -744,6 +827,8 @@ def format_progress(
     sf, sb = totals["skipped_files"], totals["skipped_bytes"]
     rf, rb = totals["review_files"], totals["review_bytes"]
     ff, fb = totals["failed_files"], totals["failed_bytes"]
+    if local_uploader:
+        yield from local_uploader.render()
     # show progress bar
     if show_pbar:
         pbar = utils.MultiColorProgressBar(
@@ -753,21 +838,27 @@ def format_progress(
             failed=ff or 0,
             review=rf or 0,
             total=df or 1,
+            pulse=progress.get("stage") == "scanning",
         )
+        cols = [s.bold("Import")]
         cols.append(pbar)
         # show percentage
-        percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
-        cols.append(f"{percentage:>4}")
+        if not (local_uploader and local_uploader.running):
+            percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
+            cols.append(f"{percentage:>4}")
+        else:
+            cols.append("    ")
         # show speed if available
         current_speed = progress.get("current_speed") or {}
         bytes_per_sec = current_speed.get("bytes_per_sec")
         if bytes_per_sec is not None:  # pragma: no cover
-            cols.append(f"{hrsize(bytes_per_sec)}/s")
+            speed = f"{hrsize(bytes_per_sec)}/s"
+            cols.append(f"{speed:>7}")
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid
+
     # progress stats
-    cols.clear()
     grid = Table.grid(padding=(0, 1))
     add_row = grid.add_row
     if df is not None and db is not None:
@@ -825,8 +916,8 @@ def format_tree(
     root = Node(name=proj)
     for item in reversed(progress.get("items", [])):
         item = AttrDict(item)
-        status, dst_stat = item.get("status"), item.get("dst_stat", {})
-        if status not in FINALS or not dst_stat:
+        dst_stat = item.get("dst_stat", {})
+        if not (is_final(item) and dst_stat):
             continue
         node = root
         if sub := dst_stat.get("subject"):
@@ -897,7 +988,6 @@ class ProgressStream(Thread):
         self.wait = wait
         self.fw = get_state().fw
         self.url = f"/xfer/imports/{import_id}"
-        self.compat = not has_api_endpoint(f"{self.url}/progress2/sse")
         self.running = False
 
     def run(self) -> None:
@@ -912,9 +1002,6 @@ class ProgressStream(Thread):
                 if event.type == "progress":
                     prog = json.loads(event.data)
                     self.prog.set_progress(prog)
-                if event.type == "item" and self.compat:  # pragma: no cover
-                    item = json.loads(event.data)
-                    self.prog["items"].append(item)
                 if not self.running:  # pragma: no cover
                     break
             self.running = False
@@ -986,3 +1073,214 @@ def rules_backward_compat(exc: ClientError, payload: dict) -> dict:
             payload["rules"] = [{}]
             return payload
     raise exc  # pragma: no cover
+
+
+class LocalFileUploader(Thread):
+    """Local file uploader thread."""
+
+    def __init__(self, imp: AttrDict, source_dir: Path) -> None:
+        """Initiate the local file uploader thread instance."""
+        super().__init__(daemon=True)
+        self.imp = imp
+        self.blob_session = None
+        self.blob_session_id = imp.refs.blob_session
+        self.source_dir = source_dir
+        self.running = False
+        self.scanning = False
+        self.queue = asyncio.Queue()
+        self.totals = UploadTotals(timestamp=get_datetime())
+        self.exception = None
+        self.loop = asyncio.new_event_loop()
+
+    def run(self) -> None:
+        """Run the uploader."""
+        self.running = True
+        asyncio.set_event_loop(self.loop)
+        try:
+            self.loop.run_until_complete(self._run())
+        except asyncio.CancelledError:  # pragma: no cover
+            self.running = False
+        except (Exception, ExceptionGroup) as exc:  # pragma: no cover
+            msg = "Unexpected upload error"
+            log.exception(msg)
+            self.exception = exc
+        finally:
+            self.loop.close()
+        self.running = False
+
+    async def _run(self):
+        """Run the uploader main loop."""
+        url = f"/xfer/blob-sessions/{self.blob_session_id}"
+        self.blob_session = await get_state().fw.aget(url)
+
+        async with asyncio.TaskGroup() as tg:
+            tg.create_task(self._iter_files())
+            tg.create_task(self._upload_files())
+
+    async def _iter_files(self):
+        """Iter files in the source directory."""
+        self.scanning = True
+        with create_storage_client(f"fs://{self.source_dir}") as client:
+            # TODO apply import filters to early skip files
+            iter_files = enumerate(islice(client.ls(), self.imp.get("limit")))
+            while val := await asyncio.to_thread(next, iter_files, DONE):
+                await self.queue.put(val)
+                if val is DONE:
+                    break
+                self.totals.inc(total_files=1, total_bytes=val[1].size)
+        self.scanning = False
+
+    async def _upload_files(self):
+        """Upload files from the queue."""
+        tasks = []
+        while (file := await self.queue.get()) is not DONE:
+            tasks.append(asyncio.create_task(self._upload_file(*file)))
+            if len(tasks) >= CONCURRENT_UPLOADS:  # pragma: no cover
+                await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                for task in [t for t in tasks if t.done()]:
+                    task.result()
+                    tasks.remove(task)
+        await asyncio.gather(*tasks)
+        await get_state().fw.apost(f"/xfer/blob-sessions/{self.blob_session_id}/finish")
+
+    async def _upload_file(self, idx, file):
+        """Upload a single file."""
+        # TODO multipart support
+        fw = get_state().fw
+        payload = {
+            "blob_session_id": self.blob_session_id,
+            "path": file.path,
+            "seq_no": idx + 1,
+        }
+        blob = await fw.apost("/xfer/blobs", json=payload)
+        upload = await fw.apost(f"/xfer/blobs/{blob._id}/upload")
+        file_path = self.source_dir / file.path
+        headers = upload.get("headers", {})
+        headers["Authorization"] = None
+        await fw.aput(
+            upload.upload_url, content=file_path.read_bytes(), headers=headers
+        )
+        try:
+            blob = await fw.apost(f"/xfer/blobs/{blob._id}/finish")
+        except Conflict:  # pragma: no cover
+            pass  # should only happen when retrying and it is ok
+        self.totals.inc(completed_files=1, completed_bytes=file.size)
+
+    def render(self):
+        """Return a progress bar for the upload."""
+        cols: t.Any = [s.bold("Upload")]
+        pbar = utils.MultiColorProgressBar(
+            width=50,
+            completed=self.totals.completed_files,
+            total=self.totals.total_files or 1,
+            pulse=self.scanning,
+        )
+        cols.append(pbar)
+        # show percentage
+        cf = self.totals.completed_files
+        tf = self.totals.total_files
+        percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
+        cols.append(f"{percentage:>4}")
+        # show speed if available
+        current_speed = self.totals.current_speed
+        if self.running and current_speed:  # pragma: no cover
+            bytes_per_sec = current_speed.bytes_per_sec
+            if bytes_per_sec is not None:
+                speed = f"{hrsize(bytes_per_sec)}/s"
+                cols.append(f"{speed:>7}")
+        grid = Table.grid(padding=(0, 1))
+        grid.add_row(*cols)
+        yield grid
+
+    def raise_for_error(self):
+        """Raise if an exception occurred."""
+        if self.exception:  # pragma: no cover
+            raise UploaderError("Unexpected upload error") from self.exception
+
+    def stop(self):
+        """Stop the uploader."""
+        if self.loop.is_closed():
+            return
+        for task in asyncio.all_tasks(self.loop):  # pragma: no cover
+            task.cancel()
+
+    def join(self, timeout: t.Optional[float] = None):
+        """Wait until the thread terminates."""
+        super().join(timeout)
+
+
+@dataclass
+class UploadSpeed:
+    """Upload speed metrics."""
+
+    files_per_sec: float
+    bytes_per_sec: float
+
+
+class UploadTotalsDelta:
+    """Delta of two upload totals samples."""
+
+    def __init__(self, t0: "UploadTotals", t1: "UploadTotals") -> None:
+        """Init differential object from two UploadTotals samples."""
+        t0, t1 = sorted([t0, t1], key=lambda t: t.timestamp)
+        self.t0, self.t1 = t0, t1
+        self.elapsed_time = (t1.timestamp - t0.timestamp).total_seconds()
+        self.completed_files = t1.completed_files - t0.completed_files
+        self.completed_bytes = t1.completed_bytes - t0.completed_bytes
+
+    @property
+    def speed(self) -> t.Optional[UploadSpeed]:
+        """Return file and byte processing speed between the two samples."""
+        if not self.elapsed_time:
+            return None  # pragma: no cover
+        return UploadSpeed(
+            files_per_sec=self.completed_files / self.elapsed_time,
+            bytes_per_sec=self.completed_bytes / self.elapsed_time,
+        )
+
+
+@dataclass
+class UploadTotals:
+    """Upload totals metrics."""
+
+    timestamp: datetime
+    total_files: int = 0
+    total_bytes: int = 0
+    completed_files: int = 0
+    completed_bytes: int = 0
+
+    _prev: t.Optional["UploadTotals"] = None
+
+    @property
+    def remaining_files(self) -> int:  # pragma: no cover
+        """Return the remaining files to upload."""
+        return self.total_files - self.completed_files
+
+    @property
+    def remaining_bytes(self) -> int:  # pragma: no cover
+        """Return the remaining bytes to upload."""
+        return self.total_bytes - self.completed_bytes
+
+    def inc(self, **kwargs):
+        """Increment the upload totals."""
+        delta_5s = timedelta(seconds=5)
+        if not self._prev or self._prev.timestamp - self.timestamp > delta_5s:
+            self._prev = deepcopy(self)
+        self.timestamp = get_datetime()
+        for k, v in kwargs.items():
+            setattr(self, k, getattr(self, k) + v)
+
+    @property
+    def current_speed(self) -> t.Optional[UploadSpeed]:
+        """Return the current upload speed."""
+        if not self._prev:
+            return None
+        return (self - self._prev).speed
+
+    def __sub__(self, other: "UploadTotals") -> UploadTotalsDelta:
+        """Return the delta between two upload totals samples."""
+        return UploadTotalsDelta(self, other)
+
+
+class UploaderError(Exception):
+    """Unexpected error during the upload."""
