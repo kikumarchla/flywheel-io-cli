@@ -7,6 +7,7 @@ import typing as t
 from collections import defaultdict
 from datetime import datetime
 from difflib import get_close_matches
+from functools import lru_cache
 from http import HTTPStatus
 from itertools import chain, islice
 from pathlib import Path
@@ -23,6 +24,7 @@ from rich.console import Console, ConsoleOptions, RenderableType, RenderResult
 from rich.pager import SystemPager
 from rich.progress_bar import ProgressBar
 from rich.segment import Segment
+from rich.style import Style
 from rich.syntax import Syntax
 from rich.text import Text
 from typer import Option, echo_via_pager
@@ -30,7 +32,7 @@ from typer.models import OptionInfo
 
 from ..exceptions import Error
 from ..state import get_state
-from ..styles import cyan, status, to_ansi
+from ..styles import PULSE_SIZE, cyan, status, to_ansi
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
@@ -298,7 +300,24 @@ class MultiColorProgressBar(ProgressBar):
         self.skipped = skipped
         self.failed = failed
         self.review = review
+        kwargs.setdefault("pulse_style", "green")
         super().__init__(*args, **kwargs)
+
+    @lru_cache(maxsize=16)
+    def _get_pulse_segments(
+        self,
+        fore_style: Style,
+        back_style: Style,
+        color_system: str,
+        no_color: bool,
+        ascii: bool = False,
+    ) -> t.List[Segment]:  # pragma: no cover
+        """Get a list of segments to render a pulse animation."""
+        bar = "-" if ascii else "━"
+        segments: t.List[Segment] = []
+        segments += [Segment(bar, fore_style)]
+        segments += [Segment(bar, back_style)] * ((self.width or PULSE_SIZE) - 1)
+        return segments
 
     def __rich_console__(
         self, console: Console, options: ConsoleOptions
@@ -306,8 +325,13 @@ class MultiColorProgressBar(ProgressBar):
         """Return progress bar's renderable segments."""
         width = min(self.width or options.max_width, options.max_width)
         is_ascii = options.legacy_windows or options.ascii_only
+
+        should_pulse = self.pulse or self.total is None
+        if should_pulse:  # pragma: no cover
+            yield from self._render_pulse(console, width, ascii=is_ascii)
+            return
+
         bar = "-" if is_ascii else "━"
-        half_bar_right = " " if is_ascii else "╸"
         half_bar_left = " " if is_ascii else "╺"
 
         style = console.get_style(self.style)
@@ -329,27 +353,21 @@ class MultiColorProgressBar(ProgressBar):
         review_halves = int(width * 2 * review / total) if total else width * 2
         review_bar_count = review_halves // 2 + review_halves % 2
         failed_halves = int(width * 2 * failed / total) if total else width * 2
-        failed_bar_count = failed_halves // 2
-        failed_half_bar_count = failed_halves % 2
+        failed_bar_count = failed_halves // 2 + failed_halves % 2
 
         if complete_bar_count:
-            yield Segment(bar * (complete_bar_count - 1), complete_style)
-            yield Segment(half_bar_right, complete_style)
+            yield Segment(bar * (complete_bar_count), complete_style)
         if skipped_bar_count:
-            yield Segment(bar * (skipped_bar_count - 1), skipped_style)
-            yield Segment(half_bar_right, skipped_style)
+            yield Segment(bar * (skipped_bar_count), skipped_style)
         if review_bar_count:
-            yield Segment(bar * (review_bar_count - 1), review_style)
-            yield Segment(half_bar_right, review_style)
+            yield Segment(bar * (review_bar_count), review_style)
         if failed_bar_count:
-            yield Segment(bar * failed_bar_count, failed_style)
-        if failed_half_bar_count:
-            yield Segment(half_bar_right * failed_half_bar_count, failed_style)
+            yield Segment(bar * (failed_bar_count), failed_style)
 
         if console.no_color:  # pragma: no cover
             return
 
-        remaining_bars = width - complete_bar_count - 1
+        remaining_bars = width - complete_bar_count
         if remaining_bars and console.color_system is not None:  # pragma: no cover
             if complete_bar_count:
                 yield Segment(half_bar_left, style)
