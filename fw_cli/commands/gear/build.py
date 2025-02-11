@@ -90,7 +90,7 @@ def gear_build(  # noqa: PLR0913
         platform = "linux/amd64"
     provenance = None
     if not (param_in_list(pass_thru, "--attest") or param_in_list(pass_thru, "--sbom")):
-        provenance = extract_and_remove_param(pass_thru, "--provenance")
+        provenance = extract_and_remove_param(pass_thru, "--provenance") or False
 
     # Build image
     rprint("Building container image")

@@ -124,9 +124,10 @@ class ContainerClient(ABC):  # pragma: no cover
         ## current lack of support for OCI image indices (see FLYW-25244). Once this
         ## is resolved, this functionality can be removed.
         cmdline.extend(["--platform", platform])
-        if provenance:
-            cmdline.extend(["--provenance", provenance])
+        if provenance is not None:
+            cmdline.extend(["--provenance", str(provenance)])
         cmdline.append(path)
+        print(cmdline)
         run(cmdline)
 
     def run(  # noqa: PLR0913
