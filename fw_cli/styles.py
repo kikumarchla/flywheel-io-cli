@@ -6,6 +6,8 @@ from functools import partial
 from rich import get_console
 from rich import print as rprint
 
+PULSE_SIZE = 20
+
 
 def ansi(style: str, text: str) -> str:
     """Apply style on text."""

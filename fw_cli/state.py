@@ -23,6 +23,7 @@ RETRY_TOTAL = float(os.getenv(f"{ENV_PREFIX}_RETRY_TOTAL", "3"))
 CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
 READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
 SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
+CONCURRENT_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_UPLOADS", "8"))
 
 
 @functools.lru_cache()
