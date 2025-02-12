@@ -723,7 +723,16 @@ def test_import_local_files(cli, api, tmp_path):
         return stream(), SSE_HDR
 
     def finish():
-        import_prog["status"] = "success"
+        import_prog.clear()
+        import_prog.update(PROG_2)
+        import_prog["totals"] = {
+            "discovered_files": 1,
+            "discovered_bytes": 1,
+            "success_files": 1,
+            "success_bytes": 1,
+            "processed_files": 1,
+            "processed_bytes": 1,
+        }
         return BLOB_SESSION
 
     imp = copy.deepcopy(IMP)
@@ -743,6 +752,16 @@ def test_import_local_files(cli, api, tmp_path):
     cmd = f"import run -p{P_ID} -s{tmp_path}"
     result = cli.run(cmd)
     assert result.exit_code == 0
+    assert result.stdout == (
+        "ID 000000000000000000000003   success  20s\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered          1 file         1B\n"
+        "Processed           1 file         1B\n"
+        "Success             1 file         1B"
+    )
 
 
 # HELPERS

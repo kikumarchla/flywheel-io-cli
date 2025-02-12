@@ -18,6 +18,7 @@ from itertools import islice
 from pathlib import Path
 from threading import Thread
 
+import aiofiles
 from fw_client import ClientError, Conflict, NotFound
 from fw_meta.imports import ImportLevel, ImportRule
 from fw_storage import create_storage_client
@@ -37,7 +38,7 @@ from typer import Argument, BadParameter, Context, Exit, Option
 
 from ... import styles as s
 from ...exceptions import Error
-from ...state import CONCURRENT_UPLOADS, get_state
+from ...state import CONCURRENT_CHUNK_UPLOADS, CONCURRENT_FILE_UPLOADS, get_state
 from .. import utils
 from . import schedules, storages
 from .utils import ReportFormat, get_status, has_failed, is_final, validate_filters
@@ -46,6 +47,7 @@ log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 DONE = object()
+TEN_MB = 10 << 20
 
 
 class ConflictStrategy(enum.StrEnum):
@@ -733,7 +735,7 @@ def show_import_progress(  # noqa: PLR0915
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()
     progress = next(progress_stream)
-    upload_interrupt = None
+    is_ctrl_c = upload_interrupt = None
 
     def render(progress):
         yield format_status(import_id, src, dst, progress, wait)
@@ -779,12 +781,12 @@ def show_import_progress(  # noqa: PLR0915
                 status_msg = progress.get("status_reason") or "Unknown error"
                 report_cmd = f"fw-beta import get {import_id} --report=csv"
                 raise Error(f"{status_msg}\n> {report_cmd}")
-            if local_uploader and local_uploader.exception:  # pragma: no cover
+            if local_uploader and local_uploader.exception and not is_ctrl_c:
                 raise Error(
                     "Cancelled upload and the import operation. "
                     f"Reason: {local_uploader.exception}.\n"
                     f"Check the cli logs for details at '{get_state().app_dir}'."
-                )
+                )  # pragma: no cover
 
 
 def format_status(
@@ -1133,38 +1135,76 @@ class LocalFileUploader(Thread):
     async def _upload_files(self):
         """Upload files from the queue."""
         tasks = []
-        while (file := await self.queue.get()) is not DONE:
-            tasks.append(asyncio.create_task(self._upload_file(*file)))
-            if len(tasks) >= CONCURRENT_UPLOADS:  # pragma: no cover
-                await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                for task in [t for t in tasks if t.done()]:
-                    task.result()
-                    tasks.remove(task)
-        await asyncio.gather(*tasks)
+        try:
+            files_semaphore = asyncio.Semaphore(CONCURRENT_FILE_UPLOADS)
+
+            while (file := await self.queue.get()) is not DONE:
+                await files_semaphore.acquire()
+                task = asyncio.create_task(self._upload_file(*file))
+                task.add_done_callback(lambda _: files_semaphore.release())
+                tasks.append(task)
+                await asyncio.gather(*[t for t in tasks if t.done()])
+            await asyncio.gather(*tasks)
+        except asyncio.CancelledError:  # pragma: no cover
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait(tasks)
+            raise
+
         await get_state().fw.apost(f"/xfer/blob-sessions/{self.blob_session_id}/finish")
 
     async def _upload_file(self, idx, file):
         """Upload a single file."""
-        # TODO multipart support
         fw = get_state().fw
         payload = {
             "blob_session_id": self.blob_session_id,
             "path": file.path,
             "seq_no": idx + 1,
         }
-        blob = await fw.apost("/xfer/blobs", json=payload)
-        upload = await fw.apost(f"/xfer/blobs/{blob._id}/upload")
+        is_multipart = file.size > TEN_MB
+        params = {"multipart": is_multipart}
+        blob = await fw.apost("/xfer/blobs", json=payload, params=params)
         file_path = self.source_dir / file.path
-        headers = upload.get("headers", {})
-        headers["Authorization"] = None
-        await fw.aput(
-            upload.upload_url, content=file_path.read_bytes(), headers=headers
-        )
+        chunk_semaphore = asyncio.Semaphore(CONCURRENT_CHUNK_UPLOADS)
+        chunk_tasks = []
+        chunk_index, parts = 0, None
+
+        async with aiofiles.open(file_path, "rb") as f:
+            if is_multipart:  # pragma: no cover
+                while data := await f.read(TEN_MB):
+                    await chunk_semaphore.acquire()
+                    coro = self._upload_chunk(blob._id, data, chunk_index + 1)
+                    task = asyncio.create_task(coro)
+                    task.add_done_callback(lambda _: chunk_semaphore.release())
+                    chunk_tasks.append(task)
+                    chunk_index += 1
+                    await asyncio.gather(*[t for t in chunk_tasks if t.done()])
+                parts = await asyncio.gather(*chunk_tasks)
+            else:
+                await self._upload_chunk(blob._id, await f.read(), None)
+
         try:
-            blob = await fw.apost(f"/xfer/blobs/{blob._id}/finish")
+            payload = {"parts": parts} if parts else None
+            await fw.apost(f"/xfer/blobs/{blob._id}/finish", json=payload)
         except Conflict:  # pragma: no cover
             pass  # should only happen when retrying and it is ok
-        self.totals.inc(completed_files=1, completed_bytes=file.size)
+        self.totals.inc(completed_files=1)
+
+    async def _upload_chunk(
+        self, blob_id: str, data: bytes, part: int | None = None
+    ) -> dict:
+        """Upload single chunk of data to the blob."""
+        fw = get_state().fw
+        params = {"part": part} if part is not None else {}
+        upload = await fw.apost(f"/xfer/blobs/{blob_id}/upload", params=params)
+        headers = upload.get("headers", {})
+        headers["Authorization"] = None
+        upload_url = upload.upload_url
+        response = await fw.aput(upload_url, content=data, headers=headers, raw=True)
+        response.raise_for_status()
+        etag = response.headers.get("etag", "").strip('"') or None
+        self.totals.inc(completed_bytes=len(data))
+        return {"etag": etag, "part": part}
 
     def render(self):
         """Return a progress bar for the upload."""
