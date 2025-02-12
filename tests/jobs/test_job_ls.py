@@ -74,7 +74,7 @@ def test_basic_success(api, cli, monkeypatch):
 # Compatible flywheel release
 @pytest.mark.parametrize("release", ["16.5.0", "16.6.2-rc.1", "17.0.0"])
 def test_multi_filter(api, cli, release):
-    api.add_response("/api/version", {"release": release})
+    api.add_response("/api/version", {"flywheel_release": release})
     api.add_response(
         "/api/projects/61a8fb7a1a1b845113a7bc1e",
         {"_id": "61a8fb7a1a1b845113a7bc1e", "label": "test"},
@@ -108,7 +108,7 @@ def test_multi_filter(api, cli, release):
 
 @pytest.mark.parametrize("release", ["16.4.0", "15.0.0"])
 def test_multi_filter_not_compatible(api, cli, release):
-    api.add_response("/api/version", {"release": release})
+    api.add_response("/api/version", {"flywheel_release": release})
     res = cli.run("job ls -p test/proj1 -p 61a8fb7a1a1b845113a7bc1e ")
     assert res.exit_code == 1
     assert "Multiple values per filter not supported" in res.stderr
