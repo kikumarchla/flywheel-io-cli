@@ -1122,17 +1122,18 @@ class LocalFileUploader(Thread):
 
     async def _iter_files(self):
         """Iter files in the source directory."""
-        self.scanning = True
+        self.scanning, seq_no = True, 1
         with create_storage_client(f"fs://{self.source_dir}") as client:
-            iter_files = enumerate(islice(client.ls(), self.imp.get("limit")))
-            while val := await asyncio.to_thread(next, iter_files, DONE):
+            iter_files = islice(client.ls(), self.imp.get("limit"))
+            while file := await asyncio.to_thread(next, iter_files, DONE):
                 # TODO we will need to include these in the final import report
-                if not (val is DONE or self.match_rules(val)):
-                    continue
-                await self.queue.put(val)
-                if val is DONE:
+                if file is DONE:
+                    await self.queue.put(file)
                     break
-                self.totals.inc(total_files=1, total_bytes=val[1].size)
+                if self.match_rules(file):
+                    await self.queue.put((seq_no, file))
+                    self.totals.inc(total_files=1, total_bytes=file.size)
+                    seq_no += 1
         self.scanning = False
 
     async def _upload_files(self):
@@ -1156,13 +1157,13 @@ class LocalFileUploader(Thread):
 
         await get_state().fw.apost(f"/xfer/blob-sessions/{self.blob_session_id}/finish")
 
-    async def _upload_file(self, idx, file):
+    async def _upload_file(self, seq_no, file):
         """Upload a single file."""
         fw = get_state().fw
         payload = {
             "blob_session_id": self.blob_session_id,
             "path": file.path,
-            "seq_no": idx + 1,
+            "seq_no": seq_no,
         }
         is_multipart = file.size > TEN_MB
         params = {"multipart": is_multipart}
@@ -1211,10 +1212,7 @@ class LocalFileUploader(Thread):
 
     def match_rules(self, data) -> tuple[int | None, ImportRule | None]:
         """Return first matching rule based on include/exclude filters."""
-        for rule in self.rules:
-            if rule.match(data):
-                return rule
-        return None
+        return next((r for r in self.rules if r.match(data)), None)
 
     def render(self):
         """Return a progress bar for the upload."""
@@ -1223,14 +1221,14 @@ class LocalFileUploader(Thread):
             return
         pbar = utils.MultiColorProgressBar(
             width=50,
-            completed=self.totals.completed_files,
-            total=self.totals.total_files or 1,
+            completed=self.totals.completed_bytes,
+            total=self.totals.total_bytes or 1,
             pulse=self.scanning,
         )
         cols.append(pbar)
         # show percentage
-        cf = self.totals.completed_files
-        tf = self.totals.total_files
+        cf = self.totals.completed_bytes
+        tf = self.totals.total_bytes
         percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
         cols.append(f"{percentage:>4}")
         # show speed if available

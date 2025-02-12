@@ -764,16 +764,16 @@ def test_import_local_files(cli, api, tmp_path):
     cmd = f"import run -p{P_ID} -s{src_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 0
-    # assert result.stdout == (
-    #     "ID 000000000000000000000003   success  20s\n"
-    #     "Storage s3://bucket\n"
-    #     "Project fw://group/Project\n"
-    #     "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
-    #     "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
-    #     "Discovered          1 file         1B\n"
-    #     "Processed           1 file         1B\n"
-    #     "Success             1 file         1B"
-    # )
+    assert result.stdout == (
+        "ID 000000000000000000000003   success  20s\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered          1 file         1B\n"
+        "Processed           1 file         1B\n"
+        "Success             1 file         1B"
+    )
     # run with filters
     import_prog["totals"].update(PROG_0["totals"])
     cmd = f"import run -p{P_ID} -s{src_dir} --include path=non-matching"
