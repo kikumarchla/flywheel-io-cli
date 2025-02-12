@@ -832,7 +832,7 @@ def format_progress(
     if local_uploader:
         yield from local_uploader.render()
     # show progress bar
-    if show_pbar:
+    if show_pbar and (not is_final(progress) or is_final(progress) and df):
         pbar = utils.MultiColorProgressBar(
             width=50,
             completed=cf or 0,
@@ -1086,6 +1086,7 @@ class LocalFileUploader(Thread):
         self.imp = imp
         self.blob_session = None
         self.blob_session_id = imp.refs.blob_session
+        self.rules = [ImportRule(**rule) for rule in imp.rules]
         self.source_dir = source_dir
         self.running = False
         self.scanning = False
@@ -1123,9 +1124,11 @@ class LocalFileUploader(Thread):
         """Iter files in the source directory."""
         self.scanning = True
         with create_storage_client(f"fs://{self.source_dir}") as client:
-            # TODO apply import filters to early skip files
             iter_files = enumerate(islice(client.ls(), self.imp.get("limit")))
             while val := await asyncio.to_thread(next, iter_files, DONE):
+                # TODO we will need to include these in the final import report
+                if not (val is DONE or self.match_rules(val)):
+                    continue
                 await self.queue.put(val)
                 if val is DONE:
                     break
@@ -1206,9 +1209,18 @@ class LocalFileUploader(Thread):
         self.totals.inc(completed_bytes=len(data))
         return {"etag": etag, "part": part}
 
+    def match_rules(self, data) -> tuple[int | None, ImportRule | None]:
+        """Return first matching rule based on include/exclude filters."""
+        for rule in self.rules:
+            if rule.match(data):
+                return rule
+        return None
+
     def render(self):
         """Return a progress bar for the upload."""
         cols: t.Any = [s.bold("Upload")]
+        if not self.scanning and not self.totals.total_files:
+            return
         pbar = utils.MultiColorProgressBar(
             width=50,
             completed=self.totals.completed_files,
@@ -1313,7 +1325,7 @@ class UploadTotals:
     @property
     def current_speed(self) -> t.Optional[UploadSpeed]:
         """Return the current upload speed."""
-        if not self._prev:
+        if not self._prev:  # pragma: no cover
             return None
         return (self - self._prev).speed
 

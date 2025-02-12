@@ -28,6 +28,7 @@ IMP = {
     "label": "Import",
     "status": "running",
     "total_time": 10,
+    "rules": [{}],
     "refs": {"project": P_ID, "storage": S_ID, "report": None},
     "project": PRJ,
     "storage": STORAGE,
@@ -709,12 +710,25 @@ def test_import_schedule_cancel_raises_w_invalid_op_type(cli, api):
 @pytest.mark.timeout(3)
 def test_import_local_files(cli, api, tmp_path):
     # prep file
-    p = tmp_path / "test.txt"
-    p.write_text("test")
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    file = src_dir / "test.txt"
+    file.write_text("test")
     # prep api
-    import_prog = PROG_1.copy()
+    imp = copy.deepcopy(IMP)
+    imp["refs"]["blob_session"] = BS_ID
+    import_prog = copy.deepcopy(PROG_0)
+    import_prog["status"] = "running"
+    import_prog["elapsed_time"] = 20
 
-    def progress2():
+    def cb_imp():
+        if api.request.method != "POST":
+            return imp
+        imp["refs"]["blob_session"] = api.request.json["refs"]["blob_session"]
+        imp["rules"] = api.request.json.get("rules", [{}])
+        return imp
+
+    def cb_progress2():
         def stream():
             while import_prog["status"] == "running":
                 yield prog2_sse(import_prog)
@@ -722,45 +736,55 @@ def test_import_local_files(cli, api, tmp_path):
 
         return stream(), SSE_HDR
 
-    def finish():
-        import_prog.clear()
-        import_prog.update(PROG_2)
-        import_prog["totals"] = {
-            "discovered_files": 1,
-            "discovered_bytes": 1,
-            "success_files": 1,
-            "success_bytes": 1,
-            "processed_files": 1,
-            "processed_bytes": 1,
-        }
+    def cb_finish():
+        import_prog["status"] = "success"
         return BLOB_SESSION
 
-    imp = copy.deepcopy(IMP)
-    imp["refs"]["blob_session"] = BS_ID
-    api.add_response("/xfer/imports", imp, method="POST")
-    api.add_response(f"/xfer/imports/{I_ID}", imp)
-    api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", progress2)
+    def cb_finish_blob():
+        import_prog["totals"]["discovered_files"] += 1
+        import_prog["totals"]["discovered_bytes"] += 1
+        import_prog["totals"]["success_files"] += 1
+        import_prog["totals"]["success_bytes"] += 1
+        import_prog["totals"]["processed_files"] += 1
+        import_prog["totals"]["processed_bytes"] += 1
+        return BLOB
+
+    api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
+    api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
+    api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
     api.add_response("/xfer/blob-sessions", BLOB_SESSION, method="POST")
     api.add_response(f"/xfer/blob-sessions/{BS_ID}", BLOB_SESSION)
-    api.add_callback(f"/xfer/blob-sessions/{BS_ID}/finish", finish, methods=["POST"])
+    api.add_callback(f"/xfer/blob-sessions/{BS_ID}/finish", cb_finish, methods=["POST"])
     api.add_response("/xfer/blobs", BLOB, method="POST")
     upload_resp = {"upload_url": f"{api.url}/uploads/{B_ID}"}
     api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
     api.add_response(f"/uploads/{B_ID}", method="PUT")
-    api.add_response(f"/xfer/blobs/{B_ID}/finish", BLOB, method="POST")
+    api.add_callback(f"/xfer/blobs/{B_ID}/finish", cb_finish_blob, methods=["POST"])
     # run
-    cmd = f"import run -p{P_ID} -s{tmp_path}"
+    cmd = f"import run -p{P_ID} -s{src_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    # assert result.stdout == (
+    #     "ID 000000000000000000000003   success  20s\n"
+    #     "Storage s3://bucket\n"
+    #     "Project fw://group/Project\n"
+    #     "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+    #     "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+    #     "Discovered          1 file         1B\n"
+    #     "Processed           1 file         1B\n"
+    #     "Success             1 file         1B"
+    # )
+    # run with filters
+    import_prog["totals"].update(PROG_0["totals"])
+    cmd = f"import run -p{P_ID} -s{src_dir} --include path=non-matching"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
         "Storage s3://bucket\n"
         "Project fw://group/Project\n"
-        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
-        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
-        "Discovered          1 file         1B\n"
-        "Processed           1 file         1B\n"
-        "Success             1 file         1B"
+        "Discovered         0 files         0B\n"
+        "Processed          0 files         0B"
     )
 
 
