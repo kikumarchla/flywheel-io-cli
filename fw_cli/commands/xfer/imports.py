@@ -832,7 +832,7 @@ def format_progress(
     if local_uploader:
         yield from local_uploader.render()
     # show progress bar
-    if show_pbar:
+    if show_pbar and (not is_final(progress) or is_final(progress) and df):
         pbar = utils.MultiColorProgressBar(
             width=50,
             completed=cf or 0,
@@ -1086,6 +1086,7 @@ class LocalFileUploader(Thread):
         self.imp = imp
         self.blob_session = None
         self.blob_session_id = imp.refs.blob_session
+        self.rules = [ImportRule(**rule) for rule in imp.rules]
         self.source_dir = source_dir
         self.running = False
         self.scanning = False
@@ -1121,15 +1122,18 @@ class LocalFileUploader(Thread):
 
     async def _iter_files(self):
         """Iter files in the source directory."""
-        self.scanning = True
+        self.scanning, seq_no = True, 1
         with create_storage_client(f"fs://{self.source_dir}") as client:
-            # TODO apply import filters to early skip files
-            iter_files = enumerate(islice(client.ls(), self.imp.get("limit")))
-            while val := await asyncio.to_thread(next, iter_files, DONE):
-                await self.queue.put(val)
-                if val is DONE:
+            iter_files = islice(client.ls(), self.imp.get("limit"))
+            while file := await asyncio.to_thread(next, iter_files, DONE):
+                # TODO we will need to include these in the final import report
+                if file is DONE:
+                    await self.queue.put(file)
                     break
-                self.totals.inc(total_files=1, total_bytes=val[1].size)
+                if self.match_rules(file):
+                    await self.queue.put((seq_no, file))
+                    self.totals.inc(total_files=1, total_bytes=file.size)
+                    seq_no += 1
         self.scanning = False
 
     async def _upload_files(self):
@@ -1153,13 +1157,13 @@ class LocalFileUploader(Thread):
 
         await get_state().fw.apost(f"/xfer/blob-sessions/{self.blob_session_id}/finish")
 
-    async def _upload_file(self, idx, file):
+    async def _upload_file(self, seq_no, file):
         """Upload a single file."""
         fw = get_state().fw
         payload = {
             "blob_session_id": self.blob_session_id,
             "path": file.path,
-            "seq_no": idx + 1,
+            "seq_no": seq_no,
         }
         is_multipart = file.size > TEN_MB
         params = {"multipart": is_multipart}
@@ -1206,19 +1210,25 @@ class LocalFileUploader(Thread):
         self.totals.inc(completed_bytes=len(data))
         return {"etag": etag, "part": part}
 
+    def match_rules(self, data) -> tuple[int | None, ImportRule | None]:
+        """Return first matching rule based on include/exclude filters."""
+        return next((r for r in self.rules if r.match(data)), None)
+
     def render(self):
         """Return a progress bar for the upload."""
         cols: t.Any = [s.bold("Upload")]
+        if not self.scanning and not self.totals.total_files:
+            return
         pbar = utils.MultiColorProgressBar(
             width=50,
-            completed=self.totals.completed_files,
-            total=self.totals.total_files or 1,
+            completed=self.totals.completed_bytes,
+            total=self.totals.total_bytes or 1,
             pulse=self.scanning,
         )
         cols.append(pbar)
         # show percentage
-        cf = self.totals.completed_files
-        tf = self.totals.total_files
+        cf = self.totals.completed_bytes
+        tf = self.totals.total_bytes
         percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
         cols.append(f"{percentage:>4}")
         # show speed if available
@@ -1313,7 +1323,7 @@ class UploadTotals:
     @property
     def current_speed(self) -> t.Optional[UploadSpeed]:
         """Return the current upload speed."""
-        if not self._prev:
+        if not self._prev:  # pragma: no cover
             return None
         return (self - self._prev).speed
 
