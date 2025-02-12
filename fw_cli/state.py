@@ -23,7 +23,8 @@ RETRY_TOTAL = float(os.getenv(f"{ENV_PREFIX}_RETRY_TOTAL", "3"))
 CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
 READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
 SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
-CONCURRENT_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_UPLOADS", "8"))
+CONCURRENT_FILE_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_UPLOADS", "8"))
+CONCURRENT_CHUNK_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_CHUNK_UPLOADS", "4"))
 
 
 @functools.lru_cache()
@@ -78,7 +79,7 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
         client_version=__version__,
-        retry_backoff_factor=RETRY_BACKOFF_FACTOR,
+        retry_backoff=RETRY_BACKOFF_FACTOR,
         retry_total=RETRY_TOTAL,
         timeout=(connect_timeout, read_timeout),
         **kwargs,
