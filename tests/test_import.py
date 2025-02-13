@@ -789,7 +789,7 @@ def test_import_local_files(cli, api, tmp_path):
 
 
 @pytest.mark.timeout(3)
-def test_import_local_files_resume(cli, api, tmp_path):
+def test_import_local_files_resume(cli, api, tmp_path):  # noqa: PLR0915
     # prep file
     src_dir = tmp_path / "src"
     src_dir.mkdir()
@@ -799,7 +799,6 @@ def test_import_local_files_resume(cli, api, tmp_path):
     file.write_text("test")
     # prep api
     imp = copy.deepcopy(IMP)
-    imp["refs"]["blob_session"] = BS_ID
     import_prog = copy.deepcopy(PROG_0)
     import_prog["status"] = "running"
     import_prog["elapsed_time"] = 20
@@ -812,7 +811,6 @@ def test_import_local_files_resume(cli, api, tmp_path):
         "processed_bytes": 1,
     }
     blob_session = copy.deepcopy(BLOB_SESSION)
-    blob_session["local_path"] = str(src_dir)
     blob_session["last_seq_no"] = 1
     blob_session["last_abspath"] = "p/u/bs/test_a.txt"
     uploaded_blobs = []
@@ -833,7 +831,7 @@ def test_import_local_files_resume(cli, api, tmp_path):
         return stream(), SSE_HDR
 
     def cb_create_blob():
-        uploaded_blobs.append(api.request.json)
+        uploaded_blobs.append(api.request.json["path"])
         return BLOB
 
     def cb_finish():
@@ -847,8 +845,6 @@ def test_import_local_files_resume(cli, api, tmp_path):
         import_prog["totals"]["success_bytes"] += 1
         import_prog["totals"]["processed_files"] += 1
         import_prog["totals"]["processed_bytes"] += 1
-        blob_session.setdefault("last_seq_no", 1)
-        blob_session.setdefault("last_seq_no", "test_a.txt")
         return BLOB
 
     api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
@@ -859,13 +855,44 @@ def test_import_local_files_resume(cli, api, tmp_path):
     upload_resp = {"upload_url": f"{api.url}/uploads/{B_ID}"}
     api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
     api.add_response(f"/uploads/{B_ID}", method="PUT")
-    api.add_callback(f"/xfer/blobs/{B_ID}/finish", cb_finish_blob, methods=["POST"])
-    # run
+    api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
+    # run - usage errors
     cmd = f"import run --resume-local {I_ID}"
+    imp["status"] = "success"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Import is already complete" in result.stderr
+    imp["status"] = "running"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Cannot resume: non local import" in result.stderr
+    imp["refs"]["blob_session"] = BS_ID
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Cannot resume: missing local path" in result.stderr
+    blob_session["local_path"] = "foobarbaz-nonexistent"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Cannot resume: no such directory" in result.stderr
+    blob_session["local_path"] = str(src_dir)
+    # run - fail
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    expected = (
+        r".*Error: Unexpected error happened during uploading files.\n"
+        r"Reason: .*500 INTERNAL SERVER ERROR\n\nTry to resume the import "
+        r"operation: fw-beta import run --resume-local 000000000000000000000003\nor "
+        r"cancel the remote operation: fw-beta import cancel 000000000000000000000003\n"
+    )
+    assert re.search(expected, result.stderr, re.M)
+    assert len(uploaded_blobs) == 1
+    assert uploaded_blobs[0] == "test_b.txt"
+    # run - success
+    api.add_callback(f"/xfer/blobs/{B_ID}/finish", cb_finish_blob, methods=["POST"])
     result = cli.run(cmd)
     assert result.exit_code == 0
-    assert len(uploaded_blobs) == 1
-    assert uploaded_blobs[0]["path"] == "test_b.txt"
+    assert len(uploaded_blobs) == 2
+    assert uploaded_blobs[1] == "test_b.txt"
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
         "Storage s3://bucket\n"

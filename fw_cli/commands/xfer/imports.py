@@ -1056,7 +1056,7 @@ class ProgressStream(Thread):
                         self.prog.set_progress(prog)
                     if not self.running:  # pragma: no cover
                         break
-        except Exception as exc:
+        except Exception as exc:  # pragma: no cover
             log.exception("Unexpected progress stream error")
             self.exception = exc
         self.running = False
@@ -1402,7 +1402,7 @@ class UploadTotals:
 def format_exc(exc: BaseException) -> str:
     """Return exception formatted as a string."""
     if isinstance(exc, asyncio.CancelledError):
-        return str(exc)
+        return str(exc)  # pragma: no cover
     if isinstance(exc, ExceptionGroup):
         return "\n".join(format_exc(e) for e in exc.exceptions)
     return "".join(traceback.format_exception_only(type(exc), exc)).strip()
