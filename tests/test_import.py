@@ -788,6 +788,96 @@ def test_import_local_files(cli, api, tmp_path):
     )
 
 
+@pytest.mark.timeout(3)
+def test_import_local_files_resume(cli, api, tmp_path):
+    # prep file
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    file = src_dir / "test_a.txt"
+    file.write_text("test")
+    file = src_dir / "test_b.txt"
+    file.write_text("test")
+    # prep api
+    imp = copy.deepcopy(IMP)
+    imp["refs"]["blob_session"] = BS_ID
+    import_prog = copy.deepcopy(PROG_0)
+    import_prog["status"] = "running"
+    import_prog["elapsed_time"] = 20
+    import_prog["totals"] = {
+        "discovered_files": 1,
+        "discovered_bytes": 1,
+        "success_files": 1,
+        "success_bytes": 1,
+        "processed_files": 1,
+        "processed_bytes": 1,
+    }
+    blob_session = copy.deepcopy(BLOB_SESSION)
+    blob_session["local_path"] = str(src_dir)
+    blob_session["last_seq_no"] = 1
+    blob_session["last_abspath"] = "p/u/bs/test_a.txt"
+    uploaded_blobs = []
+
+    def cb_imp():
+        if api.request.method != "POST":
+            return imp
+        imp["refs"]["blob_session"] = api.request.json["refs"]["blob_session"]
+        imp["rules"] = api.request.json.get("rules", [{}])
+        return imp
+
+    def cb_progress2():
+        def stream():
+            while import_prog["status"] == "running":
+                yield prog2_sse(import_prog)
+            yield prog2_sse(import_prog)
+
+        return stream(), SSE_HDR
+
+    def cb_create_blob():
+        uploaded_blobs.append(api.request.json)
+        return BLOB
+
+    def cb_finish():
+        import_prog["status"] = "success"
+        return blob_session
+
+    def cb_finish_blob():
+        import_prog["totals"]["discovered_files"] += 1
+        import_prog["totals"]["discovered_bytes"] += 1
+        import_prog["totals"]["success_files"] += 1
+        import_prog["totals"]["success_bytes"] += 1
+        import_prog["totals"]["processed_files"] += 1
+        import_prog["totals"]["processed_bytes"] += 1
+        blob_session.setdefault("last_seq_no", 1)
+        blob_session.setdefault("last_seq_no", "test_a.txt")
+        return BLOB
+
+    api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
+    api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
+    api.add_response(f"/xfer/blob-sessions/{BS_ID}", blob_session)
+    api.add_callback(f"/xfer/blob-sessions/{BS_ID}/finish", cb_finish, methods=["POST"])
+    api.add_callback("/xfer/blobs", cb_create_blob, methods=["POST"])
+    upload_resp = {"upload_url": f"{api.url}/uploads/{B_ID}"}
+    api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
+    api.add_response(f"/uploads/{B_ID}", method="PUT")
+    api.add_callback(f"/xfer/blobs/{B_ID}/finish", cb_finish_blob, methods=["POST"])
+    # run
+    cmd = f"import run --resume-local {I_ID}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert len(uploaded_blobs) == 1
+    assert uploaded_blobs[0]["path"] == "test_b.txt"
+    assert result.stdout == (
+        "ID 000000000000000000000003   success  20s\n"
+        "Storage s3://bucket\n"
+        "Project fw://group/Project\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered         2 files         2B\n"
+        "Processed          2 files         2B\n"
+        "Success            2 files         2B"
+    )
+
+
 # HELPERS
 
 

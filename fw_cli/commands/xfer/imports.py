@@ -8,6 +8,7 @@ import logging
 import math
 import re
 import time
+import traceback
 import typing as t
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -91,6 +92,41 @@ def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
     if value is not None and not re.match(r"^(0|[1-9][0-9]*)%?$", value):
         raise BadParameter("Invalid number/percent")
     return value
+
+
+def resume_local_import(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
+    """Resume a previously interrupted local upload."""
+    if ctx.resilient_parsing or not value:  # pragma: no cover
+        return value
+
+    imp = get_import(value)
+    if is_final(imp):
+        raise Error("Import is already completed")
+    if not (blob_session_id := imp.get("refs", {}).get("blob_session")):
+        raise Error("Cannot resume: non local import")
+    blob_session = get_state().fw.get(f"/xfer/blob-sessions/{blob_session_id}")
+    if not (local_path := blob_session.get("local_path")):
+        raise Error("Cannot resume: missing local path")
+    src_dir = Path(local_path).expanduser().resolve()
+    if not src_dir.is_dir():
+        raise Error("Cannot resume: no such directory: {src_dir}")
+    uploader = LocalFileUploader(imp, blob_session, src_dir)
+    uploader.start()
+
+    try:
+        get_(
+            imp["_id"],
+            tree=ctx.params.get("tree", False),
+            wait=True,
+            fail=True,
+            output=ctx.params.get("output", utils.OutputFormat.text),
+            local_uploader=uploader,
+        )
+    finally:
+        if uploader:
+            uploader.stop()
+            uploader.join()
+    raise Exit()
 
 
 project_opt: str = Option(
@@ -239,15 +275,21 @@ malware_scan_opt: bool | None = Option(
 tree_opt = Option(
     False,
     "--tree",
-    is_eager=True,
     help="Display last import items in a hierarchy",
+    is_eager=True,
 )
-
 wait_opt = Option(
     None,
     "--wait/--no-wait",
-    is_eager=True,
     help="Wait for the import to finish before exit",
+)
+resume_local_opt = Option(
+    None,
+    "--resume-local",
+    metavar="IMPORT",
+    help="Resume a previously interrupted local upload",
+    callback=resume_local_import,
+    is_eager=True,
 )
 
 
@@ -273,6 +315,7 @@ def run(  # noqa: PLR0913
     storage_override: t.Optional[str] = storage_override_opt,
     uid_scope: t.Optional[UIDScope] = uid_scope_opt,
     malware_scan: t.Optional[bool] = malware_scan_opt,
+    resume_local: t.Optional[str] = resume_local_opt,
     tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
@@ -286,11 +329,12 @@ def run(  # noqa: PLR0913
         --exclude 'path=~.DS_Store' \
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
     """
-    blob_session = None
+    blob_session = src_dir = None
     if Path(storage).is_dir():
+        src_dir = Path(storage).expanduser().resolve()
         wait = True
         project_id = utils.lookup_project_id(project)
-        payload = {"project_id": project_id}
+        payload = {"project_id": project_id, "local_path": str(src_dir)}
         blob_session = get_state().fw.post("/xfer/blob-sessions", json=payload)
 
     wait = True if wait is None else wait  # default wait on run
@@ -330,8 +374,7 @@ def run(  # noqa: PLR0913
     uploader = None
     if blob_session:
         wait = True
-        src_dir = Path(storage).expanduser().resolve()
-        uploader = LocalFileUploader(imp, src_dir)
+        uploader = LocalFileUploader(imp, blob_session, src_dir)
         uploader.start()
 
     try:
@@ -760,17 +803,28 @@ def show_import_progress(  # noqa: PLR0915
                 live.update(Group(*render(progress)), refresh=True)
                 if local_uploader:
                     local_uploader.raise_for_error()
-        except (UploaderError, KeyboardInterrupt) as exc:  # pragma: no cover
+                progress_stream.raise_for_error()
+        except KeyboardInterrupt as exc:  # pragma: no cover
             progress = next(progress_stream)
             if local_uploader and not is_final(progress):
                 is_ctrl_c = isinstance(exc, KeyboardInterrupt)
-                upload_interrupt = "Received CTRL+C" if is_ctrl_c else str(exc)
+                upload_interrupt = "Received CTRL+C" if is_ctrl_c else format_exc(exc)
                 get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
                 while not is_final(progress):  # pragma: no cover
                     time.sleep(1)
                     progress = next(progress_stream)
                     live.update(Group(*render(progress)), refresh=True)
             raise
+        except (Exception, ExceptionGroup) as exc:
+            if local_uploader:
+                resume_cmd = f"fw-beta import run --resume-local {import_id}"
+                cancel_cmd = f"fw-beta import cancel {import_id}"
+                raise Error(
+                    "Unexpected error happened during uploading files.\n"
+                    f"Reason: {format_exc(exc)}\n\n"
+                    f"Try to resume the import operation: {resume_cmd}\n"
+                    f"or cancel the remote operation: {cancel_cmd}"
+                )
         finally:
             live.update(Group(*render(progress)), refresh=True)
             progress_stream.join()
@@ -781,12 +835,6 @@ def show_import_progress(  # noqa: PLR0915
                 status_msg = progress.get("status_reason") or "Unknown error"
                 report_cmd = f"fw-beta import get {import_id} --report=csv"
                 raise Error(f"{status_msg}\n> {report_cmd}")
-            if local_uploader and local_uploader.exception and not is_ctrl_c:
-                raise Error(
-                    "Cancelled upload and the import operation. "
-                    f"Reason: {local_uploader.exception}.\n"
-                    f"Check the cli logs for details at '{get_state().app_dir}'."
-                )  # pragma: no cover
 
 
 def format_status(
@@ -991,22 +1039,32 @@ class ProgressStream(Thread):
         self.fw = get_state().fw
         self.url = f"/xfer/imports/{import_id}"
         self.running = False
+        self.exception = None
 
     def run(self) -> None:
         """Run progress streaming thread."""
         self.running = True
         url = f"{self.url}/progress2/sse?wait={self.wait}&tree={self.tree}"
-        with self.fw.stream("GET", url) as resp:
-            for event in resp.iter_events():
-                # TODO fix performance - capping items in xfer at 25 for now
-                # NOTE w/ 100, the progress display lagged 2x behind actual
-                # NOTE release new http client, try new chunksize or go jsonl
-                if event.type == "progress":
-                    prog = json.loads(event.data)
-                    self.prog.set_progress(prog)
-                if not self.running:  # pragma: no cover
-                    break
-            self.running = False
+        try:
+            with self.fw.stream("GET", url) as resp:
+                for event in resp.iter_events():
+                    # TODO fix performance - capping items in xfer at 25 for now
+                    # NOTE w/ 100, the progress display lagged 2x behind actual
+                    # NOTE release new http client, try new chunksize or go jsonl
+                    if event.type == "progress":
+                        prog = json.loads(event.data)
+                        self.prog.set_progress(prog)
+                    if not self.running:  # pragma: no cover
+                        break
+        except Exception as exc:
+            log.exception("Unexpected progress stream error")
+            self.exception = exc
+        self.running = False
+
+    def raise_for_error(self):
+        """Raise if an exception occurred."""
+        if self.exception:  # pragma: no cover
+            raise self.exception
 
     def join(self, timeout: t.Optional[float] = None) -> None:
         """Set the running flag to false and wait until the thread terminates."""
@@ -1080,12 +1138,11 @@ def rules_backward_compat(exc: ClientError, payload: dict) -> dict:
 class LocalFileUploader(Thread):
     """Local file uploader thread."""
 
-    def __init__(self, imp: AttrDict, source_dir: Path) -> None:
+    def __init__(self, imp: AttrDict, blob_session: AttrDict, source_dir: Path) -> None:
         """Initiate the local file uploader thread instance."""
         super().__init__(daemon=True)
         self.imp = imp
-        self.blob_session = None
-        self.blob_session_id = imp.refs.blob_session
+        self.blob_session = blob_session
         self.rules = [ImportRule(**rule) for rule in imp.rules]
         self.source_dir = source_dir
         self.running = False
@@ -1113,16 +1170,15 @@ class LocalFileUploader(Thread):
 
     async def _run(self):
         """Run the uploader main loop."""
-        url = f"/xfer/blob-sessions/{self.blob_session_id}"
-        self.blob_session = await get_state().fw.aget(url)
-
         async with asyncio.TaskGroup() as tg:
             tg.create_task(self._iter_files())
             tg.create_task(self._upload_files())
 
     async def _iter_files(self):
         """Iter files in the source directory."""
-        self.scanning, seq_no = True, 1
+        self.scanning = True
+        last_path = self.blob_session.get("last_abspath", "").split("/", maxsplit=3)[-1]
+        seq_no = self.blob_session.get("last_seq_no", 0)
         with create_storage_client(f"fs://{self.source_dir}") as client:
             iter_files = islice(client.ls(), self.imp.get("limit"))
             while file := await asyncio.to_thread(next, iter_files, DONE):
@@ -1131,9 +1187,18 @@ class LocalFileUploader(Thread):
                     await self.queue.put(file)
                     break
                 if self.match_rules(file):
+                    if last_path and file.path <= last_path:
+                        self.totals.inc(
+                            total_files=1,
+                            total_bytes=file.size,
+                            completed_files=1,
+                            completed_bytes=file.size,
+                            prev=False,
+                        )
+                        continue
+                    seq_no += 1
                     await self.queue.put((seq_no, file))
                     self.totals.inc(total_files=1, total_bytes=file.size)
-                    seq_no += 1
         self.scanning = False
 
     async def _upload_files(self):
@@ -1155,13 +1220,15 @@ class LocalFileUploader(Thread):
             await asyncio.wait(tasks)
             raise
 
-        await get_state().fw.apost(f"/xfer/blob-sessions/{self.blob_session_id}/finish")
+        await get_state().fw.apost(
+            f"/xfer/blob-sessions/{self.blob_session._id}/finish"
+        )
 
     async def _upload_file(self, seq_no, file):
         """Upload a single file."""
         fw = get_state().fw
         payload = {
-            "blob_session_id": self.blob_session_id,
+            "blob_session_id": self.blob_session._id,
             "path": file.path,
             "seq_no": seq_no,
         }
@@ -1245,7 +1312,7 @@ class LocalFileUploader(Thread):
     def raise_for_error(self):
         """Raise if an exception occurred."""
         if self.exception:  # pragma: no cover
-            raise UploaderError("Unexpected upload error") from self.exception
+            raise self.exception
 
     def stop(self):
         """Stop the uploader."""
@@ -1311,10 +1378,10 @@ class UploadTotals:
         """Return the remaining bytes to upload."""
         return self.total_bytes - self.completed_bytes
 
-    def inc(self, **kwargs):
+    def inc(self, *, prev: bool = True, **kwargs):
         """Increment the upload totals."""
-        delta_5s = timedelta(seconds=5)
-        if not self._prev or self._prev.timestamp - self.timestamp > delta_5s:
+        delta = timedelta(seconds=5)
+        if prev and (not self._prev or self._prev.timestamp - self.timestamp > delta):
             self._prev = deepcopy(self)
         self.timestamp = get_datetime()
         for k, v in kwargs.items():
@@ -1332,5 +1399,10 @@ class UploadTotals:
         return UploadTotalsDelta(self, other)
 
 
-class UploaderError(Exception):
-    """Unexpected error during the upload."""
+def format_exc(exc: BaseException) -> str:
+    """Return exception formatted as a string."""
+    if isinstance(exc, asyncio.CancelledError):
+        return str(exc)
+    if isinstance(exc, ExceptionGroup):
+        return "\n".join(format_exc(e) for e in exc.exceptions)
+    return "".join(traceback.format_exception_only(type(exc), exc)).strip()
