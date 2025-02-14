@@ -110,9 +110,9 @@ def test_docker_build(tmp_path, mocker):
             "--rm",
             "--pull",
             "--build-arg=test=test1",
-            "--platform",
-            "linux/arm64,darwin/amd64",
         ],
+        platform="linux/arm64,darwin/amd64",
+        provenance="false",
     )
     call = " ".join(run.call_args[0][0])
     assert call.startswith("docker build")
@@ -120,6 +120,7 @@ def test_docker_build(tmp_path, mocker):
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
     assert "--platform linux/arm64,darwin/amd64" in call
+    assert "--provenance false" in call
     assert call.endswith(str(tmp_path))
 
 
@@ -136,9 +137,9 @@ def test_podman_build(tmp_path, mocker):
             "--pull",
             "--no-cache",
             "--build-arg=test=test1",
-            "--platform",
-            "linux/arm64,darwin/amd64",
         ],
+        platform="linux/arm64,darwin/amd64",
+        provenance="false",
     )
     call = " ".join(run.call_args[0][0])
     assert call.startswith("podman build --format=docker")
@@ -148,6 +149,7 @@ def test_podman_build(tmp_path, mocker):
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
     assert "--platform linux/arm64,darwin/amd64" in call
+    assert "--provenance false" in call
     assert call.endswith(str(tmp_path))
 
 
