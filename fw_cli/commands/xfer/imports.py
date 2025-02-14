@@ -99,17 +99,17 @@ def resume_local_import(ctx: Context, value: t.Optional[str]) -> t.Optional[str]
     if ctx.resilient_parsing or not value:  # pragma: no cover
         return value
 
-    imp = get_import(value)
+    imp = get_import(value, join=["storage", "blob_session"])
+    err_prefix = "Cannot use --resume-local: import"
     if is_final(imp):
-        raise Error("Import is already completed")
-    if not (blob_session_id := imp.get("refs", {}).get("blob_session")):
-        raise Error("Cannot resume: non local import")
-    blob_session = get_state().fw.get(f"/xfer/blob-sessions/{blob_session_id}")
+        raise Error(f"{err_prefix} already terminated ({get_status(imp)})")
+    if not (blob_session := imp.get("blob_session")):
+        raise Error(f"{err_prefix} storage is not local ({imp.storage.url})")
     if not (local_path := blob_session.get("local_path")):
-        raise Error("Cannot resume: missing local path")
+        raise Error(f"{err_prefix} storage is not local ({imp.storage.url})")
     src_dir = Path(local_path).expanduser().resolve()
     if not src_dir.is_dir():
-        raise Error("Cannot resume: no such directory: {src_dir}")
+        raise Error(f"{err_prefix} local path is not a directory ({src_dir})")
     uploader = LocalFileUploader(imp, blob_session, src_dir)
     uploader.start()
 
@@ -499,7 +499,7 @@ def list_(
     fw-beta imports list --filter status=running
     """
     # TODO how to display after_id in text mode
-    params: dict = {"limit": limit, "join": ["project", "storage"]}
+    params: dict = {"limit": limit, "join": ["project", "storage", "blob_session"]}
     if filters:  # pragma: no cover
         params["filter"] = ",".join(validate_filters(filters))
     if after_id:  # pragma: no cover
@@ -770,10 +770,13 @@ def show_import_progress(  # noqa: PLR0915
     console: Console = None,
 ) -> None:
     """Display import progress and optionally wait and live-update until completion."""
-    imp = get_import(import_id, join=["project", "storage"])
+    imp = get_import(import_id, join=["project", "storage", "blob_session"])
     prj = imp.project
     dst = f"fw://{prj.parents.group}/{prj.label}"
-    src = imp.get("storage", {}).get("url", "-")
+    if local_uploader:
+        src = imp.get("blob_session", {}).get("local_path", "-")
+    else:
+        src = imp.get("storage", {}).get("url", "-")
 
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()
@@ -820,10 +823,10 @@ def show_import_progress(  # noqa: PLR0915
                 resume_cmd = f"fw-beta import run --resume-local {import_id}"
                 cancel_cmd = f"fw-beta import cancel {import_id}"
                 raise Error(
-                    "Unexpected error happened during uploading files.\n"
-                    f"Reason: {format_exc(exc)}\n\n"
-                    f"Try to resume the import operation: {resume_cmd}\n"
-                    f"or cancel the remote operation: {cancel_cmd}"
+                    "Exception while uploading files for local import:\n"
+                    f"{format_exc(exc)}\n\n"
+                    f"To resume the upload:\n> {resume_cmd}\n"
+                    f"To cancel the import:\n> {cancel_cmd}"
                 )
         finally:
             live.update(Group(*render(progress)), refresh=True)
@@ -1005,7 +1008,11 @@ def format_page(page: dict) -> t.Union[Text, Table]:
         if completed := imp.get("completed"):
             c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
         cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
-        cells.append(imp.get("storage", {}).get("url", "-"))
+        if imp.get("blob_session"):
+            src = imp.get("blob_session", {}).get("local_path", "-")
+        else:
+            src = imp.get("storage", {}).get("url", "-")
+        cells.append(src)
         prj = imp["project"]
         cells.append(f"fw://{prj['parents']['group']}/{prj['label']}")
         table.add_row(*cells)
