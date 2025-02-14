@@ -509,13 +509,17 @@ def test_import_list(cli, api, mocker):
     imp_2["_id"] = id_2 = f"{1:024d}"
     imp_2["status"] = "success"
     imp_2["completed"] = fw_utils.format_datetime(now - timedelta(seconds=10))
-    api.add_response("/xfer/imports", {"results": [imp_1, imp_2]})
+    imp_3 = imp_1.copy()
+    imp_3["_id"] = id_3 = f"{2:024d}"
+    imp_3["blob_session"] = BLOB_SESSION | {"local_path": "/tmp"}
+    api.add_response("/xfer/imports", {"results": [imp_1, imp_2, imp_3]})
     result = cli.run("imports list")
     assert result.exit_code == 0
     assert result.stdout == (
         f"{id_0}  Status   Elapsed  Completed  Source       Destination   \n"
         f"{id_1}  running  10s      -          s3://bucket  fw://grp/prj  \n"
         f"{id_2}  success  10s      10s ago    s3://bucket  fw://grp/prj  \n"
+        f"{id_3}  running  10s      -          /tmp         fw://grp/prj  \n"
     )
 
 
@@ -533,7 +537,7 @@ def test_import_list_filter(cli, api, mocker):
     assert params["filter"] == "status2==cancelling,status==canceling"
 
 
-def test_list_imports_empty(cli, api):
+def test_import_list_empty(cli, api):
     api.add_response("/xfer/imports", {"results": []})
     result = cli.run("imports list")
     assert result.exit_code == 0
@@ -707,19 +711,19 @@ def test_import_schedule_cancel_raises_w_invalid_op_type(cli, api):
     assert "Unexpected schedule operation type" in result.stderr
 
 
-@pytest.mark.timeout(3)
-def test_import_local_files(cli, api, tmp_path):
-    # prep file
-    src_dir = tmp_path / "src"
-    src_dir.mkdir()
-    file = src_dir / "test.txt"
-    file.write_text("test")
+@pytest.fixture
+def blob_api(api):
     # prep api
+    blob_session = copy.deepcopy(BLOB_SESSION)
     imp = copy.deepcopy(IMP)
-    imp["refs"]["blob_session"] = BS_ID
+    imp["refs"]["blob_session"] = blob_session["_id"]
+    imp["storage"] = copy.deepcopy(STORAGE)
+    imp["blob_session"] = blob_session
     import_prog = copy.deepcopy(PROG_0)
     import_prog["status"] = "running"
     import_prog["elapsed_time"] = 20
+
+    api.blob_session, api.imp, api.import_prog = blob_session, imp, import_prog
 
     def cb_imp():
         if api.request.method != "POST":
@@ -736,9 +740,9 @@ def test_import_local_files(cli, api, tmp_path):
 
         return stream(), SSE_HDR
 
-    def cb_finish():
+    def cb_finish_blob_ses():
         import_prog["status"] = "success"
-        return BLOB_SESSION
+        return blob_session
 
     def cb_finish_blob():
         import_prog["totals"]["discovered_files"] += 1
@@ -749,24 +753,44 @@ def test_import_local_files(cli, api, tmp_path):
         import_prog["totals"]["processed_bytes"] += 1
         return BLOB
 
+    api.cb_imp = cb_imp
+    api.cb_progress2 = cb_progress2
+    api.cb_finish_blob_ses = cb_finish_blob_ses
+    api.cb_finish_blob = cb_finish_blob
+
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
     api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
-    api.add_response("/xfer/blob-sessions", BLOB_SESSION, method="POST")
-    api.add_response(f"/xfer/blob-sessions/{BS_ID}", BLOB_SESSION)
-    api.add_callback(f"/xfer/blob-sessions/{BS_ID}/finish", cb_finish, methods=["POST"])
+    api.add_response("/xfer/blob-sessions", blob_session, method="POST")
+    api.add_response(f"/xfer/blob-sessions/{BS_ID}", blob_session)
+    api.add_callback(
+        f"/xfer/blob-sessions/{BS_ID}/finish",
+        cb_finish_blob_ses,
+        methods=["POST"],
+    )
     api.add_response("/xfer/blobs", BLOB, method="POST")
     upload_resp = {"upload_url": f"{api.url}/uploads/{B_ID}"}
     api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
     api.add_response(f"/uploads/{B_ID}", method="PUT")
     api.add_callback(f"/xfer/blobs/{B_ID}/finish", cb_finish_blob, methods=["POST"])
+    return api
+
+
+@pytest.mark.timeout(3)
+def test_import_local_files(cli, blob_api, tmp_path):
+    # prep file
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    file = src_dir / "test.txt"
+    file.write_text("test")
+    blob_api.blob_session["local_path"] = str(src_dir)
     # run
     cmd = f"import run -p{P_ID} -s{src_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
-        "Storage s3://bucket\n"
+        f"Storage {src_dir}\n"
         "Project fw://group/Project\n"
         "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
@@ -775,16 +799,99 @@ def test_import_local_files(cli, api, tmp_path):
         "Success             1 file         1B"
     )
     # run with filters
-    import_prog["totals"].update(PROG_0["totals"])
+    blob_api.import_prog["totals"].update(PROG_0["totals"])
     cmd = f"import run -p{P_ID} -s{src_dir} --include path=non-matching"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
-        "Storage s3://bucket\n"
+        f"Storage {src_dir}\n"
         "Project fw://group/Project\n"
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
+    )
+
+
+@pytest.mark.timeout(3)
+def test_import_local_files_resume(cli, blob_api, tmp_path):
+    blob_api.imp.pop("blob_session")
+    blob_api.import_prog["totals"] = {
+        "discovered_files": 1,
+        "discovered_bytes": 1,
+        "success_files": 1,
+        "success_bytes": 1,
+        "processed_files": 1,
+        "processed_bytes": 1,
+    }
+    blob_api.blob_session["last_seq_no"] = 1
+    blob_api.blob_session["last_abspath"] = "p/u/bs/test_a.txt"
+    uploaded_blobs = []
+
+    def cb_create_blob():
+        uploaded_blobs.append(blob_api.request.json["path"])
+        return BLOB
+
+    blob_api.add_callback("/xfer/blobs", cb_create_blob, methods=["POST"])
+
+    # prep file
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    file = src_dir / "test_a.txt"
+    file.write_text("test")
+    file = src_dir / "test_b.txt"
+    file.write_text("test")
+    # run - usage errors
+    cmd = f"import run --resume-local {I_ID}"
+    blob_api.imp["status"] = "success"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "already terminated" in result.stderr
+    blob_api.imp["status"] = "running"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "storage is not local" in result.stderr
+    blob_api.imp["blob_session"] = blob_api.blob_session
+    blob_api.imp["refs"]["blob_session"] = BS_ID
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "storage is not local" in result.stderr
+    blob_api.blob_session["local_path"] = "foobarbaz-nonexistent"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "local path is not a directory" in result.stderr
+    blob_api.blob_session["local_path"] = str(src_dir)
+    # run - fail
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    expected = (
+        r".*Exception while uploading files for local import:\n"
+        r".*500 INTERNAL SERVER ERROR.*\n\n"
+        f"To resume the upload:\n> fw-beta import run --resume-local {I_ID}\n"
+        f"To cancel the import:\n> fw-beta import cancel {I_ID}\n"
+    )
+    assert re.search(expected, result.stderr, re.M)
+    assert len(uploaded_blobs) == 1
+    assert uploaded_blobs[0] == "test_b.txt"
+    # run - success
+    blob_api.add_callback(
+        f"/xfer/blobs/{B_ID}/finish",
+        blob_api.cb_finish_blob,
+        methods=["POST"],
+    )
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert len(uploaded_blobs) == 2
+    assert uploaded_blobs[1] == "test_b.txt"
+    assert result.stdout == (
+        "ID 000000000000000000000003   success  20s\n"
+        f"Storage {src_dir}\n"
+        "Project fw://group/Project\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered         2 files         2B\n"
+        "Processed          2 files         2B\n"
+        "Success            2 files         2B"
     )
 
 
