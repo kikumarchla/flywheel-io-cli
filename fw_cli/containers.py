@@ -102,7 +102,7 @@ class ContainerClient(ABC):  # pragma: no cover
         path: str,
         tag: str,
         platform: str,
-        provenance: t.Optional[bool],
+        provenance: t.Optional[str],
         pass_thru: t.List[str],
     ):
         """Build container image.
@@ -125,7 +125,7 @@ class ContainerClient(ABC):  # pragma: no cover
         ## is resolved, this functionality can be removed.
         cmdline.extend(["--platform", platform])
         if provenance is not None:
-            cmdline.extend(["--provenance", str(provenance)])
+            cmdline.extend(["--provenance", provenance])
         cmdline.append(path)
         print(cmdline)
         run(cmdline)

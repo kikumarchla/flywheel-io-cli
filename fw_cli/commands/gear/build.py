@@ -54,6 +54,10 @@ def gear_build(  # noqa: PLR0913
     using `--` followed by the args. In this case, the `directory` argument
     must be passed explicitly (e.g. "." for the current directory).
 
+    By default, the following pass-through arguments will be included in the
+    build command: `--platfrom linux/amd64` and `--provenance False` unless
+    overridden by the user.
+
     Examples:
         `gear build`
             Build the gear in the current directory.
@@ -90,7 +94,16 @@ def gear_build(  # noqa: PLR0913
         platform = "linux/amd64"
     provenance = None
     if not (param_in_list(pass_thru, "--attest") or param_in_list(pass_thru, "--sbom")):
-        provenance = extract_and_remove_param(pass_thru, "--provenance") or False
+        provenance = extract_and_remove_param(pass_thru, "--provenance") or "false"
+
+    # Warn if platform is not linux/amd64
+    if "amd64" not in platform:
+        rprint(
+            yellow(
+                f"Building for platform {platform}. "
+                "Flywheel currently only supports amd64."
+            )
+        )
 
     # Build image
     rprint("Building container image")
