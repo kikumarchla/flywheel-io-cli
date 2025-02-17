@@ -116,7 +116,7 @@ class ContainerClient(ABC):  # pragma: no cover
         """
         cmdline = [*self.cmd(), "build"]
         if self.type_ == "podman":
-            cmdline.append("--format=docker")
+            cmdline.extend(["--format", "docker"])
         cmdline.extend(["-t", tag])
         if pass_thru:
             cmdline.extend([shlex.quote(str(a)) for a in pass_thru])
@@ -124,10 +124,9 @@ class ContainerClient(ABC):  # pragma: no cover
         ## current lack of support for OCI image indices (see FLYW-25244). Once this
         ## is resolved, this functionality can be removed.
         cmdline.extend(["--platform", platform])
-        if provenance is not None:
+        if self.type_ == "docker" and provenance is not None:
             cmdline.extend(["--provenance", provenance])
         cmdline.append(path)
-        print(cmdline)
         run(cmdline)
 
     def run(  # noqa: PLR0913

@@ -101,8 +101,22 @@ def test_gear_build_override_implicit_args(cli, mocker, tmp_path):
         "docker -D build -t test:0.1.1 --no-cache --build-arg=test=test_val"
         f" --sbom true --platform linux/arm64 {tmp_path}"
     )
-    print(" ".join(build_c[0][0]))
     assert " ".join(build_c[0][0]) == exp_build
+
+
+def test_gear_build_podman(cli, mocker, tmp_path):
+    (tmp_path / "Dockerfile").touch()
+    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    run = mocker.patch("fw_cli.containers.run")
+    manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
+    res = cli.run(f"-c podman gear build {tmp_path}")
+    assert res.exit_code == 0
+    build_c = run.call_args_list[0]
+    run_c = run.call_args_list[1]
+    exp_build = f"podman --log-level debug build --format docker -t test:0.1.1 --platform linux/amd64 {tmp_path}"
+    assert " ".join(build_c[0][0]) == exp_build
+    exp_run = "podman --log-level debug run --entrypoint=/bin/sh test:0.1.1 -c printenv"
+    assert " ".join(run_c[0][0]) == exp_run
 
 
 ######### Test update-env

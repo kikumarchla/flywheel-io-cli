@@ -66,8 +66,9 @@ pass-through arguments supplied by the user:
 
 * `--platform=linux/amd64` unless the user has already specified a platform
 in the pass-through arguments.
-* `--provenance=False` unless the user has specified that provenance should be True,
-or used any other attestation-related flags (`--attest`, `--sbom`).
+* `--provenance=False` unless the user has specified that provenance should be
+True or used any other attestation-related flags (`--attest`, `--sbom`). DOCKER ONLY
+* `--format=docker` PODMAN ONLY
 
 ## Gear environment
 

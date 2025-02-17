@@ -55,8 +55,9 @@ def gear_build(  # noqa: PLR0913
     must be passed explicitly (e.g. "." for the current directory).
 
     By default, the following pass-through arguments will be included in the
-    build command: `--platfrom linux/amd64` and `--provenance False` unless
-    overridden by the user.
+    build command: `--platfrom linux/amd64` and `--provenance False`
+    (docker only) unless overridden by the user. The argument `--format=docker`
+    will always be added to podman builds.
 
     Examples:
         `gear build`
