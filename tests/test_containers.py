@@ -142,7 +142,7 @@ def test_podman_build(tmp_path, mocker):
         provenance="false",
     )
     call = " ".join(run.call_args[0][0])
-    assert call.startswith("podman build --format=docker")
+    assert call.startswith("podman build --format docker")
     assert "--pull" in call
     assert "--rm" in call
     assert "--no-cache" in call
