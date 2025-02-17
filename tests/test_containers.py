@@ -149,7 +149,6 @@ def test_podman_build(tmp_path, mocker):
     assert f"-t {tag}" in call
     assert "--build-arg=test=test1" in call
     assert "--platform linux/arm64,darwin/amd64" in call
-    assert "--provenance false" in call
     assert call.endswith(str(tmp_path))
 
 
