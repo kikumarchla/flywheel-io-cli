@@ -784,13 +784,13 @@ pydantic = ">=2.1.1,<3.0.0"
 
 [[package]]
 name = "fw-storage"
-version = "3.7.2"
+version = "3.7.3"
 description = "Unified storage interface."
 optional = false
 python-versions = "<4.0,>=3.10"
 groups = ["main"]
 files = [
-    {file = "fw_storage-3.7.2-py3-none-any.whl", hash = "sha256:6b8334cb156d4af280869b8fa1defbb2733847ee3bd22807a66f70ed197cd257"},
+    {file = "fw_storage-3.7.3-py3-none-any.whl", hash = "sha256:fab9229e463cd824cc7680f330c93a0be4991a656acd2ed6a6482cc5c64c3763"},
 ]
 
 [package.dependencies]
