@@ -5,11 +5,12 @@ import logging
 import os
 import typing as t
 from contextlib import suppress
+from datetime import datetime
 from pathlib import Path
 
 import yaml
 from fw_client import FWClient
-from fw_utils import Cached, get_datetime
+from fw_utils import Cached
 from pydantic import BaseModel
 
 from . import ENV_PREFIX, __version__
@@ -135,7 +136,7 @@ class State:
         app_dir = os.getenv("FW_CLI_CONFIG_DIR", "~/.fw")
         self.app_dir = Path(app_dir).expanduser().resolve()
         self.config_file = self.app_dir / "config.yml"
-        timestamp = get_datetime().strftime("%Y%m%dT%H%M%S")
+        timestamp = datetime.now().strftime("%Y%m%dT%H%M%S")
         self.log_file = self.app_dir / f"logs/{timestamp}.{os.getpid()}.log"
         self.ssl_verify = validate_ssl_verify(self.ssl_verify)
         self.secure_config()
