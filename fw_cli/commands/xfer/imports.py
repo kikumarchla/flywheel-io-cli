@@ -1186,7 +1186,7 @@ class LocalFileUploader(Thread):
         self.scanning = True
         last_path = self.blob_session.get("last_abspath", "").split("/", maxsplit=3)[-1]
         seq_no = self.blob_session.get("last_seq_no", 0)
-        with create_storage_client(f"fs://{self.source_dir}") as client:
+        with create_storage_client(f"fs://{self.source_dir.as_posix()}") as client:
             iter_files = islice(client.ls(), self.imp.get("limit"))
             while file := await asyncio.to_thread(next, iter_files, DONE):
                 # TODO we will need to include these in the final import report
@@ -1236,7 +1236,7 @@ class LocalFileUploader(Thread):
         fw = get_state().fw
         payload = {
             "blob_session_id": self.blob_session._id,
-            "path": file.path,
+            "path": Path(file.path).as_posix(),
             "seq_no": seq_no,
         }
         is_multipart = file.size > TEN_MB
