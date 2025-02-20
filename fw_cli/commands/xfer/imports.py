@@ -776,7 +776,9 @@ def show_import_progress(  # noqa: PLR0915
     if local_uploader:
         src = imp.get("blob_session", {}).get("local_path", "-")
     else:
-        src = imp.get("storage", {}).get("url", "-")
+        src_url = imp.get("storage", {}).get("url", None)
+        config_override = imp.get("storage_override", {})
+        src = utils.get_storage_url(src_url, config_override)
 
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()

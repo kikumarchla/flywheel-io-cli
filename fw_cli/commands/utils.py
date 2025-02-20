@@ -99,8 +99,10 @@ def load_storage_override(type: str, data: str) -> dict:
     data_dict["type"] = type
     return data_dict
 
-def get_storage_dst(url: str|None, config_override: dict|None = None) -> str:
-    if not url:
+
+def get_storage_url(url: str | None, config_override: dict | None = None) -> str:
+    """Get correct storage url with override."""
+    if not url:  # pragma: no cover
         return "-"
     fw_storage.config.REQUIRE_CREDS = False
     type = url.split(":")[0]
