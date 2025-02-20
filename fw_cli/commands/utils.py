@@ -99,6 +99,19 @@ def load_storage_override(type: str, data: str) -> dict:
     data_dict["type"] = type
     return data_dict
 
+def get_storage_dst(url: str|None, config_override: dict|None = None) -> str:
+    if not url:
+        return "-"
+    fw_storage.config.REQUIRE_CREDS = False
+    type = url.split(":")[0]
+    cls = getattr(fw_storage.config, f"{type.upper()}Config")
+    cfg = cls.from_url(url)
+    if config_override:
+        cls = getattr(fw_storage.config, f"{type.upper()}ConfigOverride")
+        ovr = cls(**config_override)
+        cfg.apply_override(ovr)
+    return cfg.safe_url
+
 
 yaml.SafeDumper.add_representer(AttrDict, yaml.SafeDumper.represent_dict)
 
