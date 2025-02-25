@@ -559,6 +559,7 @@ def create_schedule(  # noqa: PLR0913
     start: t.Optional[str] = schedules.start_opt,
     end: t.Optional[str] = schedules.end_opt,
     output: utils.OutputFormat = utils.output_arg,
+    metadata: bool = metadata_opt,
 ) -> None:
     """Export data from a project via the connector service."""
     if not label:
@@ -583,6 +584,7 @@ def create_schedule(  # noqa: PLR0913
         fail_fast=fail_fast,
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
+        metadata=metadata,
     )
     operation["type"] = "export"
     schedules.create_schedule(cron, start, end, operation, output)
