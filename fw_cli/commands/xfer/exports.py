@@ -229,6 +229,12 @@ storage_override_opt: t.Optional[str] = Option(
     help=r"Override default storage config \[inline YAML]",
 )
 
+metadata_opt: bool = Option(
+    False,
+    "--metadata",
+    show_default=False,
+    help="Include metadata in the export",
+)
 
 # COMMANDS
 
@@ -253,6 +259,7 @@ def get_export_payload(  # noqa: PLR0913
     fail_fast: t.Optional[str],
     ignore_conflicts: bool,
     storage_override: t.Optional[str],
+    metadata: bool,
 ) -> dict:
     """Return export creation payload from CLI args w/ project lookup."""
     if limit is not None and limit <= 0:
@@ -281,8 +288,11 @@ def get_export_payload(  # noqa: PLR0913
         "path": path,
         "unzip": unzip,
         "unzip_path": unzip_path,
+        "metadata": metadata,
     }
     rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
+    for rule in rule_dicts:
+        rule["metadata"] = metadata
     rule_dicts.insert(0, first_rule)
     export_payload = ExportCreate(
         label=label,
@@ -322,6 +332,7 @@ def run(  # noqa: PLR0913
     storage_override: t.Optional[str] = storage_override_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
+    metadata: bool = metadata_opt,
 ) -> None:
     r"""Export data from a project via the connector service.
 
@@ -352,6 +363,7 @@ def run(  # noqa: PLR0913
         fail_fast=fail_fast,
         ignore_conflicts=ignore_conflicts,
         storage_override=storage_override,
+        metadata=metadata,
     )
     wait = True if wait is None else wait  # default wait on run
     exp = get_state().fw.post("/xfer/exports", json=export_payload)

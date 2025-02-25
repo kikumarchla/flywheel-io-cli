@@ -144,6 +144,22 @@ def test_run_export_json(cli, api):
     assert_like(EXP, json.loads(result.stdout))
 
 
+def test_export_metadata(cli, api):
+    result = cli.run(
+        EXPORT_CMD
+        + " --no-wait --metadata --metadata --include sub=~a --rule 'level: subject'"
+    )
+    assert result.exit_code == 0
+    include = ["subject.label=~a"]
+    expected = export_post(
+        rules=[
+            {"include": include, "metadata": True},
+            {"level": "subject", "metadata": True},
+        ]
+    )
+    assert_like(expected, api.request_map["POST /xfer/exports"].json)
+
+
 def test_export_with_include_exclude(cli, api):
     result = cli.run(f"{EXPORT_CMD} --include sub=~a --include ses=b --exclude acq!=c")
     assert result.exit_code == 0
