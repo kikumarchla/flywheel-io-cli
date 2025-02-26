@@ -167,7 +167,7 @@ metadata_opt: bool = Option(
     False,
     "--metadata",
     show_default=False,
-        help="Export .metadata.json files alongside the data",
+    help="Export .metadata.json files alongside the data",
 )
 
 rules_opt: t.List[str] = Option(
@@ -291,8 +291,6 @@ def get_export_payload(  # noqa: PLR0913
         "metadata": metadata,
     }
     rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
-    for rule in rule_dicts:
-        rule["metadata"] = metadata
     rule_dicts.insert(0, first_rule)
     export_payload = ExportCreate(
         label=label,

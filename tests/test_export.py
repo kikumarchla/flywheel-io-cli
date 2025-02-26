@@ -147,7 +147,7 @@ def test_run_export_json(cli, api):
 def test_export_metadata(cli, api):
     result = cli.run(
         EXPORT_CMD
-        + " --no-wait --metadata --metadata --include sub=~a --rule 'level: subject'"
+        + " --no-wait --metadata --include sub=~a --rule 'level:subject, metadata:True', --rule 'level:project,metadata: False'"
     )
     assert result.exit_code == 0
     include = ["subject.label=~a"]
@@ -155,6 +155,7 @@ def test_export_metadata(cli, api):
         rules=[
             {"include": include, "metadata": True},
             {"level": "subject", "metadata": True},
+            {"level": "project", "metadata": False},
         ]
     )
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
