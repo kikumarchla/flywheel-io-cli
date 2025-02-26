@@ -163,6 +163,13 @@ unzip_path_opt: UnzipPath = Option(
     help=f"Unzip member naming  [{s.cyan('original')}|underscore|basename]",
 )
 
+metadata_opt: bool = Option(
+    False,
+    "--metadata",
+    show_default=False,
+    help="Export .metadata.json files alongside the data",
+)
+
 rules_opt: t.List[str] = Option(
     [],
     "-r",
@@ -229,7 +236,6 @@ storage_override_opt: t.Optional[str] = Option(
     help=r"Override default storage config \[inline YAML]",
 )
 
-
 # COMMANDS
 
 
@@ -245,6 +251,7 @@ def get_export_payload(  # noqa: PLR0913
     path: t.Optional[str],
     unzip: bool,
     unzip_path: UnzipPath,
+    metadata: bool,
     rules: t.List[str],
     overwrite_existing: Overwrite,
     delete_extra: bool,
@@ -281,6 +288,7 @@ def get_export_payload(  # noqa: PLR0913
         "path": path,
         "unzip": unzip,
         "unzip_path": unzip_path,
+        "metadata": metadata,
     }
     rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
     rule_dicts.insert(0, first_rule)
@@ -312,6 +320,7 @@ def run(  # noqa: PLR0913
     path: t.Optional[str] = path_opt,
     unzip: bool = unzip_opt,
     unzip_path: UnzipPath = unzip_path_opt,
+    metadata: bool = metadata_opt,
     rules: t.List[str] = rules_opt,
     overwrite_existing: Overwrite = overwrite_existing_opt,
     delete_extra: bool = delete_extra_opt,
@@ -344,6 +353,7 @@ def run(  # noqa: PLR0913
         path=path,
         unzip=unzip,
         unzip_path=unzip_path,
+        metadata=metadata,
         rules=rules,
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
@@ -535,6 +545,7 @@ def create_schedule(  # noqa: PLR0913
     path: t.Optional[str] = path_opt,
     unzip: bool = unzip_opt,
     unzip_path: UnzipPath = unzip_path_opt,
+    metadata: bool = metadata_opt,
     rules: t.List[str] = rules_opt,
     overwrite_existing: Overwrite = overwrite_existing_opt,
     delete_extra: bool = delete_extra_opt,
@@ -563,6 +574,7 @@ def create_schedule(  # noqa: PLR0913
         path=path,
         unzip=unzip,
         unzip_path=unzip_path,
+        metadata=metadata,
         rules=rules,
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
