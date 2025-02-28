@@ -25,36 +25,28 @@ endif
 CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_WHEEL_VER    := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
-CLI_WHEEL        := dist/fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
+CLI_WHEEL_NAME   := fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
+CLI_WHEEL        := dist/$(CLI_WHEEL_NAME)
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
 INSTALL_SCRIPT   := install.sh
 
 ifeq ($(PLATFORM),linux-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
-PIP_PLATFORM     := --platform manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
-PIP_BINARY       := --only-binary=:all:
+PLATFORM_WHEEL   := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
 else ifeq ($(PLATFORM),linux-aarch64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
-PIP_PLATFORM     := --platform manylinux_2_17_aarch64
-PIP_BINARY       := --only-binary=:all:
-else ifeq ($(PLATFORM),linux-x86_64-musl)
-PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*unknown-linux-musl-lto-full
-PIP_PLATFORM     := --platform musllinux_1_2_x86_64 --platform musllinux_1_1_x86_64
-PIP_BINARY       :=
+PLATFORM_WHEEL   := manylinux_2_17_aarch64
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PIP_PLATFORM     := --platform macosx_12_0_x86_64
-PIP_BINARY       := --only-binary=:all:
+PLATFORM_WHEEL   := macosx_12_0_x86_64
 else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
-PIP_PLATFORM     := --platform macosx_12_0_arm64
-PIP_BINARY       := --only-binary=:all:
+PLATFORM_WHEEL   := macosx_12_0_arm64
 else ifeq ($(PLATFORM),windows-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
-PIP_PLATFORM     := --platform win_amd64
+PLATFORM_WHEEL   := win_amd64
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
 INSTALL_SCRIPT   := install.ps1
-PIP_BINARY       := --only-binary=:all:
 endif
 PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-" -f 1)
 CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
@@ -65,12 +57,12 @@ ifdef GITHUB_TOKEN
 GITHUB_HEADERS := 'authorization:bearer $(GITHUB_TOKEN)'
 endif
 
-all: linux-x86_64 linux-x86_64-musl linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
+all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
 	make dist
-linux-x86_64 linux-aarch64 linux-x86_64-musl darwin-x86_64 darwin-arm64 windows-x86_64:
+linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64:
 	PLATFORM=$@ make build
 
-build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER)  ## Build python and cli for PLATFORM
+build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER) $(WHEEL_ARCHIVE)  ## Build python and cli for PLATFORM
 
 dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	cd dist; \
@@ -111,9 +103,9 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 	poetry run pip install --upgrade pip
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
-		$(PIP_PLATFORM) \
-		$(PIP_BINARY) \
+		--platform=$(PLATFORM_WHEEL) \
 		--python-version=$(PYTHON_VERSION) \
+		--only-binary=:all: \
 		--requirement=$(BUILD_DIR)/requirements-$(PLATFORM).txt
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
@@ -125,6 +117,10 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 $(CLI_INSTALLER): $(CLI_WHEEL)
 	cp $(INSTALL_SCRIPT) dist && cd dist; \
 	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT);
+
+$(WHEEL_ARCHIVE): $(CLI_WHEEL)
+	cp requirements.txt dist
+	tar czf $(WHEEL_ARCHIVE) -C dist requirements.txt $(CLI_WHEEL_NAME)
 
 $(CLI_WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml
