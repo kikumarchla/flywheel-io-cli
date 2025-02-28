@@ -43,9 +43,9 @@ def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
 class UnzipPath(enum.StrEnum):
     """Unzip member naming strategies."""
 
-    original = "original"
-    underscore = "underscore"
     basename = "basename"
+    underscore = "underscore"
+    original = "original"
 
 
 class Overwrite(enum.StrEnum):
@@ -160,7 +160,7 @@ unzip_path_opt: UnzipPath = Option(
     "--unzip-path",
     metavar="TYPE",
     show_default=False,
-    help=f"Unzip member naming  [{s.cyan('basename')}|original|underscore]",
+    help=f"Unzip member naming  [{s.cyan('basename')}|underscore|original]",
 )
 
 metadata_opt: bool = Option(
