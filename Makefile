@@ -31,21 +31,30 @@ INSTALL_SCRIPT   := install.sh
 
 ifeq ($(PLATFORM),linux-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
-PLATFORM_WHEEL   := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
+PIP_PLATFORM     := --platform manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
+PIP_BINARY       := --only-binary=:all:
 else ifeq ($(PLATFORM),linux-aarch64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
-PLATFORM_WHEEL   := manylinux_2_17_aarch64
+PIP_PLATFORM     := --platform manylinux_2_17_aarch64
+PIP_BINARY       := --only-binary=:all:
+else ifeq ($(PLATFORM),linux-x86_64-musl)
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*unknown-linux-musl-lto-full
+PIP_PLATFORM     := --platform musllinux_1_2_x86_64 --platform musllinux_1_1_x86_64
+PIP_BINARY       :=
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL   := macosx_12_0_x86_64
+PIP_PLATFORM     := --platform macosx_12_0_x86_64
+PIP_BINARY       := --only-binary=:all:
 else ifeq ($(PLATFORM),darwin-arm64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-apple-darwin-pgo%2Blto
-PLATFORM_WHEEL   := macosx_12_0_arm64
+PIP_PLATFORM     := --platform macosx_12_0_arm64
+PIP_BINARY       := --only-binary=:all:
 else ifeq ($(PLATFORM),windows-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-pc-windows-msvc-pgo
-PLATFORM_WHEEL   := win_amd64
+PIP_PLATFORM     := --platform win_amd64
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/Lib/site-packages
 INSTALL_SCRIPT   := install.ps1
+PIP_BINARY       := --only-binary=:all:
 endif
 PLATFORM_SYSTEM  := $(shell PLATFORM=$(PLATFORM) echo $${PLATFORM^} | cut -d "-" -f 1)
 CLI_INSTALLER    := dist/$(INSTALL_SCRIPT)
@@ -56,9 +65,9 @@ ifdef GITHUB_TOKEN
 GITHUB_HEADERS := 'authorization:bearer $(GITHUB_TOKEN)'
 endif
 
-all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
+all: linux-x86_64 linux-x86_64-musl linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
 	make dist
-linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64:
+linux-x86_64 linux-aarch64 linux-x86_64-musl darwin-x86_64 darwin-arm64 windows-x86_64:
 	PLATFORM=$@ make build
 
 build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER)  ## Build python and cli for PLATFORM
@@ -102,9 +111,9 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 	poetry run pip install --upgrade pip
 	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
-		--platform=$(PLATFORM_WHEEL) \
+		$(PIP_PLATFORM) \
+		$(PIP_BINARY) \
 		--python-version=$(PYTHON_VERSION) \
-		--only-binary=:all: \
 		--requirement=$(BUILD_DIR)/requirements-$(PLATFORM).txt
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
