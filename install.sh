@@ -71,7 +71,6 @@ download() {(
         log "Using cached $ARC_SHA"
     else
         log "Downloading $ARC_SHA"
-        echo "$ARC_SHA"
         rm -f $ARC_SHA
         COLUMNS=80 exec_fail "$DL_CMD $DIST/$ARC_SHA"
     fi
@@ -79,7 +78,7 @@ download() {(
         log "Using cached $ARC"
     else
         log "Downloading $ARC"
-        rm -f /$ARC
+        rm -f $ARC
         COLUMNS=80 exec_fail "$DL_CMD $DIST/$ARC"
     fi
     log "Verifying $ARC_SHA"
