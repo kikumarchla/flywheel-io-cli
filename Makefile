@@ -27,7 +27,7 @@ CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_WHEEL_VER    := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
 CLI_WHEEL_NAME   := fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
 CLI_WHEEL        := dist/$(CLI_WHEEL_NAME)
-WHEEL_ARCHIVE    := dist/fw_cli-$(CLI_WHEEL_VER)-wheel.tar.gz
+WHEEL_ARCHIVE    := dist/fw_cli-$(CLI_VERSION)-wheel.tar.gz
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
 INSTALL_SCRIPT   := install.sh
 
@@ -108,8 +108,6 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 		--python-version=$(PYTHON_VERSION) \
 		--only-binary=:all: \
 		--requirement=$(BUILD_DIR)/requirements-$(PLATFORM).txt
-	cp requirements.txt $(CLI_BUILD_DIR)
-	cp $(CLI_WHEEL) $(CLI_BUILD_DIR)
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
