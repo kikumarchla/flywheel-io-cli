@@ -71,14 +71,14 @@ download() {(
         log "Using cached $ARC_SHA"
     else
         log "Downloading $ARC_SHA"
-        rm -f $ARC_SHA
+        rm -f "$ARC_SHA"
         COLUMNS=80 exec_fail "$DL_CMD $DIST/$ARC_SHA"
     fi
     if checksum "$ARC_SHA"; then
         log "Using cached $ARC"
     else
         log "Downloading $ARC"
-        rm -f $ARC
+        rm -f "$ARC"
         COLUMNS=80 exec_fail "$DL_CMD $DIST/$ARC"
     fi
     log "Verifying $ARC_SHA"
@@ -137,7 +137,7 @@ test -t 1 || ERROR=ERROR && ERROR="\033[1;31mERROR\033[0m"
 log() { printf >&2 "$INFO %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
-checksum() { cmdout=$($SHA_CMD -c "$@" 2>&1); }
+checksum() { $SHA_CMD -c "$@" >/dev/null 2>&1; }
 exec_fail() {
     if ! $1; then
         exit 1
