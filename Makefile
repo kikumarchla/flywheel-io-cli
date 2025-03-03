@@ -108,6 +108,8 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 		--python-version=$(PYTHON_VERSION) \
 		--only-binary=:all: \
 		--requirement=$(BUILD_DIR)/requirements-$(PLATFORM).txt
+	cp requirements.txt $(CLI_BUILD_DIR)
+	cp $(CLI_WHEEL) $(CLI_BUILD_DIR)
 	cd $(CLI_BUILD_SUBDIR); \
 		find . -type d \( -name test -o -name tests -o -name __pycache__ \) | xargs rm -rf; \
 		python$(PYTHON_MINOR) -m compileall -bqj0 . 2>&1 | grep -v WmDefault.py || :; \
