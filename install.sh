@@ -1,9 +1,7 @@
 #!/bin/sh
 test -z "$TRACE" || set -x
-# shellcheck disable=SC3040
-(set -o pipefail 2> /dev/null) && set -o pipefail
 
-CLI_VERSION=${1:-latest}
+CLI_VERSION=${FW_CLI_VERSION:-latest}
 CMD=fw-beta
 USAGE="Usage:
   curl https://storage.googleapis.com/flywheel-dist/fw-cli/$CLI_VERSION/install.sh | bash
@@ -12,13 +10,13 @@ Download and install Flywheel CLI beta to \$FW_CLI_INSTALL_DIR [default: ~/.fw]
 The '$CMD' command is added to the \$PATH via the current user's shell profile.
 Optionally pass the python executable to the script with  -s -- latest <python-executabe>
 "
-SHA_CMD=$(which shasum > /dev/null 2>&1 && echo "shasum -a256" || echo sha256sum)
-DEPS="sh grep tar ${SHA_CMD%% *}"
+SHA_CMD=$(which shasum >/dev/null 2>&1 && echo "shasum -a256" || echo sha256sum)
+DEPS="grep tar ${SHA_CMD%% *}"
 DIST=${FW_CLI_DIST:-"https://storage.googleapis.com/flywheel-dist/fw-cli"}
 DIR=${FW_CLI_INSTALL_DIR:-"$HOME/.fw"}
 DIST_DIR=$DIR/dist
 INST_DIR=$DIR/inst
-PYTHON=$2
+PYTHON_BIN=${FW_CLI_PYTHON_BIN:-}
 
 main() {
     echo "$*" | grep -Eqvx "help|-h|--help" || { echo "$USAGE"; exit; }
@@ -29,7 +27,7 @@ main() {
     else
         MUSL=""
     fi
-    if [ -n "$MUSL" ] && [ -z "$PYTHON" ]; then
+    if [ -n "$MUSL" ] && [ -z "$PYTHON_BIN" ]; then
         die "musl detected, please provide a Python executable"
     fi
     echo "$PLATFORM" | grep -Eqx "linux-(x86_64|aarch64)|darwin-(x86_64|arm64)" \
@@ -37,28 +35,6 @@ main() {
     for DEP in $DEPS; do
         which "$DEP" >/dev/null || die "Missing required bin: $DEP"
     done
-
-    log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
-    trap cleanup INT EXIT
-    rm -rf "$INST_DIR"
-    mkdir -p "$DIST_DIR" "$INST_DIR"
-    cd "$DIR" || die "Cannot cd into $DIR"
-    if [ -n "$MUSL" ]; then
-        download "fw-cli-$CLI_VERSION-wheel.tar.gz"
-        WHL=$(find "$INST_DIR" -name "*.whl")
-        $PYTHON -m pip install "$WHL"
-        $PYTHON -m pip install -r "$INST_DIR/requirements.txt"
-    else
-        download "fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
-        PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
-        download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
-    fi
-    create_bin
-    test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
-}
-
-download() {(
-    cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
     if which curl > /dev/null 2>&1; then
         DL_CMD="curl -#fLSO"
     elif which wget > /dev/null 2>&1; then
@@ -67,33 +43,56 @@ download() {(
         die "Could not find curl or wget"
     fi
 
+    log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
+    trap cleanup INT EXIT
+    rm -rf "$INST_DIR"
+    exec_fail "mkdir -p $DIST_DIR $INST_DIR"
+    cd "$DIR" || die "Cannot cd into $DIR"
+    if [ -n "$MUSL" ]; then
+        exec_fail "download fw_cli-$CLI_VERSION-wheel.tar.gz"
+        WHL=$(find "$INST_DIR" -name "*.whl")
+        exec_fail "$PYTHON_BIN -m pip install -r $INST_DIR/requirements.txt"
+        exec_fail "$PYTHON_BIN -m pip install $WHL"
+    else
+        exec_fail "download fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
+        PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
+        exec_fail "download python-$PYTHON_VERSION-$PLATFORM.tar.gz"
+    fi
+    create_bin
+    test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
+}
+
+download() {(
+    cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
+
     ARC=$1
     ARC_SHA=$1.sha256
     if test -s "$ARC_SHA" && test -n "${CI_COMMIT_SHA:-}"; then
         log "Using cached $ARC_SHA"
     else
         log "Downloading $ARC_SHA"
-        echo "$DIST/$ARC_SHA"
-        COLUMNS=80 exec_w_output "$DL_CMD $DIST/$ARC_SHA"
+        echo "$ARC_SHA"
+        rm -f $ARC_SHA
+        COLUMNS=80 exec_fail "$DL_CMD $DIST/$ARC_SHA"
     fi
     if checksum "$ARC_SHA"; then
         log "Using cached $ARC"
     else
         log "Downloading $ARC"
-        echo "$DIST/$ARC"
-        COLUMNS=80 exec_wo_output "$DL_CMD $DIST/$ARC"
+        rm -f /$ARC
+        COLUMNS=80 exec_fail "$DL_CMD $DIST/$ARC"
     fi
     log "Verifying $ARC_SHA"
     checksum "$ARC_SHA"
     log "Extracting $ARC"
-    tar xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
+    exec_fail "tar xzf $DIST_DIR/$ARC -C $INST_DIR"
 )}
 
 create_bin() {
     log "Creating executable in $DIR/$CMD"
     touch "$CMD"
     chmod +x "$CMD"
-    PYTHON_CMD=${PYTHON:-"\"\$FW_CLI_INSTALL_DIR/run/bin/python3\""}
+    PYTHON_CMD=${PYTHON_BIN:-"\"\$FW_CLI_INSTALL_DIR/run/bin/python3\""}
     cat >"$CMD" <<'EOF'
 #!/bin/sh
 test -z "$TRACE" || set -x
@@ -129,7 +128,7 @@ cleanup() {
         log "Installation complete"
     else
         err "Installation failed"
-        rm -rf "$INST_DIR"
+        #rm -rf "$INST_DIR"
     fi
     exit "$EXIT_CODE"
 }
@@ -140,16 +139,9 @@ log() { printf >&2 "$INFO %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
 checksum() { cmdout=$($SHA_CMD -c "$@" 2>&1); }
-exec_w_output() {
+exec_fail() {
     if ! $1; then
         exit 1
-    fi
-}
-exec_wo_output() {
-    cmdout=$($1 2>&1)
-    # shellcheck disable=SC2181
-    if [ $? -ne 0 ]; then
-        die "$cmdout"
     fi
 }
 
