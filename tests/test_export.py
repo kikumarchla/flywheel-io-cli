@@ -395,7 +395,7 @@ def export_post(**kwargs):
     )
     root_tmpl.setdefault("path", path)
     root_tmpl.setdefault("unzip", False)
-    root_tmpl.setdefault("unzip_path", "original")
+    root_tmpl.setdefault("unzip_path", "basename")
     kwargs.setdefault("overwrite_existing", "auto")
     kwargs.setdefault("delete_extra", False)
     return kwargs
