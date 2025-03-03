@@ -27,6 +27,7 @@ CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_WHEEL_VER    := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
 CLI_WHEEL_NAME   := fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
 CLI_WHEEL        := dist/$(CLI_WHEEL_NAME)
+WHEEL_ARCHIVE    := dist/fw_cli-$(CLI_WHEEL_VER)-wheel.tar.gz
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
 INSTALL_SCRIPT   := install.sh
 
@@ -121,6 +122,9 @@ $(CLI_INSTALLER): $(CLI_WHEEL)
 $(WHEEL_ARCHIVE): $(CLI_WHEEL)
 	cp requirements.txt dist
 	tar czf $(WHEEL_ARCHIVE) -C dist requirements.txt $(CLI_WHEEL_NAME)
+	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
+	$$SHA_CMD $(WHEEL_ARCHIVE) >$(WHEEL_ARCHIVE).sha256; \
+
 
 $(CLI_WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml
