@@ -104,6 +104,7 @@ update_profile() {
         log "Skipping profile update (unsupported shell)"
         return
     fi
+    PATH_UPDATE="export PATH=\"$DIR:\$PATH\""
     if grep -qx "$PATH_UPDATE" "$PROFILE" 2>/dev/null; then
         log "Skipping profile update (already updated)"
         return
