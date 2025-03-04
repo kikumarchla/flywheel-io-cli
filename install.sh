@@ -56,34 +56,33 @@ main() {
 
 download() {(
     cd "$DIST_DIR" || die "Cannot cd into $DIST_DIR"
-    ARC=$1
-    ARC_SHA=$1.sha256
-    if [ -s "$ARC_SHA" ] && [ -n "${CI_COMMIT_SHA:-}" ]; then
-        log "Using cached $ARC_SHA"
+    ARCHIVE=$1
+    CHECKSUM=$1.sha256
+    if [ -s "$CHECKSUM" ] && [ -n "${CI_COMMIT_SHA:-}" ]; then
+        log "Using cached $CHECKSUM"
     else
-        log "Downloading $ARC_SHA"
-        rm -f "$ARC_SHA"
-        $DOWNLOAD_CMD "$DIST/$ARC_SHA"
+        log "Downloading $CHECKSUM"
+        rm -f "$CHECKSUM"
+        $DOWNLOAD_CMD "$DIST/$CHECKSUM"
     fi
-    if checksum "$ARC_SHA"; then
-        log "Using cached $ARC"
+    if checksum "$CHECKSUM"; then
+        log "Using cached $ARCHIVE"
     else
-        log "Downloading $ARC"
-        rm -f "$ARC"
-        $DOWNLOAD_CMD "$DIST/$ARC"
+        log "Downloading $ARCHIVE"
+        rm -f "$ARCHIVE"
+        $DOWNLOAD_CMD "$DIST/$ARCHIVE"
     fi
-    log "Verifying $ARC_SHA"
-    checksum "$ARC_SHA"
-    log "Extracting $ARC"
-    tar xzf "$DIST_DIR/$ARC" -C "$INST_DIR"
+    log "Verifying $CHECKSUM"
+    checksum "$CHECKSUM"
+    log "Extracting $ARCHIVE"
+    tar xzf "$DIST_DIR/$ARCHIVE" -C "$INST_DIR"
 )}
 
 create_bin() {
     log "Creating executable in $DIR/$CMD"
     touch "$CMD"
     chmod u+x "$CMD"
-    PYTHON_CMD=${PYTHON_BIN:-"\"\$FW_CLI_INSTALL_DIR/run/bin/python3\""}
-    sed "s|\$PYTHON_CMD|$PYTHON_CMD|" >"$CMD" <<'EOF'
+    sed "s|\$PYTHON_BIN|${PYTHON_BIN:-$DIR/run/bin/python3}|" >"$CMD" <<'EOF'
 #!/bin/sh
 test -z "${TRACE:-}" || set -x
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -91,7 +90,7 @@ if [ -d "$DIR/inst" ]; then
     rm -rf "$DIR/run"
     mv "$DIR/inst" "$DIR/run"
 fi
-FW_CLI_INSTALL_DIR="$DIR" exec $PYTHON_CMD -Im fw_cli.main "$@"
+FW_CLI_INSTALL_DIR="$DIR" exec "$PYTHON_BIN" -Im fw_cli.main "$@"
 EOF
 }
 
