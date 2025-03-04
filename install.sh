@@ -22,14 +22,14 @@ main() {
     PLATFORM=$(uname -sm | tr "[:upper:]" "[:lower:]" | tr " " "-")
     echo "$PLATFORM" | grep -Eqx "linux-(x86_64|aarch64)|darwin-(x86_64|arm64)" \
         || die "Unsupported platform: $PLATFORM"
-    MUSL=$(echo "$PLATFORM" | grep -vq linux || ldd /bin/ls | grep -o musl)
+    MUSL=$(echo "$PLATFORM" | grep -vq linux || ldd /bin/ls | grep -o musl || :)
     if [ -n "$MUSL" ] && [ -z "$PYTHON_BIN" ]; then
         has python3 || die "Missing required dependency: python3 (musl libc)"
         PYTHON_BIN=$(which python3)
     fi
-    DOWNLOAD_CMD=$(has curl && echo "curl -#fLSO" || echo "wget -q")
+    DOWNLOAD_CMD=$(has wget && echo "wget -q" || echo "curl -#fLSO")
     SHASUM_CMD=$(has shasum && echo "shasum -a256" || echo sha256sum)
-    SHASUM_CMD="$SHASUM_CMD $($SHASUM_CMD --help 2>&1 | grep -- --status || printf %s -s)"
+    SHASUM_CMD="$SHASUM_CMD $($SHASUM_CMD --help 2>&1 | grep -o -- --status || printf %s -s)"
     for DEP in grep sed tar "${DOWNLOAD_CMD%% *}" "${SHASUM_CMD%% *}"; do
         has "$DEP" || die "Missing required dependency: $DEP"
     done
