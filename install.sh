@@ -39,7 +39,7 @@ main() {
     mkdir -p "$DIST_DIR" "$INST_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
     if [ -n "$PYTHON_BIN" ]; then
-        download "fw_cli-$CLI_VERSION-wheel.tar.gz"
+        download "fw-cli-$CLI_VERSION-wheel.tar.gz"
         test -d "$DIR/venv" || "$PYTHON_BIN" -m venv "$DIR/venv"
         PYTHON_BIN=$DIR/venv/bin/python
         $PYTHON_BIN -m pip install -qU pip setuptools wheel
