@@ -27,7 +27,8 @@ CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
 WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
-WHEEL            := dist/fw_cli-$(WHEEL_VER)-py3-none-any.whl
+WHEEL_NAME       := fw_cli-$(WHEEL_VER)-py3-none-any.whl
+WHEEL            := dist/$(WHEEL_NAME)
 WHEEL_ARCHIVE    := dist/fw-cli-$(CLI_VERSION)-wheel.tar.gz
 
 ifeq ($(PLATFORM),linux-x86_64)
@@ -120,7 +121,7 @@ $(CLI_INSTALLER): $(WHEEL)
 
 $(WHEEL_ARCHIVE): $(WHEEL)
 	cp requirements.txt dist
-	tar czf $(WHEEL_ARCHIVE) -C dist requirements.txt fw_cli-*-py3-none-any.whl
+	tar czf $(WHEEL_ARCHIVE) -C dist requirements.txt $(WHEEL_NAME)
 	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
 	$$SHA_CMD $(WHEEL_ARCHIVE) >$(WHEEL_ARCHIVE).sha256
 

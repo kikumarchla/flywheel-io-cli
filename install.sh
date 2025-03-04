@@ -44,7 +44,7 @@ main() {
         PYTHON_BIN=$DIR/venv/bin/python
         $PYTHON_BIN -m pip install -qU pip setuptools wheel
         $PYTHON_BIN -m pip install -qr"$INST_DIR/requirements.txt"
-        $PYTHON_BIN -m pip install -q "$(find "$INST_DIR" -name "*.whl")"
+        $PYTHON_BIN -m pip install -q"$INST_DIR"/fw_cli*.whl
     else
         download "fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
