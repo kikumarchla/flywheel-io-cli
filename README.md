@@ -5,33 +5,39 @@ Flywheel command line interface for managing data and site configuration.
 ## Installation
 
 ```bash
-curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | bash
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | sh
 ```
 
 ## Usage
 
-Most commands require authentication - log in to your site first:
-
 ```bash
+# Most commands require authentication - log in to your site first:
 fw-beta login
-```
 
-Use `--help` to explore the available commands and options:
-
-```bash
+# Use `--help` to explore the available commands and options:
 fw-beta --help
 ```
 
 ## Development
 
-Once cloned, install the project using `poetry` and enable `pre-commit`:
-
 ```bash
+git clone git@gitlab.com:flywheel-io/tools/app/cli.git
+cd cli
 poetry install
-pre-commit install
+poetry run fw-beta --help
 ```
 
-The `fw-beta` command is available if you enter a `poetry shell`.
+## Building
+
+```bash
+docker build . -tflywheel/cli
+```
+
+## Linting
+
+```bash
+pre-commit run -a
+```
 
 ## Docs
 
