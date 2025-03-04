@@ -27,7 +27,7 @@ main() {
         has python3 || die "Missing required dependency: python3 (musl libc)"
         PYTHON_BIN=$(which python3)
     fi
-    DOWNLOAD_CMD=$(has wget && echo "wget -q" || echo "curl -#fLSO")
+    DOWNLOAD_CMD=$(has wget && echo "wget -q" || echo "curl -fLSsO")
     SHASUM_CMD=$(has shasum && echo "shasum -a256" || echo sha256sum)
     SHASUM_CMD="$SHASUM_CMD $($SHASUM_CMD --help 2>&1 | grep -o -- --status || printf %s -s)"
     for DEP in grep sed tar "${DOWNLOAD_CMD%% *}" "${SHASUM_CMD%% *}"; do
@@ -44,7 +44,7 @@ main() {
         PYTHON_BIN=$DIR/venv/bin/python
         $PYTHON_BIN -m pip install -qU pip setuptools wheel
         $PYTHON_BIN -m pip install -qr"$INST_DIR/requirements.txt"
-        $PYTHON_BIN -m pip install -q"$INST_DIR"/fw_cli*.whl
+        $PYTHON_BIN -m pip install -q "$INST_DIR"/fw_cli*.whl
     else
         download "fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
@@ -131,5 +131,6 @@ log() { printf >&2 "$INFO %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
 checksum() { $SHASUM_CMD -c "$@" >/dev/null 2>&1; }
+
 
 main "$@"
