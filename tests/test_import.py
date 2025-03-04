@@ -320,6 +320,9 @@ def test_run_import_with_invalid_yaml(cli, api, import_post):
 
 
 def test_get_import_text(cli, api):
+    imp = copy.deepcopy(IMP)
+    imp["storage_url"] = "s3://test"
+    api.add_response(IMP_URL, imp)
     prog = copy.deepcopy(PROG_1)
     prog["totals"].update(
         {
@@ -338,7 +341,7 @@ def test_get_import_text(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "ID 000000000000000000000003   running  10s - processing ...\n"
-        "Storage s3://bucket\n"
+        "Storage s3://test\n"
         "Project fw://group/Project\n"
         "Discovered         4 files        20B\n"
         "Processed          2 files        10B\n"
