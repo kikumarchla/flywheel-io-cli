@@ -22,12 +22,14 @@ COMMIT      := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD)
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
 CLI_VERSION := $(subst main,latest,$(BRANCH))
 endif
+INSTALL_SCRIPT   := install.sh
 CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
-CLI_WHEEL_VER    := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
-CLI_WHEEL        := dist/fw_cli-$(CLI_WHEEL_VER)-py3-none-any.whl
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
-INSTALL_SCRIPT   := install.sh
+WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
+WHEEL_NAME       := fw_cli-$(WHEEL_VER)-py3-none-any.whl
+WHEEL            := dist/$(WHEEL_NAME)
+WHEEL_ARCHIVE    := dist/fw-cli-$(CLI_VERSION)-wheel.tar.gz
 
 ifeq ($(PLATFORM),linux-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
@@ -61,7 +63,7 @@ all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Cr
 linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64:
 	PLATFORM=$@ make build
 
-build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER)  ## Build python and cli for PLATFORM
+build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER) $(WHEEL_ARCHIVE)  ## Build python and cli for PLATFORM
 
 dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	cd dist; \
@@ -71,7 +73,7 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	done
 
 clean:  ## Delete all files generated via make
-	rm -rf build cache dist install
+	rm -rf $(BUILD_DIR) $(CACHE_DIR) dist install
 
 help:  ## Show this help and exit
 	@printf "Usage: make TARGET\n\n"
@@ -96,11 +98,11 @@ $(PYTHON_ARCHIVE):
 	rm -rf $(PYTHON_BUILD_DIR)/python/install/share
 	tar czf $(PYTHON_ARCHIVE) -C $(PYTHON_BUILD_DIR)/python/install .
 
-$(CLI_ARCHIVE): $(CLI_WHEEL)
+$(CLI_ARCHIVE): $(WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
 	sed 's/\(\s*and\s*\)\?platform_system == "$(PLATFORM_SYSTEM)"//g' requirements.txt > $(BUILD_DIR)/requirements-$(PLATFORM).txt
 	poetry run pip install --upgrade pip
-	poetry run pip install $(PIP_INSTALL_ARGS) $(CLI_WHEEL)
+	poetry run pip install $(PIP_INSTALL_ARGS) $(WHEEL)
 	poetry run pip install $(PIP_INSTALL_ARGS) \
 		--platform=$(PLATFORM_WHEEL) \
 		--python-version=$(PYTHON_VERSION) \
@@ -113,11 +115,17 @@ $(CLI_ARCHIVE): $(CLI_WHEEL)
 	cp PYTHON_VERSION $(CLI_BUILD_DIR)/PYTHON_VERSION
 	tar czf $(CLI_ARCHIVE) -C $(CLI_BUILD_DIR) .
 
-$(CLI_INSTALLER): $(CLI_WHEEL)
+$(CLI_INSTALLER): $(WHEEL)
 	cp $(INSTALL_SCRIPT) dist && cd dist; \
-	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT);
+	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT)
 
-$(CLI_WHEEL):
+$(WHEEL_ARCHIVE): $(WHEEL)
+	cp requirements.txt dist
+	tar czf $(WHEEL_ARCHIVE) -C dist requirements.txt $(WHEEL_NAME)
+	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
+	$$SHA_CMD $(WHEEL_ARCHIVE) >$(WHEEL_ARCHIVE).sha256
+
+$(WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml
 	poetry build --format wheel
 	mv pyproject.toml.bkp pyproject.toml
