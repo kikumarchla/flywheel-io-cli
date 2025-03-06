@@ -70,6 +70,13 @@ in the pass-through arguments.
 True or used any other attestation-related flags (`--attest`, `--sbom`). DOCKER ONLY
 * `--format=docker` PODMAN ONLY
 
+!!! info "Containerd"
+
+    OCI Image Indices are most likely to be the default build option when using the
+    [containerd](https://docs.docker.com/desktop/features/containerd/) image store
+    in Docker. This is the default image store in clean installs of Docker after
+    version 4.34.
+
 ## Gear environment
 
 In Flywheel, the environment variables specified in the Dockerfile are _overridden_ by
