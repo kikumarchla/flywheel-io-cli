@@ -8,6 +8,8 @@ variables:
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: true
+  CI_DEBUG_TRACE: "true"
+
 
 test:python:3.11:
   extends: .test:python
