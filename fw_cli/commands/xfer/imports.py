@@ -773,10 +773,12 @@ def show_import_progress(  # noqa: PLR0915
     imp = get_import(import_id, join=["project", "storage", "blob_session"])
     prj = imp.project
     dst = f"fw://{prj.parents.group}/{prj.label}"
-    if local_uploader:
-        src = imp.get("blob_session", {}).get("local_path", "-")
-    else:
-        src = imp.get("storage", {}).get("url", "-")
+    src = imp.get("storage_url", None)
+    if not src:
+        if local_uploader:
+            src = imp.get("blob_session", {}).get("local_path", "-")
+        else:
+            src = imp.get("storage", {}).get("url", "-")
 
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()

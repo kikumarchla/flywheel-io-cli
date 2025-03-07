@@ -660,7 +660,7 @@ def show_export_progress(
     """Display and or wait progress of an export."""
     exp = get_export(export_id, join=["project", "storage"])
     src = f"fw://{exp.project.parents.group}/{exp.project.label}"
-    dst = exp.get("storage", {}).get("url", "-")
+    dst = exp.get("storage_url", None) or exp.get("storage", {}).get("url", "-")
 
     def get_progress():
         return get_state().fw.get(f"/xfer/exports/{export_id}/progress2")

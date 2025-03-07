@@ -206,6 +206,23 @@ def test_export_get(cli):
     )
 
 
+def test_export_get_with_storage_url(cli, api):
+    exp = copy.deepcopy(EXP)
+    exp["storage_url"] = "s3://test"
+    api.add_response(f"/xfer/exports/{E_ID}", exp)
+    result = cli.run(f"export get {E_ID}")
+    assert result.exit_code == 0
+    assert result.stdout.strip() == (
+        "Export 000000000000000000000003   running  10s\n"
+        "Project fw://grp/prj\n"
+        "Storage s3://test\n"
+        "Discovered         10 files        20B\n"
+        "Processed           6 files        10B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B"
+    )
+
+
 def test_export_get_with_stage(cli, api):
     progress = copy.deepcopy(PROGRESS)
     progress["stage"] = "processing_items"
