@@ -9,7 +9,6 @@ variables:
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: true
 
-
 test:python:3.11:
   extends: .test:python
   variables:
