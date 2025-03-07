@@ -344,6 +344,12 @@ def get_gear_by_id(id_: str, fw: FWClient):
     }
 
 
+def get_gear_doc_by_id(id_: str, fw: FWClient):
+    """Get the full GearDocument by id."""
+    res = fw.get(f"/api/gears/{id_}")
+    return dict(res)
+
+
 def gears_dict(names: t.List[str], ids: t.List[str], fw: FWClient, **kwargs) -> t.Dict:
     """Create a list of gear dictionaries from names or ids.
 
