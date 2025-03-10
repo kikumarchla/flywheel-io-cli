@@ -46,6 +46,12 @@ def batch_run(
     """Run a batch job with the specified gear and container."""
     state = get_state()
 
+    if container_path and container_id:
+        raise Error("Provide either a container path or id, not both.")
+
+    if not container_path and not container_id:
+        raise Error("Provide either a container path or id.")
+
     path = container_path if container_path else f"id:{container_id}"
     node = lookup(path)  # Lookup handles errors
     targets = get_target_list(node, state.fw)
