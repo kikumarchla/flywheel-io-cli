@@ -43,16 +43,22 @@ def batch_run(
         help="List of container paths or IDs. Paths must be in the format 'fw://<group>/<project>/<subject>/<session>/<acquisition>'.",
     ),
     modify_config: bool = Option(
-        False, "-m", "--modify-config", help="Modify gear configuration before running."
+        False,
+        "-m",
+        "--modify-config",
+        help="Modify gear configuration before running. [default: False]",
     ),
     optional_policy: OptionalInputPolicy = Option(
         "ignored",
         "-o",
         "--optional-input-policy",
-        help="Policy for handling optional input files.",
+        help="Policy for handling optional input files. [default: 'ignored']",
     ),
     yes: bool = Option(
-        False, "-y", "--yes", help="Automatically answer yes to all prompts."
+        False,
+        "-y",
+        "--yes",
+        help="Automatically answer yes to all prompts. [default: False]",
     ),
 ) -> None:
     # ruff: noqa: PLR0913 (too many args)
@@ -68,12 +74,10 @@ def batch_run(
     manifest = Manifest(get_gear_doc_by_id(gear_id, state.fw)["gear"])
     config = Config.default_config_from_manifest(manifest)
 
-    has_input, optional_inputs = False, False
+    has_input = False
     for input_ in manifest.inputs.values():
         if input_["base"] == "file":
             has_input = True
-            if input_["optional"]:
-                optional_inputs = True
 
     def finder(c):
         return lookup(c) if c.startswith("fw") else get_container_by_id(c, state.fw)
@@ -86,19 +90,6 @@ def batch_run(
     ]
     if not targets:
         raise Error(f"No target acquisitions found for {containers}")
-
-    if optional_inputs:
-        if not yes and not optional_policy:
-            optional_policy = prompt(
-                "Optional input policy: [ignored, flexible, required]",
-                default=OptionalInputPolicy.IGNORED,
-            )
-        try:
-            optional_policy = OptionalInputPolicy(optional_policy)
-        except ValueError:
-            raise Error(
-                f"Optional input policy must be one of {', '.join([p.value for p in OptionalInputPolicy])}"
-            )
 
     if (
         not yes
