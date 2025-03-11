@@ -7,6 +7,34 @@ from fw_cli.commands.job.batch_run import SimpleNode, get_target_list
 from fw_cli.commands.utils import Node
 from fw_cli.exceptions import Error
 
+EXAMPLE_GEAR = {
+    "gear": {
+        "name": "gear_name",
+        "version": "1.0.0",
+        "config": {
+            "debug": {
+                "default": False,
+                "description": "Log debug messages",
+                "type": "boolean",
+            }
+        },
+        "inputs": {
+            "file": {
+                "base": "file",
+                "description": "Input file",
+                "type": "file",
+                "optional": False,
+            },
+            "file2": {
+                "base": "file",
+                "description": "Input file",
+                "type": "file",
+                "optional": True,
+            },
+        },
+    }
+}
+
 
 @pytest.fixture
 def fw_client(mocker):
@@ -36,33 +64,7 @@ def get_gears_by_filter(mocker):
 @pytest.fixture
 def get_gear_doc_by_id(mocker):
     m = mocker.patch("fw_cli.commands.job.batch_run.get_gear_doc_by_id")
-    m.return_value = {
-        "gear": {
-            "name": "gear_name",
-            "version": "1.0.0",
-            "config": {
-                "debug": {
-                    "default": False,
-                    "description": "Log debug messages",
-                    "type": "boolean",
-                }
-            },
-            "inputs": {
-                "file": {
-                    "base": "file",
-                    "description": "Input file",
-                    "type": "file",
-                    "optional": False,
-                },
-                "file2": {
-                    "base": "file",
-                    "description": "Input file",
-                    "type": "file",
-                    "optional": True,
-                },
-            },
-        }
-    }
+    m.return_value = EXAMPLE_GEAR
 
 
 @pytest.fixture
@@ -117,6 +119,14 @@ def test_no_target_acquisitions(mocks, cli, mocker):
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/nothing")
     assert result.exit_code != 0
     assert "No target acquisitions found" in result.stderr
+
+
+def test_invalid_path(mocks, cli, mocker):
+    m = mocker.patch("fw_cli.commands.job.batch_run.get_container_by_id")
+    m.return_value = {}
+    result = cli.run("job batch_run gear_name 1.0.0 fakecontainerid123")
+    assert result.exit_code != 0
+    assert "Invalid container" in result.stderr
 
 
 def test_gear_not_found(mocks, cli, mocker):
@@ -262,3 +272,13 @@ def test_get_target_list_with_input_acq_container(fw_client):
         {"id": "12345", "type": "acquisition"}
     ]
     assert not fw_client.get.called
+
+
+def test_get_gear_doc_by_id(mocker, get_gears_by_filter, lookup, api, cli):
+    mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
+    api.add_response(
+        url="/api/gears/gear_id", body=EXAMPLE_GEAR, status=200, method="GET"
+    )
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/nothing")
+    assert "No target acquisitions found" in result.stderr
+    assert "GET /api/gears/gear_id" in api.request_log

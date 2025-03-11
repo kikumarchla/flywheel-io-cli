@@ -110,9 +110,13 @@ def batch_run(
             has_input = True
 
     def finder(c):
-        return lookup(c) if c.startswith("fw") else get_container_by_id(c, state.fw)
+        x = lookup(c) if c.startswith("fw") else get_container_by_id(c, state.fw)
+        try:
+            return SimpleNode(x)
+        except (TypeError, KeyError):
+            raise Error(f"Invalid container {c}")
 
-    nodes = [SimpleNode(finder(container)) for container in containers]
+    nodes = [finder(container) for container in containers]
     targets = [
         target
         for node in nodes
