@@ -1,7 +1,16 @@
-import pytest
+import json
 
+import pytest
+from fw_client import FWClient
+
+from fw_cli.commands.job.batch_run import SimpleNode, get_target_list
 from fw_cli.commands.utils import Node
 from fw_cli.exceptions import Error
+
+
+@pytest.fixture
+def fw_client(mocker):
+    return mocker.MagicMock(spec=FWClient)
 
 
 @pytest.fixture
@@ -10,6 +19,12 @@ def lookup(mocker):
     m.return_value = Node(
         {"_id": "12345", "node_type": "session", "label": "test_session"}
     )
+
+
+@pytest.fixture
+def get_container_by_id(mocker):
+    m = mocker.patch("fw_cli.commands.job.batch_run.get_container_by_id")
+    m.return_value = {"_id": "container_id", "container_type": "session"}
 
 
 @pytest.fixture
@@ -31,6 +46,20 @@ def get_gear_doc_by_id(mocker):
                     "description": "Log debug messages",
                     "type": "boolean",
                 }
+            },
+            "inputs": {
+                "file": {
+                    "base": "file",
+                    "description": "Input file",
+                    "type": "file",
+                    "optional": False,
+                },
+                "file2": {
+                    "base": "file",
+                    "description": "Input file",
+                    "type": "file",
+                    "optional": True,
+                },
             },
         }
     }
@@ -62,49 +91,57 @@ def get_acqs(api):
 
 @pytest.fixture
 def mocks(
-    lookup, get_gears_by_filter, get_gear_doc_by_id, create_batch, run_batch, get_acqs
+    lookup,
+    get_gears_by_filter,
+    get_gear_doc_by_id,
+    create_batch,
+    run_batch,
+    get_acqs,
+    get_container_by_id,
 ):
     pass
 
 
-def test_batch_run(mocks, cli, mocker):
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container")
-    mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=True)
+def test_batch_run(mocks, cli):
+    result = cli.run(
+        "job batch_run gear_name 1.0.0 fw://path/to/container containerid123"
+    )
     assert result.exit_code == 0
     assert "Jobs to be queued: 1" in result.stdout
     assert "Containers skipped due to ambiguous file inputs: 1" in result.stdout
-    assert "Batch run started with ID 7890" in result.stdout
+    assert "Batch run started with ID: 7890" in result.stdout
 
 
 def test_no_target_acquisitions(mocks, cli, mocker):
     mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container -y")
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/nothing")
     assert result.exit_code != 0
     assert "No target acquisitions found" in result.stderr
 
 
 def test_gear_not_found(mocks, cli, mocker):
     mocker.patch("fw_cli.commands.job.batch_run.get_gears_by_filter", return_value=[])
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container -y")
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
     assert result.exit_code != 0
     assert "Gear gear_name:1.0.0 not found." in result.stderr
 
 
-def test_modify_gear_config(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch_run.confirm", side_effect=[True, True])
+def test_modify_gear_config(mocks, api, cli, mocker):
     mock_prompt = mocker.patch(
         "fw_cli.commands.job.batch_run.prompt", return_value=True
     )
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container -m")
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -m")
     assert result.exit_code == 0
-    assert "Batch run started with ID 7890" in result.stdout
+    assert "Batch run started with ID: 7890" in result.stdout
     assert mock_prompt.called
     assert mock_prompt.call_args_list[0][0][0] == "New value for 'debug'"
+    assert '{"debug": true}' in json.dumps(api.requests)
+    assert '{"debug": false}' not in json.dumps(api.requests)
 
 
 def test_abandon_batch_run(mocks, cli, mocker):
     mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=False)
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container")
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
     assert result.exit_code != 0
     assert "Abandoned batch run. Exiting." in result.stderr
 
@@ -113,46 +150,33 @@ def test_error_handling(mocks, cli, mocker):
     mocker.patch(
         "fw_cli.commands.job.batch_run.get_target_list", side_effect=Error("Test error")
     )
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container -y")
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -y")
     assert result.exit_code != 0
     assert "Test error" in result.stderr
 
 
-def test_no_modify_gear_config(mocks, cli, mocker):
+def test_no_modify_gear_config(mocks, api, cli, mocker):
+    mock_prompt = mocker.patch(
+        "fw_cli.commands.job.batch_run.prompt", return_value=True
+    )
     mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=False)
-    result = cli.run(
-        "job batch_run -n gear_name -v 1.0.0 --path /path/to/container -m -y"
-    )
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -m -y")
     assert result.exit_code == 0
-    assert "Batch run started with ID 7890" in result.stdout
+    assert not mock_prompt.called
+    assert "Batch run started with ID: 7890" in result.stdout
+    assert '{"debug": true}' not in json.dumps(api.requests)
+    assert '{"debug": false}' in json.dumps(api.requests)
 
 
-def test_both_container_path_and_id_provided(cli):
-    result = cli.run(
-        "job batch_run -n gear_name -v 1.0.0 -p /path/to/container -c container_id -y"
-    )
+def test_missing_argument(cli):
+    result = cli.run("job batch_run gear_name 1.0.0 -y")
+    assert "Missing argument 'CONTAINERS...'" in result.stderr
     assert result.exit_code != 0
-    assert "Provide either a container path or id, not both." in result.stderr
-
-
-def test_neither_container_path_nor_id_provided(cli):
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 -y")
-    assert result.exit_code != 0
-    assert "Provide either a container path or id" in result.stderr
-
-
-def test_decline_modify_gear_config(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=False)
-    result = cli.run(
-        "job batch_run -n gear_name -v 1.0.0 --path /path/to/container -m -y"
-    )
-    assert result.exit_code == 0
-    assert "Batch run started with ID 7890" in result.stdout
 
 
 def test_decline_run_batch_job(mocks, cli, mocker):
     mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=False)
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container")
+    result = cli.run("job batch_run gear_name 1.0.0 /path/to/container")
     assert result.exit_code != 0
     assert "Abandoned batch run. Exiting." in result.stderr
 
@@ -162,6 +186,79 @@ def test_multiple_gears_found(mocks, cli, mocker):
         "fw_cli.commands.job.batch_run.get_gears_by_filter",
         return_value=[{"id": "gear_id1"}, {"id": "gear_id2"}],
     )
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container -y")
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
     assert result.exit_code != 0
     assert "Gear gear_name:1.0.0 not found." in result.stderr
+
+
+def test_fake_optional_input_policy(mocks, cli):
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -o fake")
+    assert result.exit_code != 0
+    assert "'fake' is not one of 'ignored', 'flexible', 'required'" in result.stderr
+
+
+def test_default_optional_input_policy(mocks, api, cli):
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
+    assert result.exit_code == 0
+    assert "Jobs to be queued: 1" in result.stdout
+    assert "Containers skipped due to ambiguous file inputs: 1" in result.stdout
+    assert "Batch run started with ID: 7890" in result.stdout
+    assert '"optional_input_policy": "ignored"' in json.dumps(api.requests)
+
+
+def test_nondefault_optional_input_policy(mocks, api, cli):
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -o flexible")
+    assert result.exit_code == 0
+    assert "Jobs to be queued: 1" in result.stdout
+    assert "Containers skipped due to ambiguous file inputs: 1" in result.stdout
+    assert "Batch run started with ID: 7890" in result.stdout
+    assert '"optional_input_policy": "flexible"' in json.dumps(api.requests)
+
+
+def test_no_input_files(mocks, api, cli):
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
+    assert result.exit_code == 0
+    assert "Jobs to be queued: 1" in result.stdout
+    assert "Containers skipped due to ambiguous file inputs: 1" in result.stdout
+    assert "Batch run started with ID: 7890" in result.stdout
+
+
+def test_get_target_list_no_input(fw_client):
+    fw_client.get.return_value = [{"_id": "12345", "container_type": "session"}]
+    node = SimpleNode({"_id": "12345", "container_type": "subject"})
+    assert get_target_list(node, fw_client, False) == [
+        {"id": "12345", "type": "session"}
+    ]
+
+
+def test_get_target_list_with_input(fw_client):
+    fw_client.get.return_value = [{"_id": "12345", "container_type": "acquisition"}]
+    node = SimpleNode({"_id": "12345", "container_type": "subject"})
+    assert get_target_list(node, fw_client, True) == [
+        {"id": "12345", "type": "acquisition"}
+    ]
+
+
+def test_get_target_list_no_input_acq_container(fw_client):
+    node = SimpleNode({"_id": "12345", "container_type": "acquisition"})
+    with pytest.raises(Error) as e:
+        get_target_list(node, fw_client, False)
+    assert "Cannot batch run on an acquisition without a gear input" in str(e.value)
+
+
+def test_get_target_list_no_input_ses_container(fw_client):
+    fw_client.get.return_value = [{"_id": "12345", "container_type": "session"}]
+    node = SimpleNode({"_id": "12345", "container_type": "session"})
+    assert get_target_list(node, fw_client, False) == [
+        {"id": "12345", "type": "session"}
+    ]
+    assert not fw_client.get.called
+
+
+def test_get_target_list_with_input_acq_container(fw_client):
+    fw_client.get.return_value = [{"_id": "12345", "container_type": "acquisition"}]
+    node = SimpleNode({"_id": "12345", "container_type": "acquisition"})
+    assert get_target_list(node, fw_client, True) == [
+        {"id": "12345", "type": "acquisition"}
+    ]
+    assert not fw_client.get.called

@@ -139,7 +139,7 @@ def get_target_list(
 
     if has_input:
         if node.type == "acquisition":
-            res = [{"type": "acquisition", "id": node.id}]
+            return [{"type": "acquisition", "id": node.id}]
         res = fw.get("/api/acquisitions", params=params)
         type_ = "acquisition"
     else:
@@ -150,6 +150,6 @@ def get_target_list(
         res = fw.get("/api/sessions", params=params)
         type_ = "session"
     target_list = []
-    for acq in res:
-        target_list.append({"type": type_, "id": acq._id})
+    for cont in res:
+        target_list.append({"type": type_, "id": cont["_id"]})
     return target_list
