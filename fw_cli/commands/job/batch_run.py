@@ -62,7 +62,37 @@ def batch_run(
     ),
 ) -> None:
     # ruff: noqa: PLR0913 (too many args)
-    """Run a batch job with the specified gear and container."""
+    """Run a batch job with the specified gear and container.
+
+    This command runs a batch job, executing a gear across multiple containers
+    simultaneously.
+
+    By default, the gear’s configuration values remain unchanged. However, you can use
+    the `-m/--modify-config` option to modify them. When this option is used, you will be
+    prompted to adjust each configuration value before execution.
+
+    The `optional-input-policy` option determines how optional input files are handled
+    during the batch run:
+
+    - `ignored` (default): The gear runs without an optional input file.
+    - `flexible`: The gear runs and populates the optional input if a matching file is
+      found.
+    - `required`: The gear only runs in containers where a matching file is found for
+      the optional input.
+
+    Examples:
+        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container1 fw://container2`
+            Run a batch job with the specified gear and containers.
+
+        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container -m`
+            Modify the gear configuration before running.
+
+        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container -o flexible`
+            Handle optional input files flexibly.
+
+        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container -y`
+            Automatically answer yes to all prompts.
+    """
     state = get_state()
 
     gear_list = get_gears_by_filter(
