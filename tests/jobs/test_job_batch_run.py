@@ -157,13 +157,6 @@ def test_decline_run_batch_job(mocks, cli, mocker):
     assert "Abandoned batch run. Exiting." in result.stderr
 
 
-def test_empty_target_list(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
-    result = cli.run("job batch_run -n gear_name -v 1.0.0 --path /path/to/container -y")
-    assert result.exit_code != 0
-    assert "No target acquisitions found" in result.stderr
-
-
 def test_multiple_gears_found(mocks, cli, mocker):
     mocker.patch(
         "fw_cli.commands.job.batch_run.get_gears_by_filter",

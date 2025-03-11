@@ -279,6 +279,11 @@ def write_run_sh(
             fp.write(f"{prefix}{line} \\\n")
 
 
+def get_container_by_id(container_id: str, fw: FWClient) -> dict:
+    """Get a container by id."""
+    return fw.get(f"/api/containers/{container_id}")
+
+
 def parse_gear_name_or_id(
     names_or_ids: t.List[str],
 ) -> t.Tuple[t.List[str], t.List[str]]:
