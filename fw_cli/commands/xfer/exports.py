@@ -784,8 +784,10 @@ def format_page(page: dict) -> t.Union[Text, Table]:
         if completed:
             c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
         cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
-        prj, storage = exp.get("project"), exp.get("storage")
+        prj = exp.get("project")
         cells.append(f"fw://{prj['parents']['group']}/{prj['label']}" if prj else "-")
-        cells.append(storage["url"] if storage else "-")
+        # TODO drop compat after 3 umbrella minors (now = 20.2)
+        dst = exp.get("storage_url") or exp.get("storage", {}).get("url", "-")
+        cells.append(dst)
         table.add_row(*cells)
     return table
