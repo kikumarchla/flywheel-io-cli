@@ -772,13 +772,12 @@ def show_import_progress(  # noqa: PLR0915
     """Display import progress and optionally wait and live-update until completion."""
     imp = get_import(import_id, join=["project", "storage", "blob_session"])
     prj = imp.project
-    src = imp.get("storage_url")
     dst = f"fw://{prj.parents.group}/{prj.label}"
+    src = imp.get("storage_url")
     # TODO drop compat after 3 umbrella minors (now = 20.2)
-    if not src and local_uploader:
-        src = imp.get("blob_session", {}).get("local_path", "-")
-    elif not src:
-        src = imp.get("storage", {}).get("url", "-")
+    if not src and imp.get("blob_session"):
+        src = imp["blob_session"].get("local_path")
+    src = src or imp.get("storage", {}).get("url", "-")
 
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()
@@ -1010,10 +1009,11 @@ def format_page(page: dict) -> t.Union[Text, Table]:
         if completed := imp.get("completed"):
             c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
         cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
-        if imp.get("blob_session"):
-            src = imp.get("blob_session", {}).get("local_path", "-")
-        else:
-            src = imp.get("storage", {}).get("url", "-")
+        src = imp.get("storage_url")
+        # TODO drop compat after 3 umbrella minors (now = 20.2)
+        if not src and imp.get("blob_session"):
+            src = imp["blob_session"].get("local_path")
+        src = src or imp.get("storage", {}).get("url", "-")
         cells.append(src)
         prj = imp["project"]
         cells.append(f"fw://{prj['parents']['group']}/{prj['label']}")
