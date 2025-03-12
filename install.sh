@@ -42,9 +42,9 @@ main() {
         download "fw-cli-$CLI_VERSION-wheel.tar.gz"
         test -d "$DIR/venv" || "$PYTHON_BIN" -m venv "$DIR/venv"
         PYTHON_BIN=$DIR/venv/bin/python
-        $PYTHON_BIN -m pip install -qU pip setuptools wheel
-        $PYTHON_BIN -m pip install -qr"$INST_DIR/requirements.txt"
-        $PYTHON_BIN -m pip install -q "$INST_DIR"/fw_cli*.whl
+        "$PYTHON_BIN" -m pip install -qU pip setuptools wheel
+        "$PYTHON_BIN" -m pip install -qr"$INST_DIR/requirements.txt"
+        "$PYTHON_BIN" -m pip install -q "$INST_DIR"/fw_cli*.whl
     else
         download "fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
@@ -124,8 +124,8 @@ cleanup() {
     exit "$EXIT_CODE"
 }
 
-test -t 1 || INFO=INFO && INFO="\033[1;32mINFO\033[0m"
-test -t 1 || ERROR=ERROR && ERROR="\033[1;31mERROR\033[0m"
+test -t 1 && INFO="\033[1;32mINFO\033[0m" || INFO=INFO
+test -t 1 && ERROR="\033[1;31mERROR\033[0m" || ERROR=ERROR
 has() { which "$1" >/dev/null 2>&1; }
 log() { printf >&2 "$INFO %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
