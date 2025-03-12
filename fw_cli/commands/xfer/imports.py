@@ -772,10 +772,12 @@ def show_import_progress(  # noqa: PLR0915
     """Display import progress and optionally wait and live-update until completion."""
     imp = get_import(import_id, join=["project", "storage", "blob_session"])
     prj = imp.project
+    src = imp.get("storage_url")
     dst = f"fw://{prj.parents.group}/{prj.label}"
-    if local_uploader:
+    # TODO drop compat after 3 umbrella minors (now = 20.2)
+    if not src and local_uploader:
         src = imp.get("blob_session", {}).get("local_path", "-")
-    else:
+    elif not src:
         src = imp.get("storage", {}).get("url", "-")
 
     progress_stream = ProgressStream(import_id, tree, wait)
