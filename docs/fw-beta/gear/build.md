@@ -37,6 +37,46 @@ will be automatically tagged with the gear name and version.
     other CLI commands (e.g., `gear run`).
 <!-- markdownlint-enable MD046 -->
 
+### Implicit Pass-through Arguments
+
+#### The --pull option
+
+In previous versions of this CLI, the `--pull` option for `docker/podman build`
+was enabled implicitly. This is no longer the case. To attempt to pull a newer version
+of the image during `build`, pass `--pull` as a pass-through argument.
+
+#### OCI Indices and Multi-Architecture Builds
+
+The Flywheel platform does not currently support Docker/Podman images in the format of
+an OCI Image Index
+([see here](https://github.com/opencontainers/image-spec/blob/main/image-index.md)).
+There are two common reasons for building an image as an OCI Image Index:
+
+1. Multi-architecture builds
+2. Use of attestations in the build process
+
+Using OCI Image Indices can cause errors during gear upload when gears are built with
+newer versions of Docker Desktop.
+
+Additionally, Flywheel currently only supports images built for the `amd64` architecture.
+Images built for other architectures cannot be uploaded to the platform.
+
+To address these issues, the following arguments are implicitly added to the
+pass-through arguments supplied by the user:
+
+* `--platform=linux/amd64` unless the user has already specified a platform
+in the pass-through arguments.
+* `--provenance=False` unless the user has specified that provenance should be
+True or used any other attestation-related flags (`--attest`, `--sbom`). DOCKER ONLY
+* `--format=docker` PODMAN ONLY
+
+!!! info "Containerd"
+
+    OCI Image Indices are most likely to be the default build option when using the
+    [containerd](https://docs.docker.com/desktop/features/containerd/) image store
+    in Docker. This is the default image store in clean installs of Docker after
+    version 4.34.
+
 ## Gear environment
 
 In Flywheel, the environment variables specified in the Dockerfile are _overridden_ by
@@ -77,9 +117,3 @@ security configuration and defaults:
   no defaults, so all registries will have to be configured in the
   [registries.conf](https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md)
   file.
-
-### The --pull option
-
-In previous versions of this CLI, the `--pull` option for `docker/podman build`
-was enabled implicitly. This is no longer the case. To attempt to pull a newer version
-of the image during `build`, pass `--pull` as a pass-through argument.

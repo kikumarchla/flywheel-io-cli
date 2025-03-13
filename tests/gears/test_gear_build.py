@@ -8,6 +8,8 @@ from .conftest import assets
 
 PATH = "/usr/lib/fsl/5.0:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
+IMPLICIT_ARGS = "--platform linux/amd64 --provenance false"
+
 
 def test_gear_run_missing_dockerfile(cli, mocker, tmp_path):
     _ = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
@@ -30,7 +32,7 @@ def test_gear_build_renders(cli, mocker, tmp_path):
     run_c = run.call_args_list[1]
     exp_build = (
         "docker -D build -t test:0.1.1 --no-cache --build-arg=test=test_val"
-        f" --build-arg test2=test2_val {tmp_path}"
+        f" --build-arg test2=test2_val {IMPLICIT_ARGS} {tmp_path}"
     )
     assert " ".join(build_c[0][0]) == exp_build
     exp_run = "docker -D run --entrypoint=/bin/sh test:0.1.1 -c printenv"
@@ -46,7 +48,7 @@ def test_gear_build_custom_tag(cli, mocker, tmp_path):
     assert res.exit_code == 0
     build_c = run.call_args_list[0]
     run_c = run.call_args_list[1]
-    exp_build = f"docker -D build -t alt:0.1.1 {tmp_path}"
+    exp_build = f"docker -D build -t alt:0.1.1 {IMPLICIT_ARGS} {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
     assert "test:0.1.1" not in " ".join(build_c[0][0])
     exp_run = "docker -D run --entrypoint=/bin/sh alt:0.1.1 -c printenv"
@@ -62,7 +64,7 @@ def test_gear_build_debug(cli, mocker, tmp_path):
     assert res.exit_code == 0
     build_c = run.call_args_list[0]
     run_c = run.call_args_list[1]
-    exp_build = f"docker -D build -t test:0.1.1 {tmp_path}"
+    exp_build = f"docker -D build -t test:0.1.1 {IMPLICIT_ARGS} {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
     exp_run = "docker -D run --entrypoint=/bin/sh test:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
@@ -79,6 +81,42 @@ def test_gear_build_docker_error(cli, mocker, tmp_path):
     assert res.exit_code == 1
     assert "Exception while running command" in res.stderr
     assert "docker -D build -t test:0.1.1 ..." in res.stderr
+
+
+def test_gear_build_override_implicit_args(cli, mocker, tmp_path):
+    # TODO: Remove once platform/provenance are removed as
+    # implicit args. See notice in gears/build.py
+    (tmp_path / "Dockerfile").touch()
+    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    run = mocker.patch("fw_cli.containers.run")
+    manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
+    res = cli.run(
+        f"gear build {tmp_path} -- --no-cache "
+        f"--build-arg=test=test_val --platform linux/arm64 --sbom true"
+    )
+    assert res.exit_code == 0
+    assert "Flywheel currently only supports amd64" in res.stdout
+    build_c = run.call_args_list[0]
+    exp_build = (
+        "docker -D build -t test:0.1.1 --no-cache --build-arg=test=test_val"
+        f" --sbom true --platform linux/arm64 {tmp_path}"
+    )
+    assert " ".join(build_c[0][0]) == exp_build
+
+
+def test_gear_build_podman(cli, mocker, tmp_path):
+    (tmp_path / "Dockerfile").touch()
+    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    run = mocker.patch("fw_cli.containers.run")
+    manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
+    res = cli.run(f"-c podman gear build {tmp_path}")
+    assert res.exit_code == 0
+    build_c = run.call_args_list[0]
+    run_c = run.call_args_list[1]
+    exp_build = f"podman --log-level debug build --format docker -t test:0.1.1 --platform linux/amd64 {tmp_path}"
+    assert " ".join(build_c[0][0]) == exp_build
+    exp_run = "podman --log-level debug run --entrypoint=/bin/sh test:0.1.1 -c printenv"
+    assert " ".join(run_c[0][0]) == exp_run
 
 
 ######### Test update-env
