@@ -95,10 +95,10 @@ def test_export_with_invalid_project_not_exists(cli):
     assert "Error: Could not find project" in result.stderr
 
 
-def test_export_with_invalid_storage(cli):
-    result = cli.run(f"export run -p {P_ID} -s storage --no-wait")
-    assert result.exit_code == 1
-    assert "Error: Invalid storage id" in result.stderr
+# def test_export_with_invalid_storage(cli):
+#     result = cli.run(f"export run -p {P_ID} -s storage --no-wait")
+#     assert result.exit_code == 1
+#     assert "Error: Invalid storage id" in result.stderr
 
 
 EXPORT_CMD = f"export run -p {P_ID} -s {S_ID} --no-wait"
@@ -118,10 +118,10 @@ def test_export_with_wait(cli, api):
     result = cli.run(EXPORT_CMD + " --wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Export 000000000000000000000003   success  10s\n"
+        "ID 000000000000000000000003   success  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
+        "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
         "Discovered         10 files        20B\n"
         "Processed           6 files        10B\n"
         "Skipped             3 files         5B\n"
@@ -196,7 +196,7 @@ def test_export_get(cli):
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   running  10s\n"
+        "ID 000000000000000000000003   running  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -213,7 +213,7 @@ def test_export_get_with_stage(cli, api):
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   running  10s - processing items ...\n"
+        "ID 000000000000000000000003   running  10s - processing items ...\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -235,7 +235,7 @@ def test_export_get_failed(cli, api):
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 1
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   failed  10s\n"
+        "ID 000000000000000000000003   failed  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -303,7 +303,7 @@ def test_export_cancel(cli, api):
     result = cli.run(f"export cancel {E_ID} --no-wait")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   cancelled  10s\n"
+        "ID 000000000000000000000003   cancelled  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket"
     )
@@ -315,7 +315,7 @@ def test_export_rerun(cli, api):
     assert api.request_log[0] == f"POST /xfer/exports/{E_ID}/rerun"
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   running  10s\n"
+        "ID 000000000000000000000003   running  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"

@@ -8,7 +8,6 @@ import logging
 import math
 import re
 import time
-import traceback
 import typing as t
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -42,7 +41,14 @@ from ...exceptions import Error
 from ...state import CONCURRENT_CHUNK_UPLOADS, CONCURRENT_FILE_UPLOADS, get_state
 from .. import utils
 from . import schedules, storages
-from .utils import ReportFormat, get_status, has_failed, is_final, validate_filters
+from .utils import (
+    ReportFormat,
+    format_exc,
+    get_status,
+    has_failed,
+    is_final,
+    validate_filters,
+)
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
@@ -819,7 +825,7 @@ def show_import_progress(  # noqa: PLR0915
                     progress = next(progress_stream)
                     live.update(Group(*render(progress)), refresh=True)
             raise
-        except (Exception, ExceptionGroup) as exc:
+        except Exception as exc:
             if local_uploader:
                 resume_cmd = f"fw-beta import run --resume-local {import_id}"
                 cancel_cmd = f"fw-beta import cancel {import_id}"
@@ -1355,7 +1361,7 @@ class UploadTotalsDelta:
         self.completed_bytes = t1.completed_bytes - t0.completed_bytes
 
     @property
-    def speed(self) -> t.Optional[UploadSpeed]:
+    def speed(self) -> UploadSpeed | None:
         """Return file and byte processing speed between the two samples."""
         if not self.elapsed_time:
             return None  # pragma: no cover
@@ -1406,12 +1412,3 @@ class UploadTotals:
     def __sub__(self, other: "UploadTotals") -> UploadTotalsDelta:
         """Return the delta between two upload totals samples."""
         return UploadTotalsDelta(self, other)
-
-
-def format_exc(exc: BaseException) -> str:
-    """Return exception formatted as a string."""
-    if isinstance(exc, asyncio.CancelledError):
-        return str(exc)  # pragma: no cover
-    if isinstance(exc, ExceptionGroup):
-        return "\n".join(format_exc(e) for e in exc.exceptions)
-    return "".join(traceback.format_exception_only(type(exc), exc)).strip()
