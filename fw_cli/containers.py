@@ -98,21 +98,34 @@ class ContainerClient(ABC):  # pragma: no cover
         raise NotImplementedError()
 
     def build(  # noqa: PLR0913
-        self, path: str, tag: str, pass_thru: t.List[str]
+        self,
+        path: str,
+        tag: str,
+        platform: str,
+        provenance: t.Optional[str],
+        pass_thru: t.List[str],
     ):
         """Build container image.
 
         Args:
             path: Path to image dir.
             tag: Tag to apply to image
+            platform: Platform to build for
+            provenance: Whether to allow attestations
             pass_thru: Pass through arguments
         """
         cmdline = [*self.cmd(), "build"]
         if self.type_ == "podman":
-            cmdline.append("--format=docker")
+            cmdline.extend(["--format", "docker"])
         cmdline.extend(["-t", tag])
         if pass_thru:
             cmdline.extend([shlex.quote(str(a)) for a in pass_thru])
+        ## TODO: platform and provenance are handled seperately to address Flywheel's
+        ## current lack of support for OCI image indices (see FLYW-25244). Once this
+        ## is resolved, this functionality can be removed.
+        cmdline.extend(["--platform", platform])
+        if self.type_ == "docker" and provenance is not None:
+            cmdline.extend(["--provenance", provenance])
         cmdline.append(path)
         run(cmdline)
 

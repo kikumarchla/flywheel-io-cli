@@ -15,7 +15,7 @@ from ...exceptions import Error, Exit
 
 # from ...state import get_state
 from ...styles import green, red, yellow
-from .utils import extract_and_remove_param, validate_manifest
+from .utils import extract_and_remove_param, param_in_list, validate_manifest
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +54,11 @@ def gear_build(  # noqa: PLR0913
     using `--` followed by the args. In this case, the `directory` argument
     must be passed explicitly (e.g. "." for the current directory).
 
+    By default, the following pass-through arguments will be included in the
+    build command: `--platfrom linux/amd64` and `--provenance False`
+    (docker only) unless overridden by the user. The argument `--format=docker`
+    will always be added to podman builds.
+
     Examples:
         `gear build`
             Build the gear in the current directory.
@@ -79,10 +84,32 @@ def gear_build(  # noqa: PLR0913
         or extract_and_remove_param(pass_thru, "-t")
         or image_tag
     )
+
+    ## TODO: platform and provenance are extracted to address Flywheel's current lack
+    ## of support for OCI image indices (see FLYW-25244). Once this is resolved
+    ## and multi-arch builds are supported, this functionality can be removed.
+    ########
+    if p := extract_and_remove_param(pass_thru, "--platform"):
+        platform = p
+    else:
+        platform = "linux/amd64"
+    provenance = None
+    if not (param_in_list(pass_thru, "--attest") or param_in_list(pass_thru, "--sbom")):
+        provenance = extract_and_remove_param(pass_thru, "--provenance") or "false"
+
+    # Warn if platform is not linux/amd64
+    if "amd64" not in platform:
+        rprint(
+            yellow(
+                f"Building for platform {platform}. "
+                "Flywheel currently only supports amd64."
+            )
+        )
+
     # Build image
     rprint("Building container image")
     client = get_container_client()
-    client.build(str(mount_dir.resolve()), image_tag, pass_thru)
+    client.build(str(mount_dir.resolve()), image_tag, platform, provenance, pass_thru)
     if update_env:
         ignorelist = handle_ignore(env_ignore)
         # Docker client
