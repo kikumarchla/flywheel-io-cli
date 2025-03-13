@@ -8,6 +8,7 @@ import time
 import typing as t
 from datetime import UTC, datetime
 from http import HTTPStatus
+from pathlib import Path
 
 from fw_client import ClientError, NotFound
 from fw_meta.exports import ExportLevel, ExportRule
@@ -59,9 +60,10 @@ class Overwrite(enum.StrEnum):
 class Refs(BaseModel):
     """Export references."""
 
-    project: str
-    snapshot: t.Optional[str]
-    storage: str
+    project: str | None = None
+    snapshot: str | None = None
+    storage: str | None = None
+    blob_session: str | None = None
 
 
 class ExportCreate(BaseModel):
@@ -239,75 +241,6 @@ storage_override_opt: t.Optional[str] = Option(
 # COMMANDS
 
 
-def get_export_payload(  # noqa: PLR0913
-    project: str,
-    storage: str,
-    snapshot: t.Optional[str],
-    label: t.Optional[str],
-    description: t.Optional[str],
-    level: ExportLevel,
-    include: t.List[str],
-    exclude: t.List[str],
-    path: t.Optional[str],
-    unzip: bool,
-    unzip_path: UnzipPath,
-    metadata: bool,
-    rules: t.List[str],
-    overwrite_existing: Overwrite,
-    delete_extra: bool,
-    dry_run: bool,
-    limit: t.Optional[int],
-    fail_fast: t.Optional[str],
-    ignore_conflicts: bool,
-    storage_override: t.Optional[str],
-) -> dict:
-    """Return export creation payload from CLI args w/ project lookup."""
-    if limit is not None and limit <= 0:
-        # TODO consider requiring>0/ignoring=0 via model (if given)
-        raise Error("Positive integer expected for --limit")  # pragma: no cover
-    project_id = utils.lookup_project_id(project)
-    try:
-        storage_type = storages.get_storage(storage)["config"]["type"]
-    except ClientError as exc:  # pragma: no cover
-        msg = exc.response.json()["message"]
-        if msg.startswith("imports_manage or exports_manage"):
-            new_msg = msg.replace("imports_manage or exports_manage", "exports_manage")
-            raise Error(new_msg) from None
-        raise
-    override_dict: t.Optional[dict] = None
-    if storage_override:
-        override_dict = utils.load_storage_override(storage_type, storage_override)
-    if not label:
-        timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
-        # TODO brainstorm session w/ PO to design default labels
-        label = f"Export - created via CLI at {timestamp}"
-    first_rule = {
-        "level": level,
-        "include": include,
-        "exclude": exclude,
-        "path": path,
-        "unzip": unzip,
-        "unzip_path": unzip_path,
-        "metadata": metadata,
-    }
-    rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
-    rule_dicts.insert(0, first_rule)
-    export_payload = ExportCreate(
-        label=label,
-        description=description,
-        refs={"project": project_id, "storage": storage, "snapshot": snapshot},
-        rules=rule_dicts,
-        overwrite_existing=overwrite_existing,
-        delete_extra=delete_extra,
-        dry_run=dry_run,
-        limit=limit,
-        fail_fast=fail_fast,
-        ignore_conflicts=ignore_conflicts,
-        storage_override=override_dict,
-    )
-    return export_payload.model_dump(exclude_none=True)
-
-
 def run(  # noqa: PLR0913
     project: str = project_opt,
     storage: str = storage_opt,
@@ -341,9 +274,18 @@ def run(  # noqa: PLR0913
         --include type=dicom \
         --unzip
     """
+    blob_session = src_dir = None
+    if Path(storage).is_dir():
+        src_dir = Path(storage).expanduser().resolve()
+        wait = True
+        project_id = utils.lookup_project_id(project)
+        payload = {"project_id": project_id, "local_path": str(src_dir)}
+        blob_session = get_state().fw.post("/xfer/blob-sessions", json=payload)
+
     export_payload = get_export_payload(
-        project=project,
-        storage=storage,
+        project=project if not blob_session else None,
+        storage=storage if not blob_session else None,
+        blob_session=blob_session._id if blob_session else None,
         snapshot=snapshot,
         label=label,
         description=description,
@@ -642,6 +584,57 @@ def cancel_schedule(
 
 
 # HELPERS
+
+
+def get_export_payload(**kwargs) -> dict:
+    """Return export creation payload from CLI args w/ project lookup."""
+    if (limit := kwargs.get("limit")) is not None and limit <= 0:
+        # TODO consider requiring>0/ignoring=0 via model (if given)
+        raise Error("Positive integer expected for --limit")  # pragma: no cover
+    if project := kwargs.pop("project", None):
+        project_id = utils.lookup_project_id(project)
+    if storage := kwargs.pop("storage", None):
+        try:
+            storage_type = storages.get_storage(storage)["config"]["type"]
+        except ClientError as exc:  # pragma: no cover
+            msg = exc.response.json()["message"]
+            to_replace = "imports_manage or exports_manage"
+            if msg.startswith(to_replace):
+                new_msg = msg.replace(to_replace, "exports_manage")
+                raise Error(new_msg) from None
+            raise
+    override_dict: t.Optional[dict] = None
+    if storage_override := kwargs.pop("storage_override", None):
+        override_dict = utils.load_storage_override(storage_type, storage_override)
+    if not (label := kwargs.pop("label", None)):
+        timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
+        # TODO brainstorm session w/ PO to design default labels
+        label = f"Export - created via CLI at {timestamp}"
+    first_rule = {
+        "level": kwargs.pop("level", None),
+        "include": kwargs.pop("include", []),
+        "exclude": kwargs.pop("exclude", []),
+        "path": kwargs.pop("path", None),
+        "unzip": kwargs.pop("unzip", None),
+        "unzip_path": kwargs.pop("unzip_path", None),
+        "metadata": kwargs.pop("metadata", None),
+    }
+    rules = kwargs.pop("rules", [])
+    rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
+    rule_dicts.insert(0, first_rule)
+    export_payload = ExportCreate(
+        label=label,
+        refs={
+            "project": project_id,
+            "storage": storage,
+            "snapshot": kwargs.pop("snapshot", None),
+            "blob_session": kwargs.pop("blob_session", None),
+        },
+        rules=rule_dicts,
+        storage_override=override_dict,
+        **kwargs,
+    )
+    return export_payload.model_dump(exclude_none=True)
 
 
 def get_export(export_id: str, **params) -> AttrDict:
