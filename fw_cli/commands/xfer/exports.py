@@ -706,19 +706,17 @@ def show_export_progress(
         yield format_status(export_id, src, dst, progress, wait)
         yield from format_progress(progress, show_pbar=wait, downloader=downloader)
 
-    progress = get_progress()
-    group = Group(*format_lines(progress))
-    with Live(group, refresh_per_second=20, console=console) as live:
+    prg = get_progress()
+    group = Group(*format_lines(prg))
+    with Live(group, refresh_per_second=10, console=console) as live:
         try:
-            while (
-                wait and not is_final(progress) or getattr(downloader, "running", False)
-            ):
-                time.sleep(1)
-                progress = get_progress()
-                live.update(Group(*format_lines(progress)), refresh=True)
+            while (wait and not is_final(prg)) or getattr(downloader, "running", False):
+                prg = get_progress()
+                live.update(Group(*format_lines(prg)), refresh=True)
                 if downloader:
                     downloader.raise_for_error()
-            live.update(Group(*format_lines(progress)), refresh=True)
+                time.sleep(1)
+            live.update(Group(*format_lines(prg)), refresh=True)
         except Exception as exc:
             if downloader:
                 # TODO consider including used --profile in the command
@@ -731,8 +729,8 @@ def show_export_progress(
                 )
             raise  # pragma: no cover
 
-    if get_status(progress) == "failed":
-        status_msg = progress.get("status_reason") or "Unknown error"
+    if get_status(prg) == "failed":
+        status_msg = prg.get("status_reason") or "Unknown error"
         report_cmd = f"fw-beta export get {export_id} --report=csv"
         raise Error(f"{status_msg}\n> {report_cmd}")
 
@@ -880,7 +878,7 @@ class LocalFileDownloader(Thread):
         except asyncio.CancelledError:  # pragma: no cover
             self.running = False
         except (Exception, ExceptionGroup) as exc:  # pragma: no cover
-            msg = "Unexpected upload error"
+            msg = "Unexpected download error"
             log.exception(msg)
             self.exception = exc
         finally:
