@@ -709,14 +709,18 @@ def show_export_progress(
     prg = get_progress()
     group = Group(*format_lines(prg))
     with Live(group, refresh_per_second=10, console=console) as live:
+
+        def update():
+            prg = get_progress()
+            live.update(Group(*format_lines(prg)), refresh=True)
+            if downloader:
+                downloader.raise_for_error()
+
         try:
             while (wait and not is_final(prg)) or getattr(downloader, "running", False):
-                prg = get_progress()
-                live.update(Group(*format_lines(prg)), refresh=True)
-                if downloader:
-                    downloader.raise_for_error()
+                update()
                 time.sleep(1)
-            live.update(Group(*format_lines(prg)), refresh=True)
+            update()
         except Exception as exc:
             if downloader:
                 # TODO consider including used --profile in the command
