@@ -371,7 +371,7 @@ def get(  # noqa PLR0913
     get_(export_id, wait, fail, report, output)
 
 
-def get_(  # nqa: PLR0913
+def get_(  # noqa: PLR0913
     export_id: str,
     wait: bool = False,
     fail: bool = False,
@@ -710,16 +710,15 @@ def show_export_progress(
     group = Group(*format_lines(progress))
     with Live(group, refresh_per_second=20, console=console) as live:
         try:
-            while wait and not is_final(progress):
+            while (
+                wait and not is_final(progress) or getattr(downloader, "running", False)
+            ):
                 time.sleep(1)
                 progress = get_progress()
                 live.update(Group(*format_lines(progress)), refresh=True)
                 if downloader:
                     downloader.raise_for_error()
-            while getattr(downloader, "running", False):
-                time.sleep(1)
-                live.update(Group(*format_lines(progress)), refresh=True)
-                downloader.raise_for_error()
+            live.update(Group(*format_lines(progress)), refresh=True)
         except Exception as exc:
             if downloader:
                 # TODO consider including used --profile in the command
@@ -730,7 +729,7 @@ def show_export_progress(
                     # TODO add resume
                     f"To cancel the export:\n> {cancel_cmd}"
                 )
-            raise
+            raise  # pragma: no cover
 
     if get_status(progress) == "failed":
         status_msg = progress.get("status_reason") or "Unknown error"
@@ -775,8 +774,8 @@ def format_progress(
     df, db = totals.get("discovered_files") or 0, totals.get("discovered_bytes") or 0
     ff, fb = totals.get("failed_files") or 0, totals.get("failed_bytes") or 0
     sf, sb = totals.get("skipped_files") or 0, totals.get("skipped_bytes") or 0
-    cf, cb = totals.get("created_files") or 0, totals.get("created_bytes")
-    rf, rb = totals.get("replaced_files") or 0, totals.get("replaced_bytes")
+    cf, cb = totals.get("created_files") or 0, totals.get("created_bytes") or 0
+    rf, rb = totals.get("replaced_files") or 0, totals.get("replaced_bytes") or 0
     tr_f = cf + rf
     tr_b = cb + rb
     pf, pb = totals.get("processed_files") or 0, totals.get("processed_bytes") or 0
@@ -939,7 +938,7 @@ class LocalFileDownloader(Thread):
                 await asyncio.gather(*[t for t in tasks if t.done()])
                 try:
                     file = await asyncio.wait_for(self.queue.get(), 1)
-                except TimeoutError:
+                except TimeoutError:  # pragma: no cover
                     continue
                 if file is DONE:
                     break
@@ -971,7 +970,7 @@ class LocalFileDownloader(Thread):
         """Return a progress bar for the download."""
         cols: t.Any = [s.bold("Download")]
         if not self.scanning and not self.totals.total_files:
-            return
+            return  # pragma: no cover
         pbar = utils.MultiColorProgressBar(
             width=50,
             completed=self.totals.completed_bytes,

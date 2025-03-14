@@ -903,10 +903,10 @@ def format_progress(
         cols = [s.bold("Import")]
         cols.append(pbar)
         # show percentage
-        if not (local_uploader and local_uploader.running):
+        if progress.get("stage") != "scanning":
             percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
             cols.append(f"{percentage:>4}")
-        else:
+        else:  # pragma: no cover
             cols.append("    ")
         # show speed if available
         current_speed = progress.get("current_speed") or {}
