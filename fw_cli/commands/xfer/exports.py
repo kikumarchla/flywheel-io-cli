@@ -881,7 +881,7 @@ class LocalFileDownloader(Thread):
             self.loop.run_until_complete(self._run())
         except asyncio.CancelledError:  # pragma: no cover
             self.running = False
-        except (Exception, ExceptionGroup) as exc:  # pragma: no cover
+        except Exception as exc:  # pragma: no cover
             msg = "Unexpected download error"
             log.exception(msg)
             self.exception = exc
