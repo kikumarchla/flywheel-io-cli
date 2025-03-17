@@ -1,7 +1,9 @@
 """Common xfer related utils."""
 
+import asyncio
 import enum
 import re
+import traceback
 
 
 class ReportFormat(enum.StrEnum):
@@ -62,3 +64,12 @@ def parse_filter(filter_str: str) -> tuple[str, str, str]:
     if len(expr_split) != 3:
         raise ValueError(f"Invalid filter expression: {filter_str}")
     return expr_split
+
+
+def format_exc(exc: BaseException) -> str:
+    """Return exception formatted as a string."""
+    if isinstance(exc, asyncio.CancelledError):
+        return str(exc)  # pragma: no cover
+    if isinstance(exc, ExceptionGroup):
+        return "\n".join(format_exc(e) for e in exc.exceptions)
+    return "".join(traceback.format_exception_only(type(exc), exc)).strip()

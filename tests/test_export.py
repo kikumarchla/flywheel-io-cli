@@ -17,6 +17,8 @@ P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
 E_ID = "000000000000000000000003"
 SC_ID = "000000000000000000000004"
+BS_ID = "000000000000000000000005"
+B_ID = "000000000000000000000006"
 PRJ = {"_id": P_ID, "label": "prj", "parents": {"group": "grp"}}
 STORAGE = {"config": {"type": "s3"}, "url": "s3://bucket"}
 EXP_URL = f"/xfer/exports/{E_ID}"
@@ -62,6 +64,8 @@ SCHEDULE = {
     "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
+BLOB_SESSION = {"_id": BS_ID, "open": False}
+BLOB = {"_id": B_ID, "size": 1, "path": "proj/sub/ses/acq/file"}
 
 
 @pytest.fixture
@@ -95,12 +99,6 @@ def test_export_with_invalid_project_not_exists(cli):
     assert "Error: Could not find project" in result.stderr
 
 
-def test_export_with_invalid_storage(cli):
-    result = cli.run(f"export run -p {P_ID} -s storage --no-wait")
-    assert result.exit_code == 1
-    assert "Error: Invalid storage id" in result.stderr
-
-
 EXPORT_CMD = f"export run -p {P_ID} -s {S_ID} --no-wait"
 
 
@@ -118,10 +116,10 @@ def test_export_with_wait(cli, api):
     result = cli.run(EXPORT_CMD + " --wait")
     assert result.exit_code == 0
     assert result.stdout == (
-        "Export 000000000000000000000003   success  10s\n"
+        "ID 000000000000000000000003   success  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
+        "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
         "Discovered         10 files        20B\n"
         "Processed           6 files        10B\n"
         "Skipped             3 files         5B\n"
@@ -196,7 +194,7 @@ def test_export_get(cli):
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   running  10s\n"
+        "ID 000000000000000000000003   running  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -213,7 +211,7 @@ def test_export_get_with_stage(cli, api):
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   running  10s - processing items ...\n"
+        "ID 000000000000000000000003   running  10s - processing items ...\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -235,7 +233,7 @@ def test_export_get_failed(cli, api):
     result = cli.run(f"export get {E_ID}")
     assert result.exit_code == 1
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   failed  10s\n"
+        "ID 000000000000000000000003   failed  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -303,7 +301,7 @@ def test_export_cancel(cli, api):
     result = cli.run(f"export cancel {E_ID} --no-wait")
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   cancelled  10s\n"
+        "ID 000000000000000000000003   cancelled  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket"
     )
@@ -315,7 +313,7 @@ def test_export_rerun(cli, api):
     assert api.request_log[0] == f"POST /xfer/exports/{E_ID}/rerun"
     assert result.exit_code == 0
     assert result.stdout.strip() == (
-        "Export 000000000000000000000003   running  10s\n"
+        "ID 000000000000000000000003   running  10s\n"
         "Project fw://grp/prj\n"
         "Storage s3://bucket\n"
         "Discovered         10 files        20B\n"
@@ -541,6 +539,78 @@ def test_export_with_invalid_fail_fast(cli):
     assert result.exit_code == 2
     expected = "Error: Invalid value for '--fail-fast': Invalid number/percent"
     assert expected in result.stderr
+
+
+@pytest.fixture
+def blob_api(api):
+    # prep api
+    blob_session = copy.deepcopy(BLOB_SESSION)
+    exp = copy.deepcopy(EXP)
+    exp["refs"]["blob_session"] = BS_ID
+    exp["storage_url"] = "/local/path"
+    export_prog = copy.deepcopy(PROGRESS)
+    export_prog["status2"] = "completed"
+    export_prog["elapsed_time"] = 20
+    export_prog["totals"] = {
+        "discovered_files": 1,
+        "discovered_bytes": 1,
+        "processed_files": 1,
+        "processed_bytes": 1,
+        "created_files": 1,
+        "created_bytes": 1,
+    }
+    api.blob_session, api.exp, api.export_prog = blob_session, exp, export_prog
+
+    def cb_exp():
+        if api.request.method != "POST":
+            return exp
+        exp["refs"]["blob_session"] = api.request.json["refs"]["blob_session"]
+        return exp
+
+    api.cb_exp = cb_exp
+
+    api.add_callback("/xfer/exports", cb_exp, methods=["POST"])
+    api.add_callback(f"/xfer/exports/{E_ID}", cb_exp)
+    api.add_response(f"/xfer/exports/{E_ID}/progress2", export_prog)
+    api.add_response("/xfer/blob-sessions", blob_session, method="POST")
+    api.add_response(f"/xfer/blob-sessions/{BS_ID}", blob_session)
+    api.add_response("/xfer/blobs", {"count": 1, "total": 1, "results": [BLOB]})
+    download_resp = {"download_url": f"{api.url}/download/{B_ID}"}
+    api.add_response(f"/xfer/blobs/{B_ID}/download", download_resp, method="POST")
+    api.add_response(f"/download/{B_ID}", b"x")
+    return api
+
+
+@pytest.mark.timeout(3)
+def test_export_files_to_local(cli, blob_api, tmp_path):
+    # prep file
+    dst_dir = tmp_path / "dst"
+    blob_api.blob_session["local_path"] = str(dst_dir)
+    # run
+    cmd = f"export run -p{P_ID} -s{dst_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID 000000000000000000000003   completed  20s\n"
+        "Project fw://grp/prj\n"
+        "Storage /local/path\n"
+        "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 10B/s\n"
+        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered           1 file         1B\n"
+        "Processed            1 file         1B\n"
+        "Transferred          1 file         1B"
+    )
+    # run - fail
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=500)
+    cmd = f"export run -p{P_ID} -s{dst_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    expected = (
+        r".*Exception while downloading files:\n"
+        r".*500 INTERNAL SERVER ERROR.*\n\n"
+        f"To cancel the export:\n> fw-beta export cancel {E_ID}\n"
+    )
+    assert re.search(expected, result.stderr, re.M)
 
 
 def expected_output(stats):
