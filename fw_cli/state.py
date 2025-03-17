@@ -26,7 +26,8 @@ READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
 SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
 CONCURRENT_FILE_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_UPLOADS", "8"))
 CONCURRENT_CHUNK_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_CHUNK_UPLOADS", "4"))
-CONCURRENT_FILE_DOWNLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_UPLOADS", "8"))
+# TODO implement range-reads / chunks for downloads to improve large file performance
+CONCURRENT_FILE_DOWNLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_DOWNLOADS", "8"))
 
 
 @functools.lru_cache()
