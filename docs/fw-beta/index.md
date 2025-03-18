@@ -100,6 +100,7 @@ in tandem with a specific Flywheel release as listed below:
 
 | Flywheel   | fw-beta   |
 |------------|-----------|
+| `20.2.x`   | `0.23.x`  |
 | `20.1.x`   | `0.22.x`  |
 | `20.0.x`   | `0.21.x`  |
 | `19.5.x`   | `0.20.x`  |
