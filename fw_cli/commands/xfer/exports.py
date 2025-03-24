@@ -293,10 +293,13 @@ def run(  # noqa: PLR0913
     """
     blob_session = dst_dir = None
     if not utils.ID_RE.match(storage):
-        dst_dir = Path(storage).expanduser().resolve()
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        wait, storage_override = True, None
         project_id = utils.lookup_project_id(project)
+        dst_dir = Path(storage).expanduser().resolve()
+        try:
+            dst_dir.mkdir(parents=True, exist_ok=True)
+        except PermissionError as exc:  # pragma: no cover
+            raise Error(str(exc)) from None
+        wait, storage_override = True, None
         payload = {"project_id": project_id, "local_path": str(dst_dir)}
         blob_session = get_state().fw.post("/xfer/blob-sessions", json=payload)
 
@@ -717,7 +720,7 @@ def show_export_progress(
             if downloader:
                 downloader.raise_for_error()
             if downloader and get_status(prg) in ["cancelling", "cancelled", "failed"]:
-                downloader.stop()
+                downloader.stop()  # pragma: no cover
 
         try:
             while (wait and not is_final(prg)) or getattr(downloader, "running", False):
@@ -728,12 +731,11 @@ def show_export_progress(
             if downloader:
                 # TODO consider including used --profile in the command
                 cancel_cmd = f"fw-beta export cancel {export_id}"
-                raise Error(
-                    "Exception while downloading files:\n"
-                    f"{format_exc(exc)}\n\n"
-                    # TODO add resume
-                    f"To cancel the export:\n> {cancel_cmd}"
-                )
+                msg = f"Exception while downloading files:\n{format_exc(exc)}\n\n"
+                # TODO add resume
+                if not is_final(prg):  # pragma: no cover
+                    msg += f"To cancel the export:\n> {cancel_cmd}"
+                raise Error(msg)
             raise  # pragma: no cover
 
     if get_status(prg) == "failed":
@@ -812,8 +814,6 @@ def format_progress(
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid
-        if downloader:
-            yield from downloader.render()
     # progress stats
     cols.clear()
     grid = Table.grid(padding=(0, 1))
@@ -830,6 +830,8 @@ def format_progress(
         add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     if grid.rows:
         yield grid
+    if show_pbar and downloader:
+        yield from downloader.render()
 
 
 def format_page(page: dict) -> t.Union[Text, Table]:
@@ -965,13 +967,15 @@ class LocalFileDownloader(Thread):
         """Download a single file."""
         fw = get_state().fw
         download = await fw.apost(f"/xfer/blobs/{file._id}/download")
+        remaining_bytes = file.size
         async with fw.astream("GET", download.download_url) as resp:
             dst_file = self.dst_dir / file.path
             dst_file.parent.mkdir(parents=True, exist_ok=True)
             async with aiofiles.open(dst_file, "wb") as wf:
                 async for chunk in resp.aiter_bytes():
                     await wf.write(chunk)
-                    self.totals.inc(completed_bytes=len(chunk))
+                    self.totals.inc(completed_bytes=min(remaining_bytes, len(chunk)))
+                    remaining_bytes = max(0, remaining_bytes - len(chunk))
         self.totals.inc(completed_files=1)
 
     def render(self):

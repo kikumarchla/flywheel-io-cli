@@ -595,10 +595,10 @@ def test_export_files_to_local(cli, blob_api, tmp_path):
         "Project fw://grp/prj\n"
         "Storage /local/path\n"
         "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 10B/s\n"
-        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Discovered           1 file         1B\n"
         "Processed            1 file         1B\n"
-        "Transferred          1 file         1B"
+        "Transferred          1 file         1B\n"
+        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%"
     )
     # run - fail
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=500)
@@ -607,8 +607,7 @@ def test_export_files_to_local(cli, blob_api, tmp_path):
     assert result.exit_code == 1
     expected = (
         r".*Exception while downloading files:\n"
-        r".*500 INTERNAL SERVER ERROR.*\n\n"
-        f"To cancel the export:\n> fw-beta export cancel {E_ID}\n"
+        r".*500 INTERNAL SERVER ERROR.*"
     )
     assert re.search(expected, result.stderr, re.M)
 
