@@ -19,6 +19,7 @@ from pathlib import Path
 from threading import Thread
 
 import aiofiles
+import yaml
 from fw_client import ClientError, Conflict, NotFound
 from fw_file.dicom import DICOM
 from fw_meta.imports import ImportLevel, ImportRule
@@ -36,7 +37,6 @@ from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, BadParameter, Context, Exit, Option
-import yaml
 
 from ... import styles as s
 from ...exceptions import Error
@@ -356,7 +356,7 @@ resume_local_opt = Option(
 )
 
 
-def test(
+def test(  # noqa: PLR0912, PLR0913
     path: str = Argument(
         ...,
         metavar="PATH",
@@ -409,7 +409,7 @@ def test(
     storage = create_storage_client("fs://")
     stat = storage.stat(path)
     if rule := next((r for r in rules if r.match(stat)), None):
-        rprint(f"Using the first matching rule:")
+        rprint("Using the first matching rule:")
         print_rule(rule)
     else:
         rprint("No matching rules found - file status would be skipped")
@@ -423,7 +423,7 @@ def test(
             if rule.type and not filename.endswith(f".{rule.type}"):
                 filename += f".{rule.type}"
                 meta["file.name"] = f"{filename}.zip"
-        except:  # pragma: no cover
+        except Exception:  # pragma: no cover
             rprint("Error loading DICOM - file status would be failed")
             return
     else:
@@ -439,7 +439,7 @@ def test(
         msg = f"file status would be {status}"
         rprint(f"Missing meta fields {','.join(missing)} - {msg}")
         return
-    rprint(f"File status would be success")
+    rprint("File status would be success")
 
 
 def print_rule(rule: ImportRule) -> None:
@@ -454,15 +454,15 @@ def print_rule(rule: ImportRule) -> None:
     if rule.type:
         rprint(f"  type: {rule.type}")
     if rule.mappings:
-        rprint(f"  mappings:")
+        rprint("  mappings:")
         for src, dst in rule.mappings:
             rprint(f"    - {src}={dst}")
     if rule.defaults:  # pragma: no cover
-        rprint(f"  defaults:")
+        rprint("  defaults:")
         for dst, val in rule.defaults.items():
             rprint(f"    {dst}: {val}")
     if rule.overrides:  # pragma: no cover
-        rprint(f"  overrides:")
+        rprint("  overrides:")
         for dst, val in rule.overrides.items():
             rprint(f"    {dst}: {val}")
 

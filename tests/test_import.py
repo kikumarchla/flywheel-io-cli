@@ -175,7 +175,7 @@ def api(api):
 
 
 def test_test_import(cli, app_dir):
-    result = cli.run(f"import test foo")
+    result = cli.run("import test foo")
     assert result.exit_code == 1
     assert "No such file: foo" in result.stderr
 
