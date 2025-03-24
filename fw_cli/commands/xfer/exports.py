@@ -711,6 +711,7 @@ def show_export_progress(
     with Live(group, refresh_per_second=10, console=console) as live:
 
         def update():
+            nonlocal prg
             prg = get_progress()
             live.update(Group(*format_lines(prg)), refresh=True)
             if downloader:
