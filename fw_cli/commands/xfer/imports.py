@@ -360,7 +360,7 @@ def test(  # noqa: PLR0912, PLR0913
     path: str = Argument(
         ...,
         metavar="PATH",
-        help="File path or path-like string to test the import rules on",
+        help="File path to test the import rules on",
     ),
     level: t.Optional[ImportLevel] = level_opt,
     include: t.List[str] = include_opt,
@@ -373,7 +373,7 @@ def test(  # noqa: PLR0912, PLR0913
     rules: t.List[str] = rules_opt,
     missing_meta: MissingMeta = missing_meta_opt,
 ) -> None:
-    r"""Test import rules on a given file path or path-like string.
+    r"""Test import rules on a given file path.
 
     Example:
     fw-beta import test patient_0/study_172/series_1/000001.DCM \
