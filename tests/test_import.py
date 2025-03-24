@@ -4,11 +4,13 @@ import copy
 import gzip
 import json
 import re
+import shutil
 from datetime import datetime, timedelta
 
 import fw_utils
 import pytest
 import yaml
+from fw_file.dicom.testing import create_dcm
 from fw_utils import assert_like, format_datetime, get_datetime
 
 ID_0 = "000000000000000000000000"
@@ -172,6 +174,110 @@ def api(api):
     return api
 
 
+def test_test_import(cli, app_dir):
+    result = cli.run("import test foo")
+    assert result.exit_code == 1
+    assert "No such file: foo" in result.stderr
+
+    path = app_dir / "test"
+    create_dcm(
+        file=path,
+        PatientID="PatientID",
+        StudyDescription="StudyDescription",
+        SeriesDescription="SeriesDescription",
+    )
+
+    result = cli.run(f"import test {path}")
+    assert result.exit_code == 0
+    assert "Using default import rules" in result.stdout
+
+    rules_file = app_dir / "rules.yaml"
+    rules_file.write_text(yaml.safe_dump([{"exclude": ["path=~test"]}]))
+    result = cli.run(f"import test {path} --rules-file {rules_file}")
+    assert result.exit_code == 0
+    assert "Using custom import rules" in result.stdout
+    assert "No matching rules found - file status would be skipped" in result.stdout
+
+    rules_file = app_dir / "rules.yaml"
+    rules_file.write_text(yaml.safe_dump([{"exclude": ["path=~test"]}]))
+    result = cli.run(f"import test {path} --rules-file {rules_file}")
+    assert result.exit_code == 0
+    assert "Using custom import rules" in result.stdout
+    assert "No matching rules found - file status would be skipped" in result.stdout
+
+    result = cli.run(f"import test {path}")
+    assert result.exit_code == 0
+    assert result.stdout.endswith(
+        "Extracted file upload metadata:\n"
+        "file:\n"
+        "  name: test\n"
+        "\n"
+        "File status would be success\n"
+    )
+
+    path_dcm = app_dir / "test.dcm"
+    shutil.copyfile(path, path_dcm)
+    result = cli.run(f"import test {path_dcm}")
+    assert result.exit_code == 0
+    assert result.stdout.endswith(
+        "Extracted file upload metadata:\n"
+        "subject:\n"
+        "  label: PatientID\n"
+        "session:\n"
+        "  uid: '1'\n"
+        "  label: StudyDescription\n"
+        "acquisition:\n"
+        "  uid: '1.2'\n"
+        "  label: SeriesDescription\n"
+        "file:\n"
+        "  name: SeriesDescription.dicom.zip\n"
+        "  type: dicom\n"
+        "\n"
+        "File status would be success\n"
+    )
+
+    path_nested = app_dir / "sub/ses/acq/test"
+    path_nested.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, path_nested)
+    result = cli.run(f"import test {path_nested}")
+    assert result.exit_code == 0
+    assert result.stdout.endswith(
+        "Extracted file upload metadata:\n"
+        "subject:\n"
+        "  label: sub\n"
+        "session:\n"
+        "  label: ses\n"
+        "acquisition:\n"
+        "  label: acq\n"
+        "file:\n"
+        "  name: test\n"
+        "\n"
+        "File status would be success\n"
+    )
+
+    path_nested_dcm = app_dir / "sub/ses/acq/test.dcm"
+    path_nested_dcm.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, path_nested_dcm)
+    result = cli.run(f"import test {path_nested_dcm}")
+    assert result.exit_code == 0
+    assert result.stdout.endswith(
+        "Extracted file upload metadata:\n"
+        "subject:\n"
+        "  label: sub\n"
+        "session:\n"
+        "  uid: '1'\n"
+        "  label: ses\n"
+        "acquisition:\n"
+        "  uid: '1.2'\n"
+        "  label: acq\n"
+        "file:\n"
+        "  name: acq.dicom.zip\n"
+        "  type: dicom\n"
+        "\n"
+        "File status would be success\n"
+    )
+
+
 def test_run_import_with_invalid_project(cli):
     result = cli.run(f"import run -pprj -s{S_ID} -m{META}")
     assert result.exit_code == 1
@@ -304,6 +410,21 @@ def test_run_import_with_failure(cli, api):
     )
 
 
+def test_run_import_with_rules_file(cli, api, import_post, app_dir):
+    rules_file = app_dir / "rules.yaml"
+    rule = {
+        "include": ["path=~a"],
+        "mappings": [["{path}", "{subject.label}"]],
+    }
+    rules_file.write_text(yaml.safe_dump([rule]))
+    result = cli.run(
+        f"import run -p{P_ID} -s{S_ID} --rules-file '{rules_file}' --no-wait"
+    )
+    assert result.exit_code == 0
+    import_post.setdefault("rules", []).append(rule)
+    assert_like(import_post, api.request_map["POST /xfer/imports"].json)
+
+
 def test_run_import_with_invalid_yaml(cli, api, import_post):
     rule = 'include:["path=~a"],mappings:["{path}={sub}"],type:x,zip:true'
     import_post.setdefault("rules", []).append(
@@ -314,7 +435,7 @@ def test_run_import_with_invalid_yaml(cli, api, import_post):
             "zip": True,
         }
     )
-    result = cli.run(f"import run -p {P_ID} -s {S_ID} --rule '{rule}' --no-wait")
+    result = cli.run(f"import run -p{P_ID} -s{S_ID} --rule '{rule}' --no-wait")
     assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 

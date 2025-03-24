@@ -19,7 +19,9 @@ from pathlib import Path
 from threading import Thread
 
 import aiofiles
+import yaml
 from fw_client import ClientError, Conflict, NotFound
+from fw_file.dicom import DICOM
 from fw_meta.imports import ImportLevel, ImportRule
 from fw_storage import create_storage_client
 from fw_storage.config import ConfigOverride as StorageConfigOverride
@@ -55,6 +57,56 @@ filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 DONE = object()
 TEN_MB = 10 << 20
+
+# TODO keep in sync w/ xfer backend - consider exposing over the api
+DCM_FILENAME = r"(\d+|\uid|*.(dcm|dicom|ima))"
+DEFAULT_RULES = [
+    # DICOM: labels from path - in sync w/ generic files
+    # condition: dcm filename regex and depth 4 (acq)
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=[f"path=~^*/*/*/{DCM_FILENAME}$"],
+        mappings=["path={sub}/{ses}/{acq}/*"],
+        type="dicom",
+    ),
+    # DICOM: labels from path - export with unzip
+    # condition: dcm filename regex and depth 5 (acq/zip name)
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=[f"path=~^*/*/*/*/{DCM_FILENAME}$"],
+        mappings=["path={sub}/{ses}/{acq}/{file}/*"],
+        type="dicom",
+    ),
+    # DICOM: labels from header
+    # condition: dcm filename regex at any depth
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=[f"path=~(^|*/){DCM_FILENAME}$"],
+        type="dicom",
+    ),
+    # TODO extend inference to common DICOM words in path
+    # type (dicom,dcm), modalities (mr,ct,...), mr stuff (dti,dwi,localizer,...)
+    # Generic files: zipping - e.g. exported with unzip
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=["depth=5"],
+        mappings=["path={sub}/{ses}/{acq}/{file}/*"],
+        zip=True,
+    ),
+    # Generic files: from path
+    ImportRule(level=ImportLevel.acquisition, include=["depth=4"]),
+    ImportRule(level=ImportLevel.session, include=["depth=3"]),
+    ImportRule(level=ImportLevel.subject, include=["depth=2"]),
+    ImportRule(level=ImportLevel.project, include=["depth=1"]),
+    # TODO attempt to import as DICOM, BUT don't use force=true...
+    # TODO type "maybe DICOM" / "only valid DICOM"
+    # DICOM: labels from header - catch-all
+    # condition: none (ie. when neither filename or depth matches)
+    # ImportRule(
+    #     level=ImportLevel.acquisition,
+    #     type="dicom",
+    # ),
+]
 
 
 class ConflictStrategy(enum.StrEnum):
@@ -208,14 +260,19 @@ defaults_opt: t.List[str] = Option(
     "--default",
     metavar="DST=VAL",
     help=r"Metadata fallback defaults  \[multi allowed]",
-    hidden=True,
 )
 overrides_opt: t.List[str] = Option(
     None,
     "--override",
     metavar="DST=VAL",
     help=r"Metadata manual overrides  \[multi allowed]",
-    hidden=True,
+)
+rules_file_opt: t.Optional[str] = Option(
+    None,
+    "--rules-file",
+    metavar="FILE",
+    show_default=False,
+    help=r"Load import rules from a YAML file",
 )
 rules_opt: t.List[str] = Option(
     [],
@@ -299,6 +356,117 @@ resume_local_opt = Option(
 )
 
 
+def test(  # noqa: PLR0912, PLR0913
+    path: str = Argument(
+        ...,
+        metavar="PATH",
+        help="File path or path-like string to test the import rules on",
+    ),
+    level: t.Optional[ImportLevel] = level_opt,
+    include: t.List[str] = include_opt,
+    exclude: t.List[str] = exclude_opt,
+    type: t.Optional[str] = type_opt,
+    mappings: t.List[str] = mappings_opt,
+    defaults: t.List[str] = defaults_opt,
+    overrides: t.List[str] = overrides_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
+    rules: t.List[str] = rules_opt,
+    missing_meta: MissingMeta = missing_meta_opt,
+) -> None:
+    r"""Test import rules on a given file path or path-like string.
+
+    Example:
+    fw-beta import test patient_0/study_172/series_1/000001.DCM \
+        --exclude 'path=~.DS_Store' \
+        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
+    """
+    if not Path(path).is_file():
+        raise Error(f"No such file: {path}")
+    rprint(f"Testing import for path:\n  {path}")
+    if rules:  # pragma: no cover
+        rules = [utils.load_model(ImportRule, rule) for rule in rules]
+    if rules_file:
+        with open(rules_file) as file:
+            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
+    rule_0 = dict(
+        level=level,
+        include=include,
+        exclude=exclude,
+        type=type,
+        mappings=mappings,
+        defaults=defaults,
+        overrides=overrides,
+    )
+    if rule_0 := {k: v for k, v in rule_0.items() if v}:
+        rules.insert(0, ImportRule(rule_0))  # pragma: no cover
+    if rules:
+        rprint("Using custom import rules:")
+    else:
+        rprint("Using default import rules:")
+        rules = DEFAULT_RULES
+    for rule in rules:
+        print_rule(rule)
+    storage = create_storage_client("fs://")
+    stat = storage.stat(path)
+    if rule := next((r for r in rules if r.match(stat)), None):
+        rprint("Using the first matching rule:")
+        print_rule(rule)
+    else:
+        rprint("No matching rules found - file status would be skipped")
+        return
+    if rule.type == "dicom":
+        try:
+            meta = rule.extract(stat, DICOM(path))  # TODO storage
+            filename = meta["acquisition.label"]
+            if filename.endswith(".zip"):
+                filename = filename[:-4]  # pragma: no cover
+            if rule.type and not filename.endswith(f".{rule.type}"):
+                filename += f".{rule.type}"
+                meta["file.name"] = f"{filename}.zip"
+        except Exception:  # pragma: no cover
+            rprint("Error loading DICOM - file status would be failed")
+            return
+    else:
+        meta = rule.extract(stat)
+        meta["file.name"] = Path(path).name
+    rprint("Extracted file upload metadata:")
+    rprint(yaml.safe_dump(meta.dict, sort_keys=False))
+    levels = ["project", "subject", "session", "acquisition"]
+    reqs = [f"{lvl}.label" for lvl in levels[: levels.index(rule.level)]]
+    missing = [f for f in [*reqs, "file.name"][1:] if f not in meta]
+    if missing:  # pragma: no cover
+        status = "failed" if missing_meta == "fail" else "skipped"
+        msg = f"file status would be {status}"
+        rprint(f"Missing meta fields {','.join(missing)} - {msg}")
+        return
+    rprint("File status would be success")
+
+
+def print_rule(rule: ImportRule) -> None:
+    """Print import rule formatted to stdout."""
+    rprint(f"- level: {rule.level}")
+    if rule.include:
+        inc = ", ".join(f"'{i}'" for i in rule.include)
+        rprint(f"  include: [{inc}]")
+    if rule.exclude:
+        exc = ", ".join(f"'{e}'" for e in rule.exclude)
+        rprint(f"  exclude: [{exc}]")
+    if rule.type:
+        rprint(f"  type: {rule.type}")
+    if rule.mappings:
+        rprint("  mappings:")
+        for src, dst in rule.mappings:
+            rprint(f"    - {src}={dst}")
+    if rule.defaults:  # pragma: no cover
+        rprint("  defaults:")
+        for dst, val in rule.defaults.items():
+            rprint(f"    {dst}: {val}")
+    if rule.overrides:  # pragma: no cover
+        rprint("  overrides:")
+        for dst, val in rule.overrides.items():
+            rprint(f"    {dst}: {val}")
+
+
 def run(  # noqa: PLR0913
     project: str = project_opt,
     storage: str = storage_opt,
@@ -312,6 +480,7 @@ def run(  # noqa: PLR0913
     mappings: t.List[str] = mappings_opt,
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
     rules: t.List[str] = rules_opt,
     conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
@@ -358,6 +527,7 @@ def run(  # noqa: PLR0913
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
+        rules_file=rules_file,
         rules=rules,
         conflict_strategy=conflict_strategy,
         dry_run=dry_run,
@@ -584,6 +754,7 @@ def create_schedule(  # noqa: PLR0913
     mappings: t.List[str] = mappings_opt,
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
     rules: t.List[str] = rules_opt,
     conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
@@ -614,6 +785,7 @@ def create_schedule(  # noqa: PLR0913
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
+        rules_file=rules_file,
         rules=rules,
         conflict_strategy=conflict_strategy,
         dry_run=dry_run,
@@ -746,19 +918,23 @@ def get_import_payload(**kwargs) -> dict:
         if storage_override := kwargs.pop("storage_override", None):
             override_dict = utils.load_storage_override(storage_type, storage_override)
     blob_session = kwargs.pop("blob_session", None)
-    first_rule = {
-        "level": kwargs.pop("level", None),
-        "include": kwargs.pop("include", []),
-        "exclude": kwargs.pop("exclude", []),
-        "type": kwargs.pop("type", None),
-        "zip": kwargs.pop("zip", None),
-        "mappings": kwargs.pop("mappings", []),
-        "defaults": kwargs.pop("defaults", []),
-        "overrides": kwargs.pop("overrides", []),
-    }
-    rules = [utils.load_model(ImportRule, rule) for rule in kwargs.pop("rules", [])]
-    if first_rule := {k: v for k, v in first_rule.items() if v}:
-        rules.insert(0, first_rule)
+    if rules := kwargs.pop("rules", []):
+        rules = [utils.load_model(ImportRule, rule) for rule in rules]
+    if rules_file := kwargs.pop("rules_file"):
+        with open(rules_file) as file:
+            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
+    rule_0 = dict(
+        level=kwargs.pop("level", None),
+        include=kwargs.pop("include", []),
+        exclude=kwargs.pop("exclude", []),
+        type=kwargs.pop("type", None),
+        zip=kwargs.pop("zip", None),
+        mappings=kwargs.pop("mappings", []),
+        defaults=kwargs.pop("defaults", []),
+        overrides=kwargs.pop("overrides", []),
+    )
+    if rule_0 := {k: v for k, v in rule_0.items() if v}:
+        rules.insert(0, ImportRule(**rule_0))
     imp = ImportCreate(
         refs={"project": project_id, "storage": storage, "blob_session": blob_session},
         rules=rules or None,
