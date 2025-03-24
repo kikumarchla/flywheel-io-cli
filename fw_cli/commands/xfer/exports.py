@@ -716,6 +716,8 @@ def show_export_progress(
             live.update(Group(*format_lines(prg)), refresh=True)
             if downloader:
                 downloader.raise_for_error()
+            if downloader and get_status(prg) in ["cancelling", "cancelled", "failed"]:
+                downloader.stop()
 
         try:
             while (wait and not is_final(prg)) or getattr(downloader, "running", False):
@@ -784,20 +786,23 @@ def format_progress(
     pf, pb = totals.get("processed_files") or 0, totals.get("processed_bytes") or 0
     # show progress bar
     if show_pbar:  # pragma: no cover
+        pulse = progress.get("stage") in ["waiting_for_snapshot", "scanning_snapshot"]
         pbar = utils.MultiColorProgressBar(
             width=50,
             completed=tr_b,
             failed=fb,
             skipped=sb,
             total=(db or 1),
-            pulse=progress.get("stage")
-            in ["waiting_for_snapshot", "scanning_snapshot"],
+            pulse=pulse,
         )
         cols = [s.bold(f"{'Export':<8}")]
         cols.append(pbar)
         # show percentage
-        percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
-        cols.append(f"{percentage:>4}")
+        if not pulse:
+            percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
+            cols.append(f"{percentage:>4}")
+        else:
+            cols.append("    ")
         # show speed if available
         if (
             progress.get("current_speed")
@@ -984,8 +989,11 @@ class LocalFileDownloader(Thread):
         # show percentage
         cf = self.totals.completed_bytes
         tf = self.totals.total_bytes
-        percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
-        cols.append(f"{percentage:>4}")
+        if not self.scanning:
+            percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
+            cols.append(f"{percentage:>4}")
+        else:
+            cols.append("    ")
         # show speed if available
         current_speed = self.totals.current_speed
         if self.running and current_speed:  # pragma: no cover
