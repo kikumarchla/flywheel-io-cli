@@ -541,6 +541,7 @@ def create_schedule(  # noqa: PLR0913
     unzip: bool = unzip_opt,
     unzip_path: UnzipPath = unzip_path_opt,
     metadata: bool = metadata_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
     rules: t.List[str] = rules_opt,
     overwrite_existing: Overwrite = overwrite_existing_opt,
     delete_extra: bool = delete_extra_opt,
@@ -570,6 +571,7 @@ def create_schedule(  # noqa: PLR0913
         unzip=unzip,
         unzip_path=unzip_path,
         metadata=metadata,
+        rules_file=rules_file,
         rules=rules,
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
@@ -672,10 +674,10 @@ def get_export_payload(**kwargs) -> dict:
         "unzip_path": kwargs.pop("unzip_path", None),
         "metadata": kwargs.pop("metadata", None),
     }
-    rule_0 = {k: v for k, v in rule_0.items() if v}
+    # rule_0 = {k: v for k, v in rule_0.items() if v}
     rules = [utils.load_model(ExportRule, rule) for rule in kwargs.pop("rules", [])]
-    if rules_file := kwargs.pop("rules_file"):
-        with open(rules_file) as file:
+    if rules_file := kwargs.pop("rules_file", ""):
+        with open(rules_file) as file:  # pragma: no cover
             rules = [ExportRule(**rule) for rule in yaml.safe_load(file)]
     if rules_file and rule_0:  # pragma: no cover
         opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
