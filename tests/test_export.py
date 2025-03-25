@@ -595,10 +595,10 @@ def test_export_files_to_local(cli, blob_api, tmp_path):
         "Project fw://grp/prj\n"
         "Storage /local/path\n"
         "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 10B/s\n"
+        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Discovered           1 file         1B\n"
         "Processed            1 file         1B\n"
-        "Transferred          1 file         1B\n"
-        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%"
+        "Transferred          1 file         1B"
     )
     # run - fail
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=500)

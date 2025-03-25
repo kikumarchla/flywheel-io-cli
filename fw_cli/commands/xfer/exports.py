@@ -814,6 +814,8 @@ def format_progress(
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid
+        if downloader:
+            yield from downloader.render()
     # progress stats
     cols.clear()
     grid = Table.grid(padding=(0, 1))
@@ -830,8 +832,6 @@ def format_progress(
         add_row(s.red("Failed"), f"{q(ff, 'file'):>15}", f"{hrsize(fb):>10}")
     if grid.rows:
         yield grid
-    if show_pbar and downloader:
-        yield from downloader.render()
 
 
 def format_page(page: dict) -> t.Union[Text, Table]:
@@ -912,7 +912,7 @@ class LocalFileDownloader(Thread):
         async def iter_blobs():
             params = {
                 "filter": [f"blob_session_id={self.blob_session._id}"],
-                "sort": ["_id:asc"],
+                "sort": ["id:asc"],
                 "limit": 100,
             }
             params |= after_id
@@ -920,7 +920,7 @@ class LocalFileDownloader(Thread):
             while (page := await fw.aget("/xfer/blobs", params=params)).results:
                 for blob in page.results:
                     self.totals.inc(total_files=1, total_bytes=blob.size)
-                    yield blob
+                    await self.queue.put(blob)
                 after_id["after_id"], total = (
                     page.results[-1]._id,
                     total + len(page.results),
@@ -931,11 +931,9 @@ class LocalFileDownloader(Thread):
         url = f"/xfer/blob-sessions/{self.blob_session._id}"
         # monitor the blob session for new blobs until it's closed
         while (await fw.aget(url)).open:  # pragma: no cover
-            async for blob in iter_blobs():
-                await self.queue.put(blob)
-            await asyncio.sleep(5)
-        async for blob in iter_blobs():
-            await self.queue.put(blob)
+            await iter_blobs()
+            await asyncio.sleep(1)
+        await iter_blobs()
         await self.queue.put(DONE)
         self.scanning = False
 
@@ -981,7 +979,7 @@ class LocalFileDownloader(Thread):
     def render(self):
         """Return a progress bar for the download."""
         cols: t.Any = [s.bold("Download")]
-        if not self.scanning and not self.totals.total_files:
+        if not (self.scanning or self.totals.total_files):
             return  # pragma: no cover
         pbar = utils.MultiColorProgressBar(
             width=50,
@@ -1004,7 +1002,7 @@ class LocalFileDownloader(Thread):
             bytes_per_sec = current_speed.bytes_per_sec
             if bytes_per_sec is not None:
                 speed = f"{hrsize(bytes_per_sec)}/s"
-                cols.append(f"{speed:>7}")
+                cols.append(f"{speed:>6}")
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid
