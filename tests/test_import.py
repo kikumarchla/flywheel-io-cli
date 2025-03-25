@@ -174,7 +174,7 @@ def api(api):
     return api
 
 
-def test_test_import(cli, app_dir):
+def test_import_test(cli, app_dir):
     result = cli.run("import test foo")
     assert result.exit_code == 1
     assert "No such file: foo" in result.stderr
@@ -278,46 +278,46 @@ def test_test_import(cli, app_dir):
     )
 
 
-def test_run_import_with_invalid_project(cli):
+def test_import_run_with_invalid_project(cli):
     result = cli.run(f"import run -pprj -s{S_ID} -m{META}")
     assert result.exit_code == 1
     assert "Error: Invalid project path/id" in result.stderr
 
 
-def test_run_import_with_invalid_project_not_exists(cli):
+def test_import_run_with_invalid_project_not_exists(cli):
     result = cli.run(f"import run -p{ID_0} -s{S_ID} -m{META}")
     assert result.exit_code == 1
     assert "Error: Could not find project" in result.stderr
 
 
-def test_run_import_with_invalid_storage(cli):
+def test_import_run_with_invalid_storage(cli):
     result = cli.run(f"import run -p{P_ID} -sfoo -m{META}")
     assert result.exit_code == 1
     assert "Error: Invalid storage id" in result.stderr
 
 
-def test_run_import_with_invalid_level(cli):
+def test_import_run_with_invalid_level(cli):
     result = cli.run(f"import run -p{P_ID} -s{S_ID} -m{META} --limit=-1")
     assert result.exit_code == 2
     expected = "Error: Invalid value for '--limit': Positive integer expected"
     assert expected in result.stderr
 
 
-def test_run_import_with_invalid_fail_fast(cli):
+def test_import_run_with_invalid_fail_fast(cli):
     result = cli.run(f"import run -p{P_ID} -s{S_ID} -m{META} --fail-fast=-1")
     assert result.exit_code == 2
     expected = "Error: Invalid value for '--fail-fast': Invalid number/percent"
     assert expected in result.stderr
 
 
-def test_run_import_with_defaults(cli, api, import_post):
+def test_import_run_with_defaults(cli, api, import_post):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait")
     assert result.exit_code == 0
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
     assert result.stdout == "Import 000000000000000000000003 started\n"
 
 
-def test_run_import_yaml(cli, api, import_post):
+def test_import_run_yaml(cli, api, import_post):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait --output yaml")
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
     assert result.exit_code == 0
@@ -325,7 +325,7 @@ def test_run_import_yaml(cli, api, import_post):
     assert_like(IMP, yaml.safe_load(result.stdout))
 
 
-def test_run_import_json(cli, api, import_post):
+def test_import_run_json(cli, api, import_post):
     result = cli.run(f"import run -p {P_ID} -s {S_ID} --no-wait --output json")
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
     assert result.exit_code == 0
@@ -334,7 +334,7 @@ def test_run_import_json(cli, api, import_post):
 
 
 # pre FLYW-24304 backward compat
-def test_run_import_with_defaults_compat(cli, api, import_post):
+def test_import_run_with_defaults_compat(cli, api, import_post):
     def post_import():
         payload = api.request.get_json()
         if not len(payload.get("rules", [])):
@@ -350,7 +350,7 @@ def test_run_import_with_defaults_compat(cli, api, import_post):
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_run_import_with_storage_override(cli, api, import_post):
+def test_import_run_with_storage_override(cli, api, import_post):
     import_post["storage_override"] = {"type": "s3", "prefix": "test"}
     cmd = f"import run -p{P_ID} -s{S_ID} --no-wait --storage-config prefix:test"
     result = cli.run(cmd)
@@ -358,7 +358,7 @@ def test_run_import_with_storage_override(cli, api, import_post):
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_run_import_with_conflict_strategy(cli, api, import_post):
+def test_import_run_with_conflict_strategy(cli, api, import_post):
     import_post["conflict_strategy"] = "update"
     cmd = f"import run -p{P_ID} -s{S_ID} --no-wait --conflict-strategy update"
     result = cli.run(cmd)
@@ -368,7 +368,7 @@ def test_run_import_with_conflict_strategy(cli, api, import_post):
     assert payload["conflict_strategy"] == "update"
 
 
-def test_run_import_with_dicom_mappings(cli, api, import_post):
+def test_import_run_with_dicom_mappings(cli, api, import_post):
     cmd = f"import run -p{P_ID} -s{S_ID} --no-wait -tdicom -mPatientName=sub"
     import_post["rules"] = [
         {"type": "dicom", "mappings": [["{PatientName}", "{subject.label}"]]},
@@ -378,7 +378,7 @@ def test_run_import_with_dicom_mappings(cli, api, import_post):
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_run_import_with_failure(cli, api):
+def test_import_run_with_failure(cli, api):
     prog = copy.deepcopy(PROG_0)
     prog["status"] = "failed"
     prog["elapsed_time"] = 20
@@ -410,7 +410,7 @@ def test_run_import_with_failure(cli, api):
     )
 
 
-def test_run_import_with_rules_file(cli, api, import_post, app_dir):
+def test_import_run_with_rules_file(cli, api, import_post, app_dir):
     rules_file = app_dir / "rules.yaml"
     rule = {
         "include": ["path=~a"],
@@ -425,7 +425,7 @@ def test_run_import_with_rules_file(cli, api, import_post, app_dir):
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_run_import_with_invalid_yaml(cli, api, import_post):
+def test_import_run_with_invalid_yaml(cli, api, import_post):
     rule = 'include:["path=~a"],mappings:["{path}={sub}"],type:x,zip:true'
     import_post.setdefault("rules", []).append(
         {
@@ -440,7 +440,7 @@ def test_run_import_with_invalid_yaml(cli, api, import_post):
     assert_like(import_post, api.request_map["POST /xfer/imports"].json)
 
 
-def test_get_import_text(cli, api):
+def test_import_get_text(cli, api):
     prog = copy.deepcopy(PROG_1)
     prog["totals"].update(
         {
@@ -467,7 +467,7 @@ def test_get_import_text(cli, api):
     )
 
 
-def test_get_import_wait(cli, api):
+def test_import_get_wait(cli, api):
     prog = copy.deepcopy(PROG_2)
     prog["totals"].update(
         {
@@ -496,7 +496,7 @@ def test_get_import_wait(cli, api):
     )
 
 
-def test_get_import_tree(cli, api):
+def test_import_get_tree(cli, api):
     # TODO integrate progress2 into the api fixture (then drop compat/events/stats)
     # TODO improve test to not just cover progress2 handling, but verify output
     sse = prog2_sse(PROG_0, PROG_1, PROG_2)
@@ -517,21 +517,21 @@ def test_get_import_tree(cli, api):
     )
 
 
-def test_get_import_json(cli):
+def test_import_get_json(cli):
     result = cli.run(f"import get {I_ID} -o json")
     assert result.exit_code == 0
     assert result.stdout[0] == "{"
     assert_like(IMP, json.loads(result.stdout))
 
 
-def test_get_import_yaml(cli):
+def test_import_get_yaml(cli):
     result = cli.run(f"import get {I_ID} -o yaml")
     assert result.exit_code == 0
     assert result.stdout[0] != "{"
     assert_like(IMP, yaml.safe_load(result.stdout))
 
 
-def test_get_import_report(cli, api, mocker):
+def test_import_get_report(cli, api, mocker):
     mocker.patch("time.sleep")
     report = "foo,bar,baz\nx,z,y\n"
     report_gz = gzip.compress("foo,bar,baz\nx,z,y\n".encode("utf8"))
@@ -550,13 +550,13 @@ def test_get_import_report(cli, api, mocker):
     assert result.stdout == report
 
 
-def test_get_import_report_before_completion(cli):
+def test_import_get_report_before_completion(cli):
     result = cli.run(f"import get {I_ID} --report=jsonl")
     assert result.exit_code == 0
     assert result.stdout == "Reports are only available after completion\n"
 
 
-def test_get_import_not_found(cli, api):
+def test_import_get_not_found(cli, api):
     resp = {"message": "No such import"}
     api.add_response(IMP_URL, resp, status=404)
     result = cli.run(f"import get {I_ID}")
@@ -898,7 +898,7 @@ def blob_api(api):
 
 
 @pytest.mark.timeout(3)
-def test_import_local_files(cli, blob_api, tmp_path):
+def test_import_run_local(cli, blob_api, tmp_path):
     # prep file
     src_dir = tmp_path / "src"
     src_dir.mkdir()
@@ -934,7 +934,7 @@ def test_import_local_files(cli, blob_api, tmp_path):
 
 
 @pytest.mark.timeout(3)
-def test_import_local_files_resume(cli, blob_api, tmp_path):
+def test_import_run_local_resume(cli, blob_api, tmp_path):
     blob_api.imp.pop("blob_session")
     blob_api.import_prog["totals"] = {
         "discovered_files": 1,
