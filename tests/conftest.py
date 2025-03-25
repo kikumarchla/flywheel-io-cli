@@ -34,8 +34,8 @@ def no_wrap_session(request):
 
 @pytest.fixture
 def no_wrap(mocker):
-    with mocker.patch("fw_cli.main.wrap_errors", False):
-        yield
+    mocker.patch("fw_cli.main.wrap_errors", False)
+    yield
 
 
 @pytest.fixture
