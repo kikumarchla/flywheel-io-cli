@@ -16,6 +16,7 @@ from pathlib import Path
 from threading import Thread
 
 import aiofiles
+import yaml
 from fw_client import ClientError, NotFound
 from fw_meta.exports import ExportLevel, ExportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
@@ -189,6 +190,14 @@ metadata_opt: bool = Option(
     help="Export .metadata.json files alongside the data",
 )
 
+rules_file_opt: t.Optional[str] = Option(
+    None,
+    "--rules-file",
+    metavar="FILE",
+    show_default=False,
+    help="Load export rules from a YAML file",
+)
+
 rules_opt: t.List[str] = Option(
     [],
     "-r",
@@ -271,6 +280,7 @@ def run(  # noqa: PLR0913
     unzip: bool = unzip_opt,
     unzip_path: UnzipPath = unzip_path_opt,
     metadata: bool = metadata_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
     rules: t.List[str] = rules_opt,
     overwrite_existing: Overwrite = overwrite_existing_opt,
     delete_extra: bool = delete_extra_opt,
@@ -314,6 +324,7 @@ def run(  # noqa: PLR0913
         unzip=unzip,
         unzip_path=unzip_path,
         metadata=metadata,
+        rules_file=rules_file,
         rules=rules,
         overwrite_existing=overwrite_existing,
         delete_extra=delete_extra,
@@ -652,7 +663,7 @@ def get_export_payload(**kwargs) -> dict:
         timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Export - created via CLI at {timestamp}"
-    first_rule = {
+    rule_0 = {
         "level": kwargs.pop("level", None),
         "include": kwargs.pop("include", []),
         "exclude": kwargs.pop("exclude", []),
@@ -661,9 +672,16 @@ def get_export_payload(**kwargs) -> dict:
         "unzip_path": kwargs.pop("unzip_path", None),
         "metadata": kwargs.pop("metadata", None),
     }
-    rules = kwargs.pop("rules", [])
-    rule_dicts = [utils.load_model(ExportRule, rule) for rule in rules]
-    rule_dicts.insert(0, first_rule)
+    rule_0 = {k: v for k, v in rule_0.items() if v}
+    rules = [utils.load_model(ExportRule, rule) for rule in kwargs.pop("rules", [])]
+    if rules_file := kwargs.pop("rules_file"):
+        with open(rules_file) as file:
+            rules = [ExportRule(**rule) for rule in yaml.safe_load(file)]
+    if rules_file and rule_0:  # pragma: no cover
+        opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
+        raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
+    if rule_0:
+        rules.insert(0, rule_0)
     export_payload = ExportCreate(
         label=label,
         refs={
@@ -672,7 +690,7 @@ def get_export_payload(**kwargs) -> dict:
             "snapshot": kwargs.pop("snapshot", None),
             "blob_session": kwargs.pop("blob_session", None),
         },
-        rules=rule_dicts,
+        rules=rules,
         storage_override=override_dict,
         **kwargs,
     )

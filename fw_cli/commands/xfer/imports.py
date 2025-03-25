@@ -272,7 +272,7 @@ rules_file_opt: t.Optional[str] = Option(
     "--rules-file",
     metavar="FILE",
     show_default=False,
-    help=r"Load import rules from a YAML file",
+    help="Load import rules from a YAML file",
 )
 rules_opt: t.List[str] = Option(
     [],
@@ -356,7 +356,7 @@ resume_local_opt = Option(
 )
 
 
-def test(  # noqa: PLR0912, PLR0913
+def test(  # noqa: PLR0912, PLR0913, PLR0915
     path: str = Argument(
         ...,
         metavar="PATH",
@@ -383,11 +383,6 @@ def test(  # noqa: PLR0912, PLR0913
     if not Path(path).is_file():
         raise Error(f"No such file: {path}")
     rprint(f"Testing import for path:\n  {path}")
-    if rules:  # pragma: no cover
-        rules = [utils.load_model(ImportRule, rule) for rule in rules]
-    if rules_file:
-        with open(rules_file) as file:
-            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
     rule_0 = dict(
         level=level,
         include=include,
@@ -397,8 +392,17 @@ def test(  # noqa: PLR0912, PLR0913
         defaults=defaults,
         overrides=overrides,
     )
-    if rule_0 := {k: v for k, v in rule_0.items() if v}:
-        rules.insert(0, ImportRule(rule_0))  # pragma: no cover
+    rule_0 = {k: v for k, v in rule_0.items() if v}
+    if rules:  # pragma: no cover
+        rules = [utils.load_model(ImportRule, rule) for rule in rules]
+    if rules_file:
+        with open(rules_file) as file:
+            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
+    if rules_file and rule_0:  # pragma: no cover
+        opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
+        raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
+    if rule_0:  # pragma: no cover
+        rules.insert(0, ImportRule(rule_0))
     if rules:
         rprint("Using custom import rules:")
     else:
@@ -918,11 +922,6 @@ def get_import_payload(**kwargs) -> dict:
         if storage_override := kwargs.pop("storage_override", None):
             override_dict = utils.load_storage_override(storage_type, storage_override)
     blob_session = kwargs.pop("blob_session", None)
-    if rules := kwargs.pop("rules", []):
-        rules = [utils.load_model(ImportRule, rule) for rule in rules]
-    if rules_file := kwargs.pop("rules_file"):
-        with open(rules_file) as file:
-            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
     rule_0 = dict(
         level=kwargs.pop("level", None),
         include=kwargs.pop("include", []),
@@ -933,7 +932,16 @@ def get_import_payload(**kwargs) -> dict:
         defaults=kwargs.pop("defaults", []),
         overrides=kwargs.pop("overrides", []),
     )
-    if rule_0 := {k: v for k, v in rule_0.items() if v}:
+    rule_0 = {k: v for k, v in rule_0.items() if v}
+    if rules := kwargs.pop("rules", []):
+        rules = [utils.load_model(ImportRule, rule) for rule in rules]
+    if rules_file := kwargs.pop("rules_file"):
+        with open(rules_file) as file:
+            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
+    if rules_file and rule_0:  # pragma: no cover
+        opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
+        raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
+    if rule_0:
         rules.insert(0, ImportRule(**rule_0))
     imp = ImportCreate(
         refs={"project": project_id, "storage": storage, "blob_session": blob_session},
