@@ -293,10 +293,13 @@ def run(  # noqa: PLR0913
     """
     blob_session = dst_dir = None
     if not utils.ID_RE.match(storage):
-        dst_dir = Path(storage).expanduser().resolve()
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        wait, storage_override = True, None
         project_id = utils.lookup_project_id(project)
+        dst_dir = Path(storage).expanduser().resolve()
+        try:
+            dst_dir.mkdir(parents=True, exist_ok=True)
+        except PermissionError as exc:  # pragma: no cover
+            raise Error(str(exc)) from None
+        wait, storage_override = True, None
         payload = {"project_id": project_id, "local_path": str(dst_dir)}
         blob_session = get_state().fw.post("/xfer/blob-sessions", json=payload)
 
@@ -716,6 +719,8 @@ def show_export_progress(
             live.update(Group(*format_lines(prg)), refresh=True)
             if downloader:
                 downloader.raise_for_error()
+            if downloader and get_status(prg) in ["cancelling", "cancelled", "failed"]:
+                downloader.stop()  # pragma: no cover
 
         try:
             while (wait and not is_final(prg)) or getattr(downloader, "running", False):
@@ -726,12 +731,11 @@ def show_export_progress(
             if downloader:
                 # TODO consider including used --profile in the command
                 cancel_cmd = f"fw-beta export cancel {export_id}"
-                raise Error(
-                    "Exception while downloading files:\n"
-                    f"{format_exc(exc)}\n\n"
-                    # TODO add resume
-                    f"To cancel the export:\n> {cancel_cmd}"
-                )
+                msg = f"Exception while downloading files:\n{format_exc(exc)}\n\n"
+                # TODO add resume
+                if not is_final(prg):  # pragma: no cover
+                    msg += f"To cancel the export:\n> {cancel_cmd}"
+                raise Error(msg)
             raise  # pragma: no cover
 
     if get_status(prg) == "failed":
@@ -784,20 +788,23 @@ def format_progress(
     pf, pb = totals.get("processed_files") or 0, totals.get("processed_bytes") or 0
     # show progress bar
     if show_pbar:  # pragma: no cover
+        pulse = progress.get("stage") in ["waiting_for_snapshot", "scanning_snapshot"]
         pbar = utils.MultiColorProgressBar(
             width=50,
             completed=tr_b,
             failed=fb,
             skipped=sb,
             total=(db or 1),
-            pulse=progress.get("stage")
-            in ["waiting_for_snapshot", "scanning_snapshot"],
+            pulse=pulse,
         )
         cols = [s.bold(f"{'Export':<8}")]
         cols.append(pbar)
         # show percentage
-        percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
-        cols.append(f"{percentage:>4}")
+        if not pulse:
+            percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
+            cols.append(f"{percentage:>4}")
+        else:
+            cols.append("    ")
         # show speed if available
         if (
             progress.get("current_speed")
@@ -905,7 +912,7 @@ class LocalFileDownloader(Thread):
         async def iter_blobs():
             params = {
                 "filter": [f"blob_session_id={self.blob_session._id}"],
-                "sort": ["_id:asc"],
+                "sort": ["id:asc"],
                 "limit": 100,
             }
             params |= after_id
@@ -913,7 +920,7 @@ class LocalFileDownloader(Thread):
             while (page := await fw.aget("/xfer/blobs", params=params)).results:
                 for blob in page.results:
                     self.totals.inc(total_files=1, total_bytes=blob.size)
-                    yield blob
+                    await self.queue.put(blob)
                 after_id["after_id"], total = (
                     page.results[-1]._id,
                     total + len(page.results),
@@ -924,11 +931,9 @@ class LocalFileDownloader(Thread):
         url = f"/xfer/blob-sessions/{self.blob_session._id}"
         # monitor the blob session for new blobs until it's closed
         while (await fw.aget(url)).open:  # pragma: no cover
-            async for blob in iter_blobs():
-                await self.queue.put(blob)
-            await asyncio.sleep(5)
-        async for blob in iter_blobs():
-            await self.queue.put(blob)
+            await iter_blobs()
+            await asyncio.sleep(1)
+        await iter_blobs()
         await self.queue.put(DONE)
         self.scanning = False
 
@@ -960,19 +965,21 @@ class LocalFileDownloader(Thread):
         """Download a single file."""
         fw = get_state().fw
         download = await fw.apost(f"/xfer/blobs/{file._id}/download")
+        remaining_bytes = file.size
         async with fw.astream("GET", download.download_url) as resp:
             dst_file = self.dst_dir / file.path
             dst_file.parent.mkdir(parents=True, exist_ok=True)
             async with aiofiles.open(dst_file, "wb") as wf:
                 async for chunk in resp.aiter_bytes():
                     await wf.write(chunk)
-                    self.totals.inc(completed_bytes=len(chunk))
+                    self.totals.inc(completed_bytes=min(remaining_bytes, len(chunk)))
+                    remaining_bytes = max(0, remaining_bytes - len(chunk))
         self.totals.inc(completed_files=1)
 
     def render(self):
         """Return a progress bar for the download."""
         cols: t.Any = [s.bold("Download")]
-        if not self.scanning and not self.totals.total_files:
+        if not (self.scanning or self.totals.total_files):
             return  # pragma: no cover
         pbar = utils.MultiColorProgressBar(
             width=50,
@@ -984,15 +991,18 @@ class LocalFileDownloader(Thread):
         # show percentage
         cf = self.totals.completed_bytes
         tf = self.totals.total_bytes
-        percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
-        cols.append(f"{percentage:>4}")
+        if not self.scanning:
+            percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
+            cols.append(f"{percentage:>4}")
+        else:
+            cols.append("    ")
         # show speed if available
         current_speed = self.totals.current_speed
         if self.running and current_speed:  # pragma: no cover
             bytes_per_sec = current_speed.bytes_per_sec
             if bytes_per_sec is not None:
                 speed = f"{hrsize(bytes_per_sec)}/s"
-                cols.append(f"{speed:>7}")
+                cols.append(f"{speed:>6}")
         grid = Table.grid(padding=(0, 1))
         grid.add_row(*cols)
         yield grid

@@ -607,8 +607,7 @@ def test_export_files_to_local(cli, blob_api, tmp_path):
     assert result.exit_code == 1
     expected = (
         r".*Exception while downloading files:\n"
-        r".*500 INTERNAL SERVER ERROR.*\n\n"
-        f"To cancel the export:\n> fw-beta export cancel {E_ID}\n"
+        r".*500 INTERNAL SERVER ERROR.*"
     )
     assert re.search(expected, result.stderr, re.M)
 
