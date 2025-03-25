@@ -87,13 +87,13 @@ def api(api):
     return api
 
 
-def test_export_with_invalid_project(cli):
+def test_export_run_with_invalid_project(cli):
     result = cli.run("export run -p prj -s storage")
     assert result.exit_code == 1
     assert "Error: Invalid project path/id" in result.stderr
 
 
-def test_export_with_invalid_project_not_exists(cli):
+def test_export_run_with_invalid_project_not_exists(cli):
     result = cli.run(f"export run -p {ID_0} -s storage")
     assert result.exit_code == 1
     assert "Error: Could not find project" in result.stderr
@@ -102,14 +102,14 @@ def test_export_with_invalid_project_not_exists(cli):
 EXPORT_CMD = f"export run -p {P_ID} -s {S_ID} --no-wait"
 
 
-def test_export_with_defaults(cli, api):
+def test_export_run_with_defaults(cli, api):
     result = cli.run(EXPORT_CMD)
     assert result.exit_code == 0
     assert result.stdout == "Export 000000000000000000000003 started\n"
     assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_with_wait(cli, api):
+def test_export_run_with_wait(cli, api):
     progress = copy.deepcopy(PROGRESS)
     progress["status"] = "success"
     api.add_response(f"/xfer/exports/{E_ID}/progress2", progress)
@@ -128,24 +128,25 @@ def test_export_with_wait(cli, api):
     assert_like(export_post(), api.request_map["POST /xfer/exports"].json)
 
 
-def test_run_export_yaml(cli, api):
+def test_export_run_yaml_output(cli, api):
     result = cli.run(EXPORT_CMD + " --no-wait --output yaml")
     assert result.exit_code == 0
     assert result.stdout[0] != "{"
     assert_like(EXP, yaml.safe_load(result.stdout))
 
 
-def test_run_export_json(cli, api):
+def test_export_run_json_output(cli, api):
     result = cli.run(EXPORT_CMD + " --no-wait --output json")
     assert result.exit_code == 0
     assert result.stdout[0] == "{"
     assert_like(EXP, json.loads(result.stdout))
 
 
-def test_export_metadata(cli, api):
+def test_export_run_with_metadata(cli, api):
     result = cli.run(
-        EXPORT_CMD
-        + " --no-wait --metadata --include sub=~a --rule 'level:subject, metadata:True', --rule 'level:project,metadata: False'"
+        f"{EXPORT_CMD} --no-wait --metadata --include sub=~a"
+        " --rule 'level:subject, metadata:True'"
+        " --rule 'level:project,metadata: False'"
     )
     assert result.exit_code == 0
     include = ["subject.label=~a"]
@@ -159,7 +160,7 @@ def test_export_metadata(cli, api):
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_with_include_exclude(cli, api):
+def test_export_run_with_include_exclude(cli, api):
     result = cli.run(f"{EXPORT_CMD} --include sub=~a --include ses=b --exclude acq!=c")
     assert result.exit_code == 0
     include = ["subject.label=~a", "session.label=b"]
@@ -168,21 +169,21 @@ def test_export_with_include_exclude(cli, api):
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_with_extra_rule(cli, api):
+def test_export_run_with_extra_rule(cli, api):
     result = cli.run(f"{EXPORT_CMD} --rule 'level: subject'")
     assert result.exit_code == 0
     expected = export_post(rules=[{}, {"level": "subject"}])
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_with_storage_override(cli, api):
+def test_export_run_with_storage_override(cli, api):
     result = cli.run(f"{EXPORT_CMD} --storage-config prefix:test")
     assert result.exit_code == 0
     expected = export_post(storage_override={"type": "s3", "prefix": "test"})
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_with_project_path(cli, api):
+def test_export_run_with_project_path(cli, api):
     lookup_resp = {"_id": P_ID, "label": "Project", "node_type": "project"}
     api.add_response("/api/lookup", lookup_resp, method="POST")
     result = cli.run(f"export run -p grp/prj -s {S_ID} --no-wait")
@@ -244,7 +245,7 @@ def test_export_get_failed(cli, api):
     )
 
 
-def test_export_get_not_found(cli, api):
+def test_export_get_raises_on_not_found(cli, api):
     resp = {"message": "No such export"}
     api.add_response(f"/xfer/exports/{ID_0}", resp, status=404)
     result = cli.run(f"export get {ID_0}")
@@ -252,21 +253,22 @@ def test_export_get_not_found(cli, api):
     assert "Error: No such export" in result.stderr
 
 
-def test_export_get_json(cli):
+def test_export_get_json_output(cli):
     result = cli.run(f"export get {E_ID} -o json")
     assert result.exit_code == 0
     assert result.stdout[0] == "{"
     assert_like(EXP, json.loads(result.stdout))
 
 
-def test_export_get_yaml(cli):
+def test_export_get_yaml_output(cli):
     result = cli.run(f"export get {E_ID} -o yaml")
     assert result.exit_code == 0
     assert result.stdout[0] != "{"
     assert_like(EXP, yaml.safe_load(result.stdout))
 
 
-def test_export_get_report(cli, api, mocker):
+# NOTE compat: xfer generating csv on demand in the backround (~19.4?)
+def test_export_get_report_polling_compat(cli, api, mocker):
     mocker.patch("time.sleep")
     report = "foo,bar,baz\nx,z,y\n"
     report_gz = gzip.compress("foo,bar,baz\nx,z,y\n".encode("utf8"))
@@ -285,7 +287,18 @@ def test_export_get_report(cli, api, mocker):
     assert result.stdout == report
 
 
-def test_export_get_report_before_completion(cli):
+def test_export_get_report(cli, api):
+    csv = b"src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n"
+    api.add_response(f"/xfer/exports/{E_ID}/report", {"url": f"{api.url}/signed-url"})
+    api.add_callback("/signed-url", lambda: (gzip.compress(csv), 200))
+    exp_resp = EXP.copy()
+    exp_resp["status"] = "success"
+    api.add_response(f"/xfer/exports/{E_ID}", exp_resp)
+    result = cli.run(f"export get {E_ID} --report=csv")
+    assert result.exit_code == 0
+
+
+def test_export_get_report_before_completion_prints_message(cli):
     result = cli.run(f"export get {E_ID} --report=jsonl")
     assert result.exit_code == 0
     assert result.stdout == "Reports are only available after completion\n"
@@ -323,14 +336,14 @@ def test_export_rerun(cli, api):
     )
 
 
-def test_export_path_escape_curly(cli, api):
+def test_export_run_path_escape_curly(cli, api):
     result = cli.run(f"{EXPORT_CMD} --path " + r"'{acq}\{\}'")
     assert result.exit_code == 0
     expected = export_post(rules=[{"path": r"{acquisition.label}\{\}"}])
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_raises_with_invalid_field(cli):
+def test_export_run_raises_with_invalid_field(cli):
     result = cli.run(f"{EXPORT_CMD} --level subject --path '{{acq}}'")
     assert result.exit_code == 1
     result = cli.run(f"{EXPORT_CMD} --path '{{invalid}}'")
@@ -338,13 +351,13 @@ def test_export_raises_with_invalid_field(cli):
     # TODO improve and validate error message
 
 
-def test_export_raises_with_invalid_filter_filed(cli):
+def test_export_run_raises_with_invalid_filter_field(cli):
     result = cli.run(f"{EXPORT_CMD} --level subject --include acq=b")
     assert result.exit_code == 1
     # TODO improve and validate error message
 
 
-def test_list_export(cli, api, mocker):
+def test_export_list(cli, api, mocker):
     now = datetime.now()
     mocker.patch("fw_utils.get_datetime", now)
     id_0 = f"{'ID':<24}"  # header
@@ -371,7 +384,7 @@ def test_list_export(cli, api, mocker):
     )
 
 
-def test_list_exports_empty(cli, api):
+def test_export_list_empty(cli, api):
     api.add_response("/xfer/exports", {"results": []})
     result = cli.run("exports list")
     assert result.exit_code == 0
@@ -397,17 +410,6 @@ def export_post(**kwargs):
     kwargs.setdefault("overwrite_existing", "auto")
     kwargs.setdefault("delete_extra", False)
     return kwargs
-
-
-def test_report(cli, api):
-    csv = b"src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n"
-    api.add_response(f"/xfer/exports/{E_ID}/report", {"url": f"{api.url}/signed-url"})
-    api.add_callback("/signed-url", lambda: (gzip.compress(csv), 200))
-    exp_resp = EXP.copy()
-    exp_resp["status"] = "success"
-    api.add_response(f"/xfer/exports/{E_ID}", exp_resp)
-    result = cli.run(f"export get {E_ID} --report=csv")
-    assert result.exit_code == 0
 
 
 def test_export_schedule_create(cli, api):
@@ -534,7 +536,7 @@ def test_export_schedule_cancel_raises_w_invalid_op_type(cli, api):
     assert "Unexpected schedule operation type" in result.stderr
 
 
-def test_export_with_invalid_fail_fast(cli):
+def test_export_run_with_invalid_fail_fast(cli):
     result = cli.run(f"export run -p {P_ID} -s storage --fail-fast invalid")
     assert result.exit_code == 2
     expected = "Error: Invalid value for '--fail-fast': Invalid number/percent"

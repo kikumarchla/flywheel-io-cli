@@ -29,6 +29,7 @@ exp_schedule.add_command(exports.cancel_schedule, name="cancel")
 
 
 imp_cmd = FWTyper(name="import", help=imports.__doc__)
+imp_cmd.add_command(imports.test)
 imp_cmd.add_command(imports.run)
 imp_cmd.add_command(imp_schedule)
 imp_cmd.add_command(imp_schedule, name="schedules", alias_of="schedule")
