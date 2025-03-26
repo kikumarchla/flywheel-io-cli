@@ -56,8 +56,8 @@ def get_container_by_id(mocker):
 
 
 @pytest.fixture
-def get_gears_by_filter(mocker):
-    m = mocker.patch("fw_cli.commands.job.batch_run.get_gears_by_filter")
+def get_gears_by_name_or_label(mocker):
+    m = mocker.patch("fw_cli.commands.job.batch_run.get_gears_by_name_or_label")
     m.return_value = [{"id": "gear_id"}]
 
 
@@ -94,7 +94,7 @@ def get_acqs(api):
 @pytest.fixture
 def mocks(
     lookup,
-    get_gears_by_filter,
+    get_gears_by_name_or_label,
     get_gear_doc_by_id,
     create_batch,
     run_batch,
@@ -130,7 +130,9 @@ def test_invalid_path(mocks, cli, mocker):
 
 
 def test_gear_not_found(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch_run.get_gears_by_filter", return_value=[])
+    mocker.patch(
+        "fw_cli.commands.job.batch_run.get_gears_by_name_or_label", return_value=[]
+    )
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
     assert result.exit_code != 0
     assert "Gear gear_name:1.0.0 not found." in result.stderr
@@ -193,7 +195,7 @@ def test_decline_run_batch_job(mocks, cli, mocker):
 
 def test_multiple_gears_found(mocks, cli, mocker):
     mocker.patch(
-        "fw_cli.commands.job.batch_run.get_gears_by_filter",
+        "fw_cli.commands.job.batch_run.get_gears_by_name_or_label",
         return_value=[{"id": "gear_id1"}, {"id": "gear_id2"}],
     )
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
@@ -274,7 +276,7 @@ def test_get_target_list_with_input_acq_container(fw_client):
     assert not fw_client.get.called
 
 
-def test_get_gear_doc_by_id(mocker, get_gears_by_filter, lookup, api, cli):
+def test_get_gear_doc_by_id(mocker, get_gears_by_name_or_label, lookup, api, cli):
     mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
     api.add_response(
         url="/api/gears/gear_id", body=EXAMPLE_GEAR, status=200, method="GET"

@@ -12,7 +12,11 @@ from typer import Argument, Option, confirm, prompt
 
 from ...exceptions import Error
 from ...state import get_state
-from ..gear.utils import get_container_by_id, get_gear_doc_by_id, get_gears_by_filter
+from ..gear.utils import (
+    get_container_by_id,
+    get_gear_doc_by_id,
+    get_gears_by_name_or_label,
+)
 from ..utils import Node, lookup
 
 log = logging.getLogger(__name__)
@@ -81,22 +85,22 @@ def batch_run(
       the optional input.
 
     Examples:
-        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container1 fw://container2`
+        `fw-beta job batch_run gear_name 1.0.0 'fw://path/to/container1' 'fw://container2'`
             Run a batch job with the specified gear and containers.
 
-        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container -m`
+        `fw-beta job batch_run gear_name 1.0.0 'fw://path/to/container' -m`
             Modify the gear configuration before running.
 
-        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container -o flexible`
+        `fw-beta job batch_run gear_name 1.0.0 'fw://path/to/container' -o flexible`
             Handle optional input files flexibly.
 
-        `fw-beta job batch_run gear_name 1.0.0 fw://path/to/container -y`
+        `fw-beta job batch_run gear_name 1.0.0 'fw://path/to/container' -y`
             Automatically answer yes to all prompts.
     """
     state = get_state()
 
-    gear_list = get_gears_by_filter(
-        f"gear.name={gear_name},gear.version={gear_version}", state.fw
+    gear_list = get_gears_by_name_or_label(
+        gear_name, f"gear.version={gear_version}", state.fw
     )
     if len(gear_list) != 1:
         raise Error(f"Gear {gear_name}:{gear_version} not found.")

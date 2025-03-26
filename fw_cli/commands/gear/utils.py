@@ -312,7 +312,7 @@ def gear_dict_from_names_or_ids(
 
 
 def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
-    """Get all gears matching a name and optional version."""
+    """Get all gears matching a filter."""
     params: t.Dict[str, t.Any] = {
         "all_versions": True,
         "include_invalid": True,
@@ -334,6 +334,22 @@ def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
             }
         )
     return gear_dict
+
+
+def get_gears_by_name_or_label(
+    name_or_label: str, remaining_filter_: str, fw: FWClient, **kwargs
+) -> t.Optional[t.Dict]:
+    """Retrieve gears by name/label. Search with "gear.name" first, fall back to "gear.label"."""
+    name_filter_ = f"gear.name={name_or_label}," + remaining_filter_
+    name = get_gears_by_filter(name_filter_, fw, **kwargs)
+
+    label_filter_ = f"gear.label={name_or_label}," + remaining_filter_
+    label = get_gears_by_filter(label_filter_, fw, **kwargs)
+
+    if len(name) > 0:
+        return name
+    else:
+        return label
 
 
 def get_gear_by_id(id_: str, fw: FWClient):
