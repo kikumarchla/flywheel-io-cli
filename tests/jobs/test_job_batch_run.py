@@ -284,3 +284,22 @@ def test_get_gear_doc_by_id(mocker, get_gears_by_name_or_label, lookup, api, cli
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/nothing")
     assert "No target acquisitions found" in result.stderr
     assert "GET /api/gears/gear_id" in api.request_log
+
+
+def test_get_gears_by_name_or_label(mocker, api, cli, get_gear_doc_by_id):
+    mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
+    api.add_response(
+        url="/api/gears/",
+        body=[
+            {
+                "_id": "gear_id",
+                "disabled": False,
+                "gear": {"name": "g_name", "version": "g_version", "label": "g_label"},
+            }
+        ],
+        status=200,
+        method="GET",
+    )
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/nothing")
+    assert "not found" not in result.stderr
+    assert "Error: Invalid container" in result.stderr
