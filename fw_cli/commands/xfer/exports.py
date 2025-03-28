@@ -677,6 +677,7 @@ def get_export_payload(**kwargs) -> dict:
         "unzip_path": kwargs.pop("unzip_path", None),
         "metadata": kwargs.pop("metadata", None),
     }
+    # TODO FLYW-27768 - establish backend defaults
     # rule_0 = {k: v for k, v in rule_0.items() if v}
     rules = [utils.load_model(ExportRule, rule) for rule in kwargs.pop("rules", [])]
     if rules_file := kwargs.pop("rules_file", ""):
@@ -686,7 +687,7 @@ def get_export_payload(**kwargs) -> dict:
         opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
         raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
     if rule_0:
-        rules.insert(0, rule_0)
+        rules.insert(0, ExportRule(**rule_0))
     export_payload = ExportCreate(
         label=label,
         refs={
