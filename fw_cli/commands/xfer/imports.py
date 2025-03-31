@@ -401,7 +401,7 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
         opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
         raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
     if rule_0:  # pragma: no cover
-        rules.insert(0, ImportRule(rule_0))
+        rules.insert(0, ImportRule(**rule_0))
     if rules:
         rprint("Using custom import rules:")
     else:
