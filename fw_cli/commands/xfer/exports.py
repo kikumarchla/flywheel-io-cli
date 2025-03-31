@@ -683,7 +683,7 @@ def get_export_payload(**kwargs) -> dict:
     if rules_file := kwargs.pop("rules_file", ""):
         with open(rules_file) as file:  # pragma: no cover
             rules = [ExportRule(**rule) for rule in yaml.safe_load(file)]
-    if rules_file and rule_0:  # pragma: no cover
+    if rules_file and any(rule_0.values()):  # pragma: no cover
         opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
         raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
     if rule_0:
