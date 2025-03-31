@@ -1,6 +1,7 @@
-"""Mkdocs plugin for FLywheel CLI."""
+"""Mkdocs plugin for Flywheel CLI."""
 
 import base64
+import json
 import multiprocessing
 import re
 import typing as t
@@ -28,7 +29,7 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         self.template_loader = FileSystemLoader(f"{DIR}/templates")
 
     def on_serve(self, server, config, builder):
-        """Watch CLI source dir to enable livereload on code changes."""
+        """Watch CLI source dir to enable live reload on code changes."""
         # TODO can remove this once new mkdocs released where it can be
         # configured from config file
         server.watch(f"{DIR.parent}/fw_cli", builder)
@@ -87,7 +88,7 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         usage = self.usages.get(cmd_name)
         base_url = mkdocs.utils.get_relative_url(".", page.url)
         asciinema_ = partial(asciinema, base_url=base_url)
-        return template.render(usage=usage, asciinema=asciinema_)
+        return template.render(usage=usage, asciinema=asciinema_, versions=VERSIONS)
 
 
 def nav_dict_to_nav_list(nav_dict: dict):
@@ -153,3 +154,16 @@ def asciinema(path, poster="npt:0:0.1", theme="fw", rows="25", base_url=""):
         f'<asciinema-player src="{base_url}/assets/asciinema/{path}" '
         f'poster="{poster}" rows="{rows}" theme="{theme}" />'
     )
+
+
+def get_versions() -> str:
+    """Get version compatibility matrix."""
+    versions = json.loads((DIR.parent / "versions.json").read_text())
+    markdown = "| Flywheel | fw-beta |\n"
+    markdown += "|----------|---------|\n"
+    for fw_ver, cli_ver in versions.items():
+        markdown += f"|{fw_ver:>10}|{', '.join(cli_ver):>10}|\n"
+    return markdown
+
+
+VERSIONS = get_versions()

@@ -18,18 +18,23 @@ from .exceptions import Error
 
 log = logging.getLogger(__name__)
 
-LOGS_RETAINED = int(os.getenv(f"{ENV_PREFIX}_LOGS_RETAINED", "50"))
-RETRY_BACKOFF_FACTOR = float(os.getenv(f"{ENV_PREFIX}_RETRY_BACKOFF_FACTOR", "0.1"))
-RETRY_TOTAL = float(os.getenv(f"{ENV_PREFIX}_RETRY_TOTAL", "3"))
-CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
-READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
-SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
-CONCURRENT_FILE_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_UPLOADS", "8"))
-CONCURRENT_CHUNK_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_CHUNK_UPLOADS", "4"))
+
+def getenv(cls: type, key: str, default=None):
+    """Return config from prefixed envvar, with type casting and default."""
+    return cls(os.getenv(f"{ENV_PREFIX}_{key}", default))
+
+
+LOGS_RETAINED = getenv(int, "LOGS_RETAINED", "50")
+LIVE_REFRESH_INTERVAL = getenv(float, "LIVE_REFRESH_INTERVAL", "1")
+RETRY_BACKOFF_FACTOR = getenv(float, "RETRY_BACKOFF_FACTOR", "0.1")
+RETRY_TOTAL = getenv(float, "RETRY_TOTAL", "3")
+CONNECT_TIMEOUT = getenv(int, "CONNECT_TIMEOUT", "10")
+READ_TIMEOUT = getenv(int, "READ_TIMEOUT", "30")
+SSL_VERIFY = getenv(str, "SSL_VERIFY", "")
+CONCURRENT_FILE_UPLOADS = getenv(int, "CONCURRENT_FILE_UPLOADS", "8")
+CONCURRENT_CHUNK_UPLOADS = getenv(int, "CONCURRENT_CHUNK_UPLOADS", "4")
 # TODO implement range-reads / chunks for downloads to improve large file performance
-CONCURRENT_FILE_DOWNLOADS = int(
-    os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_DOWNLOADS", "8")
-)
+CONCURRENT_FILE_DOWNLOADS = getenv(int, "CONCURRENT_FILE_DOWNLOADS", "8")
 
 
 @functools.lru_cache()
