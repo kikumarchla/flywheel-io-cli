@@ -31,9 +31,10 @@ from rich.table import Column, Table
 from rich.text import Text
 from typer import Argument, BadParameter, Context, Exit, Option
 
+from ... import state
 from ... import styles as s
 from ...exceptions import Error
-from ...state import CONCURRENT_FILE_DOWNLOADS, get_state
+from ...state import get_state
 from .. import utils
 from . import schedules, storages
 from .utils import (
@@ -404,8 +405,7 @@ def get_(  # noqa: PLR0913
     if report:
         report_url = f"/xfer/exports/{export_id}/report?format={report.value}"
         while not (url := fw.get(report_url).url):
-            # TODO stderr spinner / notification when generating large CSV
-            time.sleep(1)
+            time.sleep(state.LIVE_REFRESH_INTERVAL)
         with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
             for line in rf:
                 print(line, end="")
@@ -746,7 +746,7 @@ def show_export_progress(
         try:
             while (wait and not is_final(prg)) or getattr(downloader, "running", False):
                 update()
-                time.sleep(1)
+                time.sleep(state.LIVE_REFRESH_INTERVAL)
             update()
         except Exception as exc:
             if downloader:
@@ -953,7 +953,7 @@ class LocalFileDownloader(Thread):
         # monitor the blob session for new blobs until it's closed
         while (await fw.aget(url)).open:  # pragma: no cover
             await iter_blobs()
-            await asyncio.sleep(1)
+            await asyncio.sleep(state.LIVE_REFRESH_INTERVAL)
         await iter_blobs()
         await self.queue.put(DONE)
         self.scanning = False
@@ -962,7 +962,7 @@ class LocalFileDownloader(Thread):
         """Download files added to the queue."""
         tasks = []
         try:
-            files_semaphore = asyncio.Semaphore(CONCURRENT_FILE_DOWNLOADS)
+            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_DOWNLOADS)
             while self.scanning or not self.queue.empty():
                 await asyncio.gather(*[t for t in tasks if t.done()])
                 try:

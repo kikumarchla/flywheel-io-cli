@@ -14,6 +14,7 @@ from rich.table import Table
 from rich.text import Text
 from typer import Argument, Option
 
+from ... import state
 from ...exceptions import Error, Exit
 from ...state import get_state
 from ...styles import cyan, status
@@ -159,7 +160,7 @@ def create(  # noqa: PLR0913
     text = format_storage(storage)
     with Live(text, auto_refresh=False) as live:  # pragma: no cover
         while wait and storage.status_check not in {"success", "failed"}:
-            time.sleep(1)
+            time.sleep(state.LIVE_REFRESH_INTERVAL)
             storage = fw.get(f"/xfer/storages/{storage['_id']}")
             live.update(format_storage(storage), refresh=True)
 
@@ -308,7 +309,7 @@ def update(  # noqa: PLR0913
     text = format_storage(storage)
     with Live(text, auto_refresh=False) as live:  # pragma: no cover
         while wait and storage.status_check not in {"success", "failed"}:
-            time.sleep(1)
+            time.sleep(state.LIVE_REFRESH_INTERVAL)
             storage = fw.get(f"/xfer/storages/{storage['_id']}")
             live.update(format_storage(storage), refresh=True)
 
