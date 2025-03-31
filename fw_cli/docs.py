@@ -1,4 +1,4 @@
-"""Mkdocs plugin for FLywheel CLI."""
+"""Mkdocs plugin for Flywheel CLI."""
 
 import base64
 import json
