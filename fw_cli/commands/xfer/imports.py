@@ -38,9 +38,10 @@ from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, BadParameter, Context, Exit, Option
 
+from ... import state
 from ... import styles as s
 from ...exceptions import Error
-from ...state import CONCURRENT_CHUNK_UPLOADS, CONCURRENT_FILE_UPLOADS, get_state
+from ...state import get_state
 from .. import utils
 from . import schedules, storages
 from .utils import (
@@ -619,8 +620,7 @@ def get_(  # noqa: PLR0913
     if report:
         report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
         while not (url := fw.get(report_url).url):
-            # TODO stderr spinner / notification when generating large CSV
-            time.sleep(1)
+            time.sleep(state.LIVE_REFRESH_INTERVAL)
         with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
             for line in rf:
                 print(line, end="")
@@ -990,7 +990,7 @@ def show_import_progress(  # noqa: PLR0915
     with Live(group, refresh_per_second=10, console=console) as live:
         try:
             while wait and not is_final(progress):
-                time.sleep(1)
+                time.sleep(state.LIVE_REFRESH_INTERVAL)
                 progress = next(progress_stream)
                 live.update(Group(*render(progress)), refresh=True)
                 if local_uploader:
@@ -1003,7 +1003,7 @@ def show_import_progress(  # noqa: PLR0915
                 upload_interrupt = "Received CTRL+C" if is_ctrl_c else format_exc(exc)
                 get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
                 while not is_final(progress):  # pragma: no cover
-                    time.sleep(1)
+                    time.sleep(state.LIVE_REFRESH_INTERVAL)
                     progress = next(progress_stream)
                     live.update(Group(*render(progress)), refresh=True)
             raise
@@ -1402,7 +1402,7 @@ class LocalFileUploader(Thread):
         """Upload files from the queue."""
         tasks = []
         try:
-            files_semaphore = asyncio.Semaphore(CONCURRENT_FILE_UPLOADS)
+            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_UPLOADS)
 
             while (file := await self.queue.get()) is not DONE:
                 await files_semaphore.acquire()
@@ -1433,7 +1433,7 @@ class LocalFileUploader(Thread):
         params = {"multipart": is_multipart}
         blob = await fw.apost("/xfer/blobs", json=payload, params=params)
         file_path = self.source_dir / file.path
-        chunk_semaphore = asyncio.Semaphore(CONCURRENT_CHUNK_UPLOADS)
+        chunk_semaphore = asyncio.Semaphore(state.CONCURRENT_CHUNK_UPLOADS)
         chunk_tasks = []
         chunk_index, parts = 0, None
 
