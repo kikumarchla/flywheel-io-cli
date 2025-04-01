@@ -27,12 +27,30 @@ main() {
         has python3 || die "Missing required dependency: python3 (musl libc)"
         PYTHON_BIN=$(which python3)
     fi
-    DOWNLOAD_CMD=$(has wget && echo "wget -q" || echo "curl -fLSsO")
-    SHASUM_CMD=$(has shasum && echo "shasum -a256" || echo sha256sum)
-    SHASUM_CMD="$SHASUM_CMD $($SHASUM_CMD --help 2>&1 | grep -o -- --status || printf %s -s)"
-    for DEP in grep sed tar "${DOWNLOAD_CMD%% *}" "${SHASUM_CMD%% *}"; do
+    HTTP_BIN=$(has wget && echo "wget" || echo "curl")
+    SHASUM_BIN=$(has shasum && echo "shasum" || echo sha256sum)
+    for DEP in grep sed tar "$HTTP_BIN" "$SHASUM_BIN"; do
         has "$DEP" || die "Missing required dependency: $DEP"
     done
+    if [ -n "${FW_SITE_URL:-}" ]; then
+        FETCH_CMD=${HTTP_BIN}_fetch
+        FW_SITE_URL=${FW_SITE_URL%/}
+        REMOTE_CLI_VERSION=$($FETCH_CMD "$FW_SITE_URL/xfer/version" 2>/dev/null \
+            | sed -n 's/.*"cli_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+        if [ -z "$REMOTE_CLI_VERSION" ]; then
+            wrn "Failed to get CLI version from $FW_SITE_URL, fallback to $CLI_VERSION"
+        else
+            CLI_VERSION=$REMOTE_CLI_VERSION
+            log "Using CLI version $CLI_VERSION compatible with $FW_SITE_URL"
+            INSTALL_SCRIPT_URL="$DIST/$CLI_VERSION/install.sh"
+            log "Fetching install script from $INSTALL_SCRIPT_URL"
+            INSTALL_SCRIPT=$($FETCH_CMD "$INSTALL_SCRIPT_URL" 2>/dev/null)
+            if [ -z "$INSTALL_SCRIPT" ]; then
+                die "Failed to fetch install script from $INSTALL_SCRIPT_URL"
+            fi
+            exec sh -c "$($FETCH_CMD "$INSTALL_SCRIPT_URL")"
+        fi
+    fi
     log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
     trap cleanup HUP INT EXIT TERM
     rm -rf "$INST_DIR"
@@ -63,14 +81,14 @@ download() {(
     else
         log "Downloading $CHECKSUM"
         rm -f "$CHECKSUM"
-        $DOWNLOAD_CMD "$DIST/$CHECKSUM"
+        "${HTTP_BIN}"_dl "$DIST/$CHECKSUM"
     fi
     if checksum "$CHECKSUM"; then
         log "Using cached $ARCHIVE"
     else
         log "Downloading $ARCHIVE"
         rm -f "$ARCHIVE"
-        $DOWNLOAD_CMD "$DIST/$ARCHIVE"
+        "${HTTP_BIN}"_dl "$DIST/$ARCHIVE"
     fi
     log "Verifying $CHECKSUM"
     checksum "$CHECKSUM"
@@ -125,12 +143,22 @@ cleanup() {
 }
 
 test -t 1 && INFO="\033[1;32mINFO\033[0m" || INFO=INFO
+test -t 1 && WARNING="\033[1;33mWARNING\033[0m" || WARNING=WARNING
 test -t 1 && ERROR="\033[1;31mERROR\033[0m" || ERROR=ERROR
 has() { which "$1" >/dev/null 2>&1; }
 log() { printf >&2 "$INFO %b\n" "$*"; }
+wrn() { printf >&2 "$WARNING %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
-checksum() { $SHASUM_CMD -c "$@" >/dev/null 2>&1; }
+checksum() {
+    set -- "$($SHASUM_BIN --help 2>&1 | grep -o -- --status || printf %s -s)" "$@"
+    test "$SHASUM_BIN" = "shasum" && set -- -a256 "$@"
+    $SHASUM_BIN -c "$@" >/dev/null 2>&1;
+}
+wget_dl() { wget -q "$@"; }
+wget_fetch() { wget -qO - "$@"; }
+curl_dl() { curl -fLSsO "$@"; }
+curl_fetch() { curl -fLSs "$@"; }
 
 
 main "$@"

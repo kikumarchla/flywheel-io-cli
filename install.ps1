@@ -2,14 +2,17 @@ $CLI_VERSION="latest"
 $CMD = "fw-beta"
 $USAGE = @"
 Usage:
-  TODO
+  irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
 
 Download and install Flywheel CLI beta to `$FW_CLI_INSTALL_DIR [default: $HOME\.fw]
 The '$CMD' command is added to the `$PATH via the current user's environment variables.
 "@
 
 $DIST = "https://storage.googleapis.com/flywheel-dist/fw-cli"
-$DIR = "$HOME\.fw"
+$DIR = $env:FW_CLI_INSTALL_DIR
+if (-not $DIR) {
+    $DIR = "$HOME\.fw"
+}
 $DIST_DIR = "$DIR\dist"
 $INST_DIR = "$DIR\inst"
 
@@ -29,12 +32,52 @@ function main {
         die "Unsupported platform: $platform"
     }
 
-    $deps = @("curl", "tar")
+    $deps = @("Invoke-WebRequest", "tar")
     foreach ($dep in $deps) {
         if (-not (Get-Command $dep -ErrorAction SilentlyContinue)) {
             die "Missing required command: $dep"
         }
     }
+
+    if ($env:FW_SITE_URL) {
+        $FW_SITE_URL = $env:FW_SITE_URL -replace '/$', ''  # Remove trailing slash
+
+        # Fetch CLI version
+        $REMOTE_CLI_VERSION = Invoke-WebRequest -Uri "$FW_SITE_URL/xfer/version" 2>$null `
+            | Select-String -Pattern '"cli_version"\s*:\s*"([^"]*)"' | ForEach-Object { $_.Matches.Groups[1].Value }
+
+        if (-not $REMOTE_CLI_VERSION) {
+            wrn "Failed to get CLI version from $FW_SITE_URL, falling back to $CLI_VERSION"
+        } else {
+            $CLI_VERSION = $REMOTE_CLI_VERSION
+            log "Using CLI version $CLI_VERSION compatible with $FW_SITE_URL"
+
+            $INSTALL_SCRIPT_URL = "$DIST/$CLI_VERSION/install.ps1"
+            log "Fetching install script from $INSTALL_SCRIPT_URL"
+
+            # Generate a random temp file name
+            $TempFile = [System.IO.Path]::GetTempFileName()
+            $INSTALL_SCRIPT_PATH = "$TempFile.ps1"  # Append .ps1 extension
+
+            # Download the install script
+            Invoke-WebRequest -Uri "$INSTALL_SCRIPT_URL" -OutFile $INSTALL_SCRIPT_PATH
+
+            if (-not (Test-Path $INSTALL_SCRIPT_PATH -PathType Leaf)) {
+                Write-Host "Error: Failed to fetch install script from $INSTALL_SCRIPT_URL" -ForegroundColor Red
+                exit 1
+            }
+
+            # Execute the newly downloaded script
+            log "Executing the downloaded script: $INSTALL_SCRIPT_PATH"
+            & powershell -ExecutionPolicy Bypass -File $INSTALL_SCRIPT_PATH
+
+            # Capture exit code and remove temp file
+            $ExitCode = $LASTEXITCODE
+            Remove-Item -Force $INSTALL_SCRIPT_PATH  # Clean up
+            exit $ExitCode
+        }
+    }
+
     try {
         log "Installing Flywheel CLI $CLI_VERSION for Windows to $DIR..."
 
@@ -98,6 +141,11 @@ set "FW_CLI_INSTALL_DIR=%DIR%"
 function log {
     param([string]$message)
     Write-Host "INFO: $message"
+}
+
+function wrn {
+    param([string]$message)
+    Write-Host "WARNING: $message" -ForegroundColor Orange
 }
 
 function err {
