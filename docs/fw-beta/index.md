@@ -20,7 +20,13 @@ The `stable` version can be installed on Linux, OSX and Windows using a bootstra
     **Note:** The CLI only works on Linux and OSX. Windows support is coming soon.
 
 ```bash
-curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | bash
+# latest stable version
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | sh
+# OR compatible version with a given site
+FW_SITE_URL=https://<MY_SITE_DOMAIN> \
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | sh
+# OR a specific version you choose
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/0.23/install.sh | sh
 ```
 
 By default, `fw-beta` will be extracted under `~/.fw` with all of its dependencies.
@@ -31,10 +37,16 @@ bash and zsh using `~/.bash_profile` and `~/.zshenv` respectively.
 
 {{asciinema("install.rec", rows="23")}}
 
-### Windows
+### Windows (Powershell)
 
 ```powershell
+# latest stable version
 irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
+# OR compatible version with a given site
+$env:FW_SITE_URL=https://<MY_SITE_DOMAIN>; `
+irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
+# OR a specific version you choose
+irm https://storage.googleapis.com/flywheel-dist/fw-cli/0.23/install.ps1 | iex
 ```
 
 ### Other versions
