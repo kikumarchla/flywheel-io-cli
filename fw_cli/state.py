@@ -3,9 +3,10 @@
 import functools
 import logging
 import os
+import re
 import typing as t
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -35,12 +36,20 @@ CONCURRENT_FILE_UPLOADS = getenv(int, "CONCURRENT_FILE_UPLOADS", "8")
 CONCURRENT_CHUNK_UPLOADS = getenv(int, "CONCURRENT_CHUNK_UPLOADS", "4")
 # TODO implement range-reads / chunks for downloads to improve large file performance
 CONCURRENT_FILE_DOWNLOADS = getenv(int, "CONCURRENT_FILE_DOWNLOADS", "8")
+DISABLE_COMPATIBILITY_CHECK = getenv(bool, "DISABLE_COMPATIBILITY_CHECK", "")
 
 
 @functools.lru_cache()
 def get_state() -> "State":
     """Return the app state (cached/singleton)."""
     return State()
+
+
+class Compatibility(BaseModel):
+    """Compatibility model."""
+
+    version: str
+    checked: datetime
 
 
 class Profile(BaseModel):
@@ -51,6 +60,7 @@ class Profile(BaseModel):
     id: str
     is_admin: bool
     is_drone: bool
+    compatibility: Compatibility | None = None
 
 
 class Config(BaseModel):
@@ -103,12 +113,15 @@ def get_fw_client_for_state(
     ssl_verify: str = SSL_VERIFY,
 ) -> FWClient:
     """Return a Core-API client for the given API key - no kwargs for state."""
-    return get_fw_client(
+    client = get_fw_client(
         profile.api_key,
         connect_timeout=connect_timeout,
         read_timeout=read_timeout,
         ssl_verify=ssl_verify,
     )
+    if not DISABLE_COMPATIBILITY_CHECK:  # pragma: no cover
+        check_compatibility()
+    return client
 
 
 def validate_ssl_verify(ssl_verify: bool | str) -> bool | str:  # pragma: no cover
@@ -190,3 +203,33 @@ class State:
     def has_profile(self) -> bool:
         """Return True if there is an active profile."""
         return any(prof.name == self.profile_name for prof in self.config.profiles)
+
+
+def check_compatibility():  # pragma: no cover
+    """Check cli version compatibility with Flywheel."""
+    fw, profile = get_state().fw, get_state().profile
+    than = datetime.now() - timedelta(hours=6)
+    if not profile.compatibility or profile.compatibility.checked < than:
+        response = fw.get("/xfer/version", raw=True)
+        if response.status_code != 200:
+            msg = "Failed to check compatibility"
+            log.debug(f"{msg}: {response.status_code} {response.text}")
+            log.warning("Failed to check compatibility")
+        else:
+            remote_ver = response.json().get("cli_version", "stable")
+            profile.compatibility = Compatibility(
+                version=remote_ver, checked=datetime.now()
+            )
+            get_state().save_config()
+    # TODO how to promote update is available?
+    # e.g. compatible but not the latest compatible version
+    # what to do if the remote version is "stable"?
+    # we can't determine if the current version is stable or not
+    if profile.compatibility:
+        remote_ver = profile.compatibility.version
+        curr_minor = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
+        if remote_ver not in ("stable", curr_minor):
+            msg = "Current CLI version is incompatible with the Flywheel site"
+            msg += f" (current: {curr_minor}, required: {remote_ver}) \n\n"
+            msg += f"Please update the CLI via `fw-beta update {remote_ver}`"
+            raise Error(msg)
