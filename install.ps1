@@ -43,7 +43,7 @@ function main {
         $FW_SITE_URL = $env:FW_SITE_URL -replace '/$', ''  # Remove trailing slash
 
         # Fetch CLI version
-        $REMOTE_CLI_VERSION = Invoke-WebRequest -Uri "$FW_SITE_URL/xfer/version" 2>$null `
+        $REMOTE_CLI_VERSION = Invoke-WebRequest -Uri "$FW_SITE_URL/xfer/version" -UseBasicParsing 2>$null `
             | Select-String -Pattern '"cli_version"\s*:\s*"([^"]*)"' | ForEach-Object { $_.Matches.Groups[1].Value }
 
         if (-not $REMOTE_CLI_VERSION) {
