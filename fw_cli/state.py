@@ -230,20 +230,27 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
                 checked=datetime.now(),
             )
             get_state().save_config()
-    if profile.compat:
-        site, latest_minor = fw.base_url, profile.compat.latest_minor
-        compat_minors = profile.compat.compat_minors
-        curr = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
-        if latest_minor != "stable" and curr not in (latest_minor, *compat_minors):
-            msg = f"Current CLI version is incompatible with the Flywheel site {site}"
-            msg += f" (current: {curr}, required: {latest_minor}) \n\n"
-            msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
-            raise Error(msg)
-        if curr in compat_minors and curr != latest_minor:
-            msg = "Newer minor CLI version is available"
-            msg += f" (current: {curr}, latest: {latest_minor})"
-            msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
-            log.warning(msg)
+    if not profile.compat:
+        return
+    site, latest_minor = fw.base_url, profile.compat.latest_minor
+    compat_minors = profile.compat.compat_minors
+    curr = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
+    if latest_minor != "stable" and curr not in (latest_minor, *compat_minors):
+        msg = f"Current CLI version is incompatible with the Flywheel site {site}"
+        msg += f" (current: {curr}, required: {latest_minor}) \n\n"
+        msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
+        raise Error(msg)
+    if curr in compat_minors and curr != latest_minor:
+        msg = "Newer minor CLI version is available"
+        msg += f" (current: {curr}, latest: {latest_minor})"
+        msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
+        log.warning(msg)
+    curr_patch = re.sub(r"^(\d+\.\d+\.\d+).*", r"\1", __version__)
+    if (patch := profile.compat.latest_patch) and patch != curr_patch:
+        msg = "Newer patch CLI version is available"
+        msg += f" (current: {curr_patch}, latest: {patch})"
+        msg += f"Please update the CLI via `fw-beta update {patch}`"
+        log.warning(msg)
 
 
 def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
