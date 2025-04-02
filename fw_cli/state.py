@@ -13,8 +13,10 @@ import yaml
 from fw_client import FWClient
 from fw_utils import Cached
 from pydantic import BaseModel
+from rich import print as rprint
 
 from . import ENV_PREFIX, __version__
+from . import styles as s
 from .exceptions import Error
 
 log = logging.getLogger(__name__)
@@ -243,14 +245,14 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     if curr in compat_minors and curr != latest_minor:
         msg = "Newer minor CLI version is available"
         msg += f" (current: {curr}, latest: {latest_minor})"
-        msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
-        log.warning(msg)
+        msg += f"Please update the CLI via `fw-beta update {latest_minor}`\n"
+        rprint(s.yellow(msg))
     curr_patch = re.sub(r"^(\d+\.\d+\.\d+).*", r"\1", __version__)
-    if (patch := profile.compat.latest_patch) and patch != curr_patch:
+    if (patch := profile.compat.latest_patch) and curr_patch != patch:
         msg = "Newer patch CLI version is available"
-        msg += f" (current: {curr_patch}, latest: {patch})"
-        msg += f"Please update the CLI via `fw-beta update {patch}`"
-        log.warning(msg)
+        msg += f" (current: {curr_patch}, latest: {patch}) \n\n"
+        msg += f"Please update the CLI via `fw-beta update {patch}`\n"
+        rprint(s.yellow(msg))
 
 
 def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
