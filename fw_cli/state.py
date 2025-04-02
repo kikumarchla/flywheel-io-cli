@@ -19,6 +19,8 @@ from .exceptions import Error
 
 log = logging.getLogger(__name__)
 
+FW_DIST = "https://storage.googleapis.com/flywheel-dist"
+
 
 def getenv(cls: type, key: str, default=None):
     """Return config from prefixed envvar, with type casting and default."""
@@ -48,7 +50,9 @@ def get_state() -> "State":
 class Compat(BaseModel):
     """Compatibility model."""
 
-    version: str
+    latest_minor: str
+    compat_minors: list[str] = []
+    latest_patch: str | None = None
     checked: datetime
 
 
@@ -207,6 +211,8 @@ class State:
 
 def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
+    if not os.getenv("FW_CLI_INSTALL_DIR"):
+        return
     expiry = datetime.now() - timedelta(hours=6)
     if not profile.compat or profile.compat.checked < expiry:
         response = fw.get("/xfer/version", raw=True)
@@ -215,20 +221,39 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             log.debug(f"{msg}: {response.status_code} {response.text}")
             log.warning("Failed to check compatibility")
         else:
-            remote_ver = response.json().get("cli_version", "stable")
+            latest_ver = response.json().get("latest_cli_version", "stable")
+            compat_vers = response.json().get("compat_cli_version", [])
             profile.compat = Compat(
-                version=remote_ver, checked=datetime.now()
+                latest_minor=latest_ver,
+                compat_minors=compat_vers,
+                latest_patch=get_latest_compat_patch(fw, latest_ver),
+                checked=datetime.now(),
             )
             get_state().save_config()
-    # TODO how to promote update is available?
-    # e.g. compatible but not the latest compatible version
-    # what to do if the remote version is "stable"?
-    # we can't determine if the current version is stable or not
     if profile.compat:
-        site, remote_ver = fw.base_url, profile.compat.version
-        curr_minor = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
-        if remote_ver not in ("stable", curr_minor):
+        site, latest_minor = fw.base_url, profile.compat.latest_minor
+        compat_minors = profile.compat.compat_minors
+        curr = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
+        if latest_minor != "stable" and curr not in (latest_minor, *compat_minors):
             msg = f"Current CLI version is incompatible with the Flywheel site {site}"
-            msg += f" (current: {curr_minor}, required: {remote_ver}) \n\n"
-            msg += f"Please update the CLI via `fw-beta update {remote_ver}`"
+            msg += f" (current: {curr}, required: {latest_minor}) \n\n"
+            msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
             raise Error(msg)
+        if curr in compat_minors and curr != latest_minor:
+            msg = "Newer minor CLI version is available"
+            msg += f" (current: {curr}, latest: {latest_minor})"
+            msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
+            log.warning(msg)
+
+
+def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
+    """Get the latest patch version for the given minor version."""
+    try:
+        url, headers = f"{FW_DIST}/fw-cli/{minor}/install.sh", {"Authorization": None}
+        response = fw.get(url, headers=headers, raw=True)
+        response.raise_for_status()
+    except Exception as exc:
+        log.warning(f"Failed to get latest patch version: {exc}")
+        return None
+    match = re.search(r'CLI_VERSION="(.*)"', response.text)
+    return match.group(1) if match else None
