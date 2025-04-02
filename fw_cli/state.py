@@ -45,7 +45,7 @@ def get_state() -> "State":
     return State()
 
 
-class Compatibility(BaseModel):
+class Compat(BaseModel):
     """Compatibility model."""
 
     version: str
@@ -60,7 +60,7 @@ class Profile(BaseModel):
     id: str
     is_admin: bool
     is_drone: bool
-    compatibility: Compatibility | None = None
+    compat: Compat | None = None
 
 
 class Config(BaseModel):
@@ -208,7 +208,7 @@ class State:
 def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
     expiry = datetime.now() - timedelta(hours=6)
-    if not profile.compatibility or profile.compatibility.checked < expiry:
+    if not profile.compat or profile.compat.checked < expiry:
         response = fw.get("/xfer/version", raw=True)
         if response.status_code != 200:
             msg = "Failed to check compatibility"
@@ -216,7 +216,7 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             log.warning("Failed to check compatibility")
         else:
             remote_ver = response.json().get("cli_version", "stable")
-            profile.compatibility = Compatibility(
+            profile.compat = Compat(
                 version=remote_ver, checked=datetime.now()
             )
             get_state().save_config()
@@ -224,8 +224,8 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     # e.g. compatible but not the latest compatible version
     # what to do if the remote version is "stable"?
     # we can't determine if the current version is stable or not
-    if profile.compatibility:
-        site, remote_ver = fw.base_url, profile.compatibility.version
+    if profile.compat:
+        site, remote_ver = fw.base_url, profile.compat.version
         curr_minor = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
         if remote_ver not in ("stable", curr_minor):
             msg = f"Current CLI version is incompatible with the Flywheel site {site}"
