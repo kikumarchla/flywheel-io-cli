@@ -120,7 +120,7 @@ def get_fw_client_for_state(
         ssl_verify=ssl_verify,
     )
     if not DISABLE_COMPATIBILITY_CHECK:  # pragma: no cover
-        check_compatibility()
+        check_version_compat(client, profile)
     return client
 
 
@@ -205,11 +205,10 @@ class State:
         return any(prof.name == self.profile_name for prof in self.config.profiles)
 
 
-def check_compatibility():  # pragma: no cover
+def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
-    fw, profile = get_state().fw, get_state().profile
-    than = datetime.now() - timedelta(hours=6)
-    if not profile.compatibility or profile.compatibility.checked < than:
+    expiry = datetime.now() - timedelta(hours=6)
+    if not profile.compatibility or profile.compatibility.checked < expiry:
         response = fw.get("/xfer/version", raw=True)
         if response.status_code != 200:
             msg = "Failed to check compatibility"
@@ -226,10 +225,10 @@ def check_compatibility():  # pragma: no cover
     # what to do if the remote version is "stable"?
     # we can't determine if the current version is stable or not
     if profile.compatibility:
-        remote_ver = profile.compatibility.version
+        site, remote_ver = fw.base_url, profile.compatibility.version
         curr_minor = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
         if remote_ver not in ("stable", curr_minor):
-            msg = "Current CLI version is incompatible with the Flywheel site"
+            msg = f"Current CLI version is incompatible with the Flywheel site {site}"
             msg += f" (current: {curr_minor}, required: {remote_ver}) \n\n"
             msg += f"Please update the CLI via `fw-beta update {remote_ver}`"
             raise Error(msg)

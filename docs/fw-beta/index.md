@@ -17,14 +17,12 @@ The `stable` version can be installed on Linux, OSX and Windows using a bootstra
     and `shasum` (or `sha256sum`) in order to download, extract, and
     verify the CLI.
 
-    **Note:** The CLI only works on Linux and OSX. Windows support is coming soon.
-
 ```bash
 # latest stable version
 curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | sh
 # OR compatible version with a given site
-FW_SITE_URL=https://<MY_SITE_DOMAIN> \
-curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | sh
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh \
+| FW_SITE_URL=https://<MY_SITE_DOMAIN> sh
 # OR a specific version you choose
 curl https://storage.googleapis.com/flywheel-dist/fw-cli/0.23/install.sh | sh
 ```
@@ -38,6 +36,11 @@ bash and zsh using `~/.bash_profile` and `~/.zshenv` respectively.
 {{asciinema("install.rec", rows="23")}}
 
 ### Windows (Powershell)
+
+!!! note "Prerequisites"
+
+    The install script requires basic Powershell utilities and `tar`
+    in order to download, extract, and verify the CLI.
 
 ```powershell
 # latest stable version

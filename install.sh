@@ -35,8 +35,9 @@ main() {
     if [ -n "${FW_SITE_URL:-}" ]; then
         FETCH_CMD=${HTTP_BIN}_fetch
         FW_SITE_URL=${FW_SITE_URL%/}
-        REMOTE_CLI_VERSION=$($FETCH_CMD "$FW_SITE_URL/xfer/version" 2>/dev/null \
-            | sed -n 's/.*"cli_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+        VERSION_EXP='s/.*"cli_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+        FETCHED_DATA=$($FETCH_CMD "$FW_SITE_URL/xfer/version" 2>/dev/null)
+        REMOTE_CLI_VERSION=$(echo "$FETCHED_DATA" | sed -n "$VERSION_EXP")
         if [ -z "$REMOTE_CLI_VERSION" ]; then
             wrn "Failed to get CLI version from $FW_SITE_URL, fallback to $CLI_VERSION"
         else
@@ -81,14 +82,14 @@ download() {(
     else
         log "Downloading $CHECKSUM"
         rm -f "$CHECKSUM"
-        "${HTTP_BIN}"_dl "$DIST/$CHECKSUM"
+        "${HTTP_BIN}_dl" "$DIST/$CHECKSUM"
     fi
     if checksum "$CHECKSUM"; then
         log "Using cached $ARCHIVE"
     else
         log "Downloading $ARCHIVE"
         rm -f "$ARCHIVE"
-        "${HTTP_BIN}"_dl "$DIST/$ARCHIVE"
+        "${HTTP_BIN}_dl" "$DIST/$ARCHIVE"
     fi
     log "Verifying $CHECKSUM"
     checksum "$CHECKSUM"
