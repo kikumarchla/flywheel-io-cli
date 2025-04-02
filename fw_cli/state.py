@@ -244,7 +244,7 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
         raise Error(msg)
     if curr in compat_minors and curr != latest_minor:
         msg = "Newer minor CLI version is available"
-        msg += f" (current: {curr}, latest: {latest_minor})"
+        msg += f" (current: {curr}, latest: {latest_minor})\n\n"
         msg += f"Please update the CLI via `fw-beta update {latest_minor}`\n"
         rprint(s.yellow(msg))
     curr_patch = re.sub(r"^(\d+\.\d+\.\d+).*", r"\1", __version__)
