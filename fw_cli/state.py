@@ -3,20 +3,25 @@
 import functools
 import logging
 import os
+import re
 import typing as t
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
 from fw_client import FWClient
 from fw_utils import Cached
 from pydantic import BaseModel
+from rich import print as rprint
 
 from . import ENV_PREFIX, __version__
+from . import styles as s
 from .exceptions import Error
 
 log = logging.getLogger(__name__)
+
+FW_DIST = "https://storage.googleapis.com/flywheel-dist"
 
 
 def getenv(cls: type, key: str, default=None):
@@ -35,12 +40,22 @@ CONCURRENT_FILE_UPLOADS = getenv(int, "CONCURRENT_FILE_UPLOADS", "8")
 CONCURRENT_CHUNK_UPLOADS = getenv(int, "CONCURRENT_CHUNK_UPLOADS", "4")
 # TODO implement range-reads / chunks for downloads to improve large file performance
 CONCURRENT_FILE_DOWNLOADS = getenv(int, "CONCURRENT_FILE_DOWNLOADS", "8")
+DISABLE_COMPATIBILITY_CHECK = getenv(bool, "DISABLE_COMPATIBILITY_CHECK", "")
 
 
 @functools.lru_cache()
 def get_state() -> "State":
     """Return the app state (cached/singleton)."""
     return State()
+
+
+class Compat(BaseModel):
+    """Compatibility model."""
+
+    latest_minor: str
+    compat_minors: list[str] = []
+    latest_patch: str | None = None
+    checked: datetime
 
 
 class Profile(BaseModel):
@@ -51,6 +66,7 @@ class Profile(BaseModel):
     id: str
     is_admin: bool
     is_drone: bool
+    compat: Compat | None = None
 
 
 class Config(BaseModel):
@@ -103,12 +119,15 @@ def get_fw_client_for_state(
     ssl_verify: str = SSL_VERIFY,
 ) -> FWClient:
     """Return a Core-API client for the given API key - no kwargs for state."""
-    return get_fw_client(
+    client = get_fw_client(
         profile.api_key,
         connect_timeout=connect_timeout,
         read_timeout=read_timeout,
         ssl_verify=ssl_verify,
     )
+    if not DISABLE_COMPATIBILITY_CHECK:  # pragma: no cover
+        check_version_compat(client, profile)
+    return client
 
 
 def validate_ssl_verify(ssl_verify: bool | str) -> bool | str:  # pragma: no cover
@@ -190,3 +209,60 @@ class State:
     def has_profile(self) -> bool:
         """Return True if there is an active profile."""
         return any(prof.name == self.profile_name for prof in self.config.profiles)
+
+
+def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
+    """Check cli version compatibility with Flywheel."""
+    if not os.getenv("FW_CLI_INSTALL_DIR"):
+        return
+    expiry = datetime.now() - timedelta(hours=6)
+    if not profile.compat or profile.compat.checked < expiry:
+        response = fw.get("/xfer/version", raw=True)
+        if response.status_code != 200:
+            msg = "Failed to check compatibility"
+            log.debug(f"{msg}: {response.status_code} {response.text}")
+            log.warning("Failed to check compatibility")
+        else:
+            latest_ver = response.json().get("latest_cli_version", "stable")
+            compat_vers = response.json().get("compat_cli_version", [])
+            profile.compat = Compat(
+                latest_minor=latest_ver,
+                compat_minors=compat_vers,
+                latest_patch=get_latest_compat_patch(fw, latest_ver),
+                checked=datetime.now(),
+            )
+            get_state().save_config()
+    if not profile.compat:
+        return
+    site, latest_minor = fw.base_url, profile.compat.latest_minor
+    compat_minors = profile.compat.compat_minors
+    curr = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
+    if latest_minor != "stable" and curr not in (latest_minor, *compat_minors):
+        msg = f"Current CLI version is incompatible with the Flywheel site {site}"
+        msg += f" (current: {curr}, required: {latest_minor}) \n\n"
+        msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
+        raise Error(msg)
+    if curr in compat_minors and curr != latest_minor:
+        msg = "Newer minor CLI version is available"
+        msg += f" (current: {curr}, latest: {latest_minor})\n\n"
+        msg += f"Please update the CLI via `fw-beta update {latest_minor}`\n"
+        rprint(s.yellow(msg))
+    curr_patch = re.sub(r"^(\d+\.\d+\.\d+).*", r"\1", __version__)
+    if (patch := profile.compat.latest_patch) and curr_patch != patch:
+        msg = "Newer patch CLI version is available"
+        msg += f" (current: {curr_patch}, latest: {patch}) \n\n"
+        msg += f"Please update the CLI via `fw-beta update {patch}`\n"
+        rprint(s.yellow(msg))
+
+
+def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
+    """Get the latest patch version for the given minor version."""
+    try:
+        url, headers = f"{FW_DIST}/fw-cli/{minor}/install.sh", {"Authorization": None}
+        response = fw.get(url, headers=headers, raw=True)
+        response.raise_for_status()
+    except Exception as exc:
+        log.warning(f"Failed to get latest patch version: {exc}")
+        return None
+    match = re.search(r'CLI_VERSION="(.*)"', response.text)
+    return match.group(1) if match else None
