@@ -278,8 +278,8 @@ storage_override_opt: t.Optional[str] = Option(
 resume_local_opt = Option(
     None,
     "--resume-local",
-    metavar="IMPORT",
-    help="Resume a previously interrupted local upload",
+    metavar="EXPORT",
+    help="Resume a previously interrupted local download",
     callback=resume_local_export,
     is_eager=True,
 )
@@ -1007,7 +1007,7 @@ class LocalFileDownloader(Thread):
         dst_file.parent.mkdir(parents=True, exist_ok=True)
         dst_stat = dst_file.stat() if dst_file.exists() else None
         if dst_stat and dst_stat.st_size == file.size:  # pragma: no cover
-            log.debug(f"File is already exists: {dst_file}")
+            log.debug(f"File already exists: {dst_file}")
             self.totals.inc(completed_files=1, completed_bytes=file.size)
             return
         fw = get_state().fw
