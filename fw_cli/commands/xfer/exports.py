@@ -162,12 +162,13 @@ description_opt: t.Optional[str] = Option(
     metavar="TXT",
     help=r"Description to assign to the export",
 )
-level_opt: ExportLevel = Option(
-    ExportLevel.acquisition,
+level_opt: t.Optional[ExportLevel] = Option(
+    None,
+    "-l",
     "--level",
     metavar="LVL",
     show_default=False,
-    help=f"Hierarchy level to export files from  [{s.cyan('acquisition')}]",
+    help="Flywheel container hierachy level to export files from",
 )
 include_opt: t.List[str] = Option(
     [],
@@ -192,14 +193,14 @@ path_opt: str = Option(
     show_default=False,
     help=f"Destination path template  [{s.cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
 )
-unzip_opt: bool = Option(
-    False,
-    "--unzip",
+unzip_opt: t.Optional[bool] = Option(
+    None,
+    "--unzip/--no-unzip",
     show_default=False,
     help="Unzip archives when exporting to the destination",
 )
-unzip_path_opt: UnzipPath = Option(
-    UnzipPath.basename,
+unzip_path_opt: t.Optional[UnzipPath] = Option(
+    None,
     "--unzip-path",
     metavar="TYPE",
     show_default=False,
@@ -697,15 +698,18 @@ def get_export_payload(**kwargs) -> dict:
         "unzip_path": kwargs.pop("unzip_path", None),
         "metadata": kwargs.pop("metadata", None),
     }
-    # TODO FLYW-27768 - establish backend defaults
-    # rule_0 = {k: v for k, v in rule_0.items() if v}
+    rule_0 = {k: v for k, v in rule_0.items() if v}
     rules = [utils.load_model(ExportRule, rule) for rule in kwargs.pop("rules", [])]
     if rules_file := kwargs.pop("rules_file", ""):
         with open(rules_file) as file:  # pragma: no cover
             rules = [ExportRule(**rule) for rule in yaml.safe_load(file)]
-    if rules_file and any(rule_0.values()):  # pragma: no cover
+    if rules_file and rule_0:  # pragma: no cover
         opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
         raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
+    # NOTE xfer only allows omitting and defaulting rules in 20.3
+    # keep sending the default rule for backwards compat for ~3-6 releases
+    if not rule_0 and not rules:  # pragma: no cover
+        rule_0 = {"level": "acquisition"}
     if rule_0:
         rules.insert(0, ExportRule(**rule_0))
     export_payload = ExportCreate(
