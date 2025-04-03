@@ -60,6 +60,38 @@ def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
     return value
 
 
+def resume_local_export(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
+    """Resume a previously interrupted local export download process."""
+    if ctx.resilient_parsing or not value:  # pragma: no cover
+        return value
+
+    exp = get_export(value, join=["storage", "blob_session"])
+    err_prefix = "Cannot use --resume-local: export"
+    if not (blob_session := exp.get("blob_session")):
+        raise Error(f"{err_prefix} storage is not local ({exp.storage.url})")
+    if not (local_path := blob_session.get("local_path")):
+        raise Error(f"{err_prefix} storage is not local ({exp.storage.url})")
+    dst_dir = Path(local_path).expanduser().resolve()
+    if not dst_dir.is_dir():
+        raise Error(f"{err_prefix} local path is not a directory ({dst_dir})")
+    downloader = LocalFileDownloader(blob_session, dst_dir)
+    downloader.start()
+
+    try:
+        get_(
+            exp["_id"],
+            wait=True,
+            fail=True,
+            output=ctx.params.get("output", utils.OutputFormat.text),
+            downloader=downloader,
+        )
+    finally:
+        if downloader:
+            downloader.stop()
+            downloader.join()
+    raise Exit()
+
+
 class UnzipPath(enum.StrEnum):
     """Unzip member naming strategies."""
 
@@ -107,34 +139,29 @@ project_opt: str = Option(
     "--project",
     help="Flywheel project to export files from",
 )
-
 storage_opt: str = Option(
     ...,
     "-s",
     "--storage",
     help="Destination storage to export files to",
 )
-
 snapshot_opt: t.Optional[str] = Option(
     None,
     metavar="SNAPSHOT",
     help="Use a specific snapshot instead of creating one",
 )
-
 label_opt: t.Optional[str] = Option(
     None,
     "--label",
     metavar="TXT",
     help=r"Label to assign to the export  [default: generated]",
 )
-
 description_opt: t.Optional[str] = Option(
     None,
     "--description",
     metavar="TXT",
     help=r"Description to assign to the export",
 )
-
 level_opt: ExportLevel = Option(
     ExportLevel.acquisition,
     "--level",
@@ -142,7 +169,6 @@ level_opt: ExportLevel = Option(
     show_default=False,
     help=f"Hierarchy level to export files from  [{s.cyan('acquisition')}]",
 )
-
 include_opt: t.List[str] = Option(
     [],
     "-i",
@@ -151,7 +177,6 @@ include_opt: t.List[str] = Option(
     show_default=False,
     help=rf"Include only files matching filter {s.cyan('FILT')}  \[multi allowed]",
 )
-
 exclude_opt: t.List[str] = Option(
     [],
     "-e",
@@ -160,7 +185,6 @@ exclude_opt: t.List[str] = Option(
     show_default=False,
     help=rf"Exclude any files matching filter {s.cyan('FILT')}  \[multi allowed]",
 )
-
 path_opt: str = Option(
     None,
     "--path",
@@ -168,14 +192,12 @@ path_opt: str = Option(
     show_default=False,
     help=f"Destination path template  [{s.cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
 )
-
 unzip_opt: bool = Option(
     False,
     "--unzip",
     show_default=False,
     help="Unzip archives when exporting to the destination",
 )
-
 unzip_path_opt: UnzipPath = Option(
     UnzipPath.basename,
     "--unzip-path",
@@ -183,14 +205,12 @@ unzip_path_opt: UnzipPath = Option(
     show_default=False,
     help=f"Unzip member naming  [{s.cyan('basename')}|underscore|original]",
 )
-
 metadata_opt: bool = Option(
     False,
     "--metadata",
     show_default=False,
     help="Export .metadata.json files alongside the data",
 )
-
 rules_file_opt: t.Optional[str] = Option(
     None,
     "--rules-file",
@@ -198,7 +218,6 @@ rules_file_opt: t.Optional[str] = Option(
     show_default=False,
     help="Load export rules from a YAML file",
 )
-
 rules_opt: t.List[str] = Option(
     [],
     "-r",
@@ -207,7 +226,6 @@ rules_opt: t.List[str] = Option(
     show_default=False,
     help=r"Additional export rule  \[inline YAML, multi allowed]",
 )
-
 overwrite_existing_opt: Overwrite = Option(
     Overwrite.auto,
     "--overwrite",
@@ -215,28 +233,24 @@ overwrite_existing_opt: Overwrite = Option(
     show_default=False,
     help=f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
 )
-
 delete_extra_opt: bool = Option(
     False,
     "--delete-extra",
     show_default=False,
     help="Remove files that are not part of the export",
 )
-
 dry_run_opt: bool = Option(
     False,
     "--dry-run",
     show_default=False,
     help="Process files without actually transferring them",
 )
-
 limit_opt: t.Optional[int] = Option(
     None,
     "--limit",
     metavar="N",
     help=f"Process max {s.cyan('N')} files and skip the rest",
 )
-
 fail_fast_opt: t.Optional[str] = Option(
     None,
     "--fail-fast",
@@ -244,25 +258,30 @@ fail_fast_opt: t.Optional[str] = Option(
     callback=fail_fast_callback,
     help="Stop processing after reaching a failure threshold",
 )
-
 wait_opt = Option(
     None,
     "--wait/--no-wait",
     is_eager=True,
     help="Wait for the export to finish before exit",
 )
-
 ignore_conflicts_opt: bool = Option(
     False,
     "--ignore-conflicts",
     help="Enable multiple exports on overlapping storages",
 )
-
 storage_override_opt: t.Optional[str] = Option(
     None,
     "--storage-config",
     metavar="CFG",
     help=r"Override default storage config \[inline YAML]",
+)
+resume_local_opt = Option(
+    None,
+    "--resume-local",
+    metavar="EXPORT",
+    help="Resume a previously interrupted local download",
+    callback=resume_local_export,
+    is_eager=True,
 )
 
 # COMMANDS
@@ -290,6 +309,7 @@ def run(  # noqa: PLR0913
     fail_fast: t.Optional[str] = fail_fast_opt,
     ignore_conflicts: bool = ignore_conflicts_opt,
     storage_override: t.Optional[str] = storage_override_opt,
+    resume_local: t.Optional[str] = resume_local_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
@@ -347,7 +367,7 @@ def run(  # noqa: PLR0913
     downloader = None
     if blob_session:
         wait = True
-        downloader = LocalFileDownloader(exp, blob_session, dst_dir)
+        downloader = LocalFileDownloader(blob_session, dst_dir)
         downloader.start()
 
     try:
@@ -890,10 +910,9 @@ def format_page(page: dict) -> t.Union[Text, Table]:
 class LocalFileDownloader(Thread):
     """Local file downloader thread."""
 
-    def __init__(self, imp: AttrDict, blob_session: AttrDict, dst_dir: Path) -> None:
+    def __init__(self, blob_session: AttrDict, dst_dir: Path) -> None:
         """Initiate the local file downloader thread instance."""
         super().__init__(daemon=True)
-        self.imp = imp
         self.blob_session = blob_session
         self.dst_dir = dst_dir
         self.running = False
@@ -984,6 +1003,13 @@ class LocalFileDownloader(Thread):
 
     async def _download_file(self, file):
         """Download a single file."""
+        dst_file = self.dst_dir / file.path
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        dst_stat = dst_file.stat() if dst_file.exists() else None
+        if dst_stat and dst_stat.st_size == file.size:  # pragma: no cover
+            log.debug(f"File already exists: {dst_file}")
+            self.totals.inc(completed_files=1, completed_bytes=file.size)
+            return
         fw = get_state().fw
         download = await fw.apost(f"/xfer/blobs/{file._id}/download")
         remaining_bytes = file.size

@@ -550,6 +550,7 @@ def blob_api(api):
     exp = copy.deepcopy(EXP)
     exp["refs"]["blob_session"] = BS_ID
     exp["storage_url"] = "/local/path"
+    exp["blob_session"] = blob_session
     export_prog = copy.deepcopy(PROGRESS)
     export_prog["status2"] = "completed"
     export_prog["elapsed_time"] = 20
@@ -585,7 +586,7 @@ def blob_api(api):
 
 @pytest.mark.timeout(3)
 def test_export_files_to_local(cli, blob_api, tmp_path):
-    # prep file
+    # prep dst
     dst_dir = tmp_path / "dst"
     blob_api.blob_session["local_path"] = str(dst_dir)
     # run
@@ -602,6 +603,29 @@ def test_export_files_to_local(cli, blob_api, tmp_path):
         "Processed            1 file         1B\n"
         "Transferred          1 file         1B"
     )
+
+
+@pytest.mark.timeout(3)
+def test_export_files_to_local_resume(cli, blob_api, tmp_path):
+    # prep dst
+    dst_dir = tmp_path / "dst"
+    blob_api.exp.pop("blob_session")
+    blob_api.exp["refs"].pop("blob_session")
+    # run - usage errors
+    cmd = f"export run --resume-local {blob_api.exp['_id']}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "storage is not local" in result.stderr
+    blob_api.exp["blob_session"] = blob_api.blob_session
+    blob_api.exp["refs"]["blob_session"] = BS_ID
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "storage is not local" in result.stderr
+    blob_api.blob_session["local_path"] = "foobarbaz-nonexistent"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "local path is not a directory" in result.stderr
+    blob_api.blob_session["local_path"] = str(dst_dir)
     # run - fail
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=500)
     cmd = f"export run -p{P_ID} -s{dst_dir}"
@@ -612,6 +636,22 @@ def test_export_files_to_local(cli, blob_api, tmp_path):
         r".*500 INTERNAL SERVER ERROR.*"
     )
     assert re.search(expected, result.stderr, re.M)
+    # resume - success
+    download_resp = {"download_url": f"{blob_api.url}/download/{B_ID}"}
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/download", download_resp, method="POST")
+    cmd = f"export run --resume-local {blob_api.exp['_id']}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ID 000000000000000000000003   completed  20s\n"
+        "Project fw://grp/prj\n"
+        "Storage /local/path\n"
+        "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 10B/s\n"
+        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered           1 file         1B\n"
+        "Processed            1 file         1B\n"
+        "Transferred          1 file         1B"
+    )
 
 
 def expected_output(stats):
