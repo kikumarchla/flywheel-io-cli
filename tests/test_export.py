@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 import yaml
+from fw_meta.exports import ExportRule
 from fw_utils import assert_like, attrify, format_datetime, get_datetime, hrsize, hrtime
 
 ID_0 = "000000000000000000000000"
@@ -172,7 +173,7 @@ def test_export_run_with_include_exclude(cli, api):
 def test_export_run_with_extra_rule(cli, api):
     result = cli.run(f"{EXPORT_CMD} --rule 'level: subject'")
     assert result.exit_code == 0
-    expected = export_post(rules=[{}, {"level": "subject"}])
+    expected = export_post(rules=[{"level": "subject"}])
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
@@ -396,17 +397,8 @@ def export_post(**kwargs):
     refs = kwargs.setdefault("refs", {})
     refs.setdefault("project", P_ID)
     refs.setdefault("storage", S_ID)
-    root_tmpl = kwargs.setdefault("rules", [{}])[0]
-    root_tmpl.setdefault("level", "acquisition")
-    root_tmpl.setdefault("include", [])
-    root_tmpl.setdefault("exclude", [])
-    path = (
-        "{project.label}/{subject.label}/{session.label}/"
-        "{acquisition.label}/{file.name}"
-    )
-    root_tmpl.setdefault("path", path)
-    root_tmpl.setdefault("unzip", False)
-    root_tmpl.setdefault("unzip_path", "basename")
+    rules = kwargs.setdefault("rules", [{}])
+    rules[:] = [json.loads(ExportRule(**rule).model_dump_json()) for rule in rules]
     kwargs.setdefault("overwrite_existing", "auto")
     kwargs.setdefault("delete_extra", False)
     return kwargs
