@@ -83,9 +83,9 @@ help:  ## Show this help and exit
 $(PYTHON_ARCHIVE):
 	mkdir -p $(PYTHON_BUILD_DIR) $(CACHE_DIR) dist
 	test -s $(PYTHON_RELEASES) || xh -IFo$(PYTHON_RELEASES) \
-		https://api.github.com/repos/astral-sh/python-build-standalone/releases \
+		https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest \
 		$(GITHUB_HEADERS)
-	jq -r ".[].assets[].browser_download_url" $(PYTHON_RELEASES) \
+	jq -r ".assets[].browser_download_url" $(PYTHON_RELEASES) \
 		| grep $(PLATFORM_PYTHON) | head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
 	test -s $(PYTHON_DOWNLOAD) || xh -IFo$(PYTHON_DOWNLOAD) \
 		`cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
