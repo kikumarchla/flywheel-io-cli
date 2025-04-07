@@ -207,7 +207,7 @@ unzip_path_opt: t.Optional[UnzipPath] = Option(
     help=f"Unzip member naming  [{s.cyan('basename')}|underscore|original]",
 )
 metadata_opt: bool = Option(
-    False,
+    None,
     "--metadata",
     show_default=False,
     help="Export .metadata.json files alongside the data",
@@ -698,7 +698,7 @@ def get_export_payload(**kwargs) -> dict:
         "unzip_path": kwargs.pop("unzip_path", None),
         "metadata": kwargs.pop("metadata", None),
     }
-    rule_0 = {k: v for k, v in rule_0.items() if v}
+    rule_0 = {k: v for k, v in rule_0.items() if v not in (None, [])}
     rules = [utils.load_model(ExportRule, rule) for rule in kwargs.pop("rules", [])]
     if rules_file := kwargs.pop("rules_file", ""):
         with open(rules_file) as file:  # pragma: no cover
