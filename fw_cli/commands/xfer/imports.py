@@ -393,7 +393,7 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
         defaults=defaults,
         overrides=overrides,
     )
-    rule_0 = {k: v for k, v in rule_0.items() if v}
+    rule_0 = {k: v for k, v in rule_0.items() if v not in (None, [])}
     rules = [utils.load_model(ImportRule, rule) for rule in rules or []]
     if rules_file:
         with open(rules_file) as file:
@@ -931,7 +931,7 @@ def get_import_payload(**kwargs) -> dict:
         defaults=kwargs.pop("defaults", []),
         overrides=kwargs.pop("overrides", []),
     )
-    rule_0 = {k: v for k, v in rule_0.items() if v}
+    rule_0 = {k: v for k, v in rule_0.items() if v not in (None, [])}
     rules = [utils.load_model(ImportRule, rule) for rule in kwargs.pop("rules", [])]
     if rules_file := kwargs.pop("rules_file"):
         with open(rules_file) as file:
