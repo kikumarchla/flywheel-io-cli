@@ -170,7 +170,7 @@ def test_export_run_with_include_exclude(cli, api):
     assert_like(expected, api.request_map["POST /xfer/exports"].json)
 
 
-def test_export_run_with_extra_rule(cli, api):
+def test_export_run_with_inline_yaml_rule(cli, api):
     result = cli.run(f"{EXPORT_CMD} --rule 'level: subject'")
     assert result.exit_code == 0
     expected = export_post(rules=[{"level": "subject"}])
