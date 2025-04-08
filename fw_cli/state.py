@@ -22,6 +22,7 @@ from .exceptions import Error
 log = logging.getLogger(__name__)
 
 FW_DIST = "https://storage.googleapis.com/flywheel-dist"
+CLI_GIT = "https://gitlab.com/flywheel-io/tools/app/cli/-/raw/main"
 
 
 def getenv(cls: type, key: str, default=None):
@@ -217,17 +218,32 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
         return
     expiry = datetime.now() - timedelta(hours=6)
     if not profile.compat or profile.compat.checked < expiry:
-        response = fw.get("/xfer/version", raw=True)
-        if response.status_code != 200:
-            msg = "Failed to check compatibility"
-            log.debug(f"{msg}: {response.status_code} {response.text}")
-            log.warning("Failed to check compatibility")
+        xfer_v = core_v = cli_v = compat_vers = None
+        # attempt to get site/cli compat info from xfer (20.3+)
+        try:
+            xfer_v = fw.get("/xfer/version")
+        except Exception as exc:
+            log.warning(exc)
+        if xfer_v and (compat_vers := xfer_v.get("compat_cli_version")):
+            pass
+        # backwards compat: support pre-20.3 (ie. no /xfer/version)
         else:
-            latest_ver = response.json().get("latest_cli_version", "stable")
-            compat_vers = response.json().get("compat_cli_version", [])
+            try:
+                core_v = fw.get("/api/version")
+                cli_v = fw.get(f"{CLI_GIT}/versions.json")
+            except Exception as exc:
+                log.warning(exc)
+            if core_v and cli_v:
+                fw_rel = core_v.get("flywheel_release", "")
+                fw_rel_minor = re.sub(r"^(\d+\.\d+).*", r"\1", fw_rel)
+                compat_vers = cli_v.get(fw_rel_minor)
+        if compat_vers:
+            compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
+            compat_vers.reverse()
+            latest_ver = compat_vers[0]
             profile.compat = Compat(
-                latest_minor=latest_ver,
                 compat_minors=compat_vers,
+                latest_minor=latest_ver,
                 latest_patch=get_latest_compat_patch(fw, latest_ver),
                 checked=datetime.now(),
             )
@@ -262,7 +278,7 @@ def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: 
         response = fw.get(url, headers=headers, raw=True)
         response.raise_for_status()
     except Exception as exc:
-        log.warning(f"Failed to get latest patch version: {exc}")
-        return None
+        log.warning(exc)
+        return f"{minor}.0"
     match = re.search(r'CLI_VERSION="(.*)"', response.text)
     return match.group(1) if match else None
