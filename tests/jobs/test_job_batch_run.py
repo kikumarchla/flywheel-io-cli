@@ -290,9 +290,27 @@ def test_get_gear_doc_by_id(mocker, get_gears_by_name_or_label, lookup, api, cli
 def test_get_gears_by_name_or_label(mocker, api, cli, input_val):
     mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
     gear = {"name": "g_name", "version": "g_version", "label": "g_label"}
+
+    # Sorry only way I could put this test together
+    counter = 0
+
+    def proper_response(*args, **kwargs):
+        nonlocal counter
+        if counter == 0:
+            counter += 1
+            return [{"id": input_val, "gear": gear}]
+        elif counter == 1:
+            counter += 1
+            return []
+        elif counter == 2:
+            counter += 1
+            return []
+        elif counter == 4:
+            counter += 1
+            return [{"id": input_val, "gear": gear}]
+
     mocker.patch(
-        "fw_cli.commands.gear.utils.get_gears_by_filter",
-        return_value=[{"id": input_val, "gear": gear}],
+        "fw_cli.commands.gear.utils.get_gears_by_filter", side_effect=proper_response
     )
 
     api.add_response(
@@ -305,7 +323,5 @@ def test_get_gears_by_name_or_label(mocker, api, cli, input_val):
         status=200,
         method="GET",
     )
-
     cli.run(f"job batch_run g_{input_val} 1.0.0 fw://path/to/nothing")
-
     assert input_val in api.requests[0]["name"]
