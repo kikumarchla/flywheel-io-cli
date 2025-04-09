@@ -291,23 +291,18 @@ def test_get_gears_by_name_or_label(mocker, api, cli, input_val):
     mocker.patch("fw_cli.commands.job.batch_run.get_target_list", return_value=[])
     gear = {"name": "g_name", "version": "g_version", "label": "g_label"}
 
-    # Sorry only way I could put this test together
+    responses = {
+        "name": [[{"id": "name", "gear": gear}], []],
+        "label": [[], [{"id": "label", "gear": gear}]],
+    }
+
     counter = 0
 
     def proper_response(*args, **kwargs):
         nonlocal counter
-        if counter == 0:
-            counter += 1
-            return [{"id": input_val, "gear": gear}]
-        elif counter == 1:
-            counter += 1
-            return []
-        elif counter == 2:
-            counter += 1
-            return []
-        elif counter == 4:
-            counter += 1
-            return [{"id": input_val, "gear": gear}]
+        result = responses[input_val][counter]
+        counter += 1
+        return result
 
     mocker.patch(
         "fw_cli.commands.gear.utils.get_gears_by_filter", side_effect=proper_response
