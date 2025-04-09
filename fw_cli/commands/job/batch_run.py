@@ -1,6 +1,5 @@
 """Batch Run module."""
 
-import logging
 from enum import Enum
 from typing import Any, Dict, List
 
@@ -18,8 +17,6 @@ from ..gear.utils import (
     get_gears_by_name_or_label,
 )
 from ..utils import Node, lookup
-
-log = logging.getLogger(__name__)
 
 
 class OptionalInputPolicy(Enum):
