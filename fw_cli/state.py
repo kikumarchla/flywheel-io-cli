@@ -53,6 +53,7 @@ def get_state() -> "State":
 class Compat(BaseModel):
     """Compatibility model."""
 
+    release_minor: str
     latest_minor: str
     compat_minors: list[str] = []
     latest_patch: str | None = None
@@ -214,18 +215,18 @@ class State:
 
 def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
-    if not os.getenv("FW_CLI_INSTALL_DIR"):
-        return
     expiry = datetime.now() - timedelta(hours=6)
+    minor = functools.partial(re.sub, r"^(\d+\.\d+).*", r"\1")
+    patch = functools.partial(re.sub, r"^(\d+\.\d+\.\d+).*", r"\1")
     if not profile.compat or profile.compat.checked < expiry:
-        xfer_v = core_v = cli_v = compat_vers = None
-        # attempt to get site/cli compat info from xfer (20.3+)
+        xfer_v = core_v = cli_v = release_minor = compat_vers = None
+        # attempt to get release/cli compat info from xfer (20.3+)
         try:
             xfer_v = fw.get("/xfer/version")
         except Exception as exc:
             log.warning(exc)
         if xfer_v and (compat_vers := xfer_v.get("compat_cli_version")):
-            pass
+            release_minor = minor(xfer_v.get("version"))
         # backwards compat: support pre-20.3 (ie. no /xfer/version)
         else:
             try:
@@ -234,14 +235,14 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             except Exception as exc:
                 log.warning(exc)
             if core_v and cli_v:
-                fw_rel = core_v.get("flywheel_release", "")
-                fw_rel_minor = re.sub(r"^(\d+\.\d+).*", r"\1", fw_rel)
-                compat_vers = cli_v.get(fw_rel_minor)
-        if compat_vers:
+                release_minor = minor(core_v.get("flywheel_release", ""))
+                compat_vers = cli_v.get(release_minor)
+        if release_minor and compat_vers:
             compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
             compat_vers.reverse()
             latest_ver = compat_vers[0]
             profile.compat = Compat(
+                release_minor=release_minor,
                 compat_minors=compat_vers,
                 latest_minor=latest_ver,
                 latest_patch=get_latest_compat_patch(fw, latest_ver),
@@ -249,25 +250,20 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             )
             get_state().save_config()
     if not profile.compat:
+        log.warning("Could not check release version compatibility")
         return
-    site, latest_minor = fw.base_url, profile.compat.latest_minor
-    compat_minors = profile.compat.compat_minors
-    curr = re.sub(r"^(\d+\.\d+)\.\d+.*", r"\1", __version__)
-    if latest_minor != "stable" and curr not in (latest_minor, *compat_minors):
-        msg = f"Current CLI version is incompatible with the Flywheel site {site}"
-        msg += f" (current: {curr}, required: {latest_minor}) \n\n"
-        msg += f"Please update the CLI via `fw-beta update {latest_minor}`"
-        raise Error(msg)
-    if curr in compat_minors and curr != latest_minor:
-        msg = "Newer minor CLI version is available"
-        msg += f" (current: {curr}, latest: {latest_minor})\n\n"
-        msg += f"Please update the CLI via `fw-beta update {latest_minor}`\n"
-        rprint(s.yellow(msg))
-    curr_patch = re.sub(r"^(\d+\.\d+\.\d+).*", r"\1", __version__)
-    if (patch := profile.compat.latest_patch) and curr_patch != patch:
-        msg = "Newer patch CLI version is available"
-        msg += f" (current: {curr_patch}, latest: {patch}) \n\n"
-        msg += f"Please update the CLI via `fw-beta update {patch}`\n"
+
+    release_minor = profile.compat.release_minor
+    current = patch(__version__)
+    latest = profile.compat.latest_patch
+
+    if current != latest:
+        msg = (
+            f"Please install CLI version {latest} "
+            f"instead of the current {current} in order to\n"
+            f"ensure compatibility with Flywheel {release_minor} "
+            f"on {fw.base_url.host}."
+        )
         rprint(s.yellow(msg))
 
 
@@ -280,5 +276,5 @@ def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: 
     except Exception as exc:
         log.warning(exc)
         return f"{minor}.0"
-    match = re.search(r'CLI_VERSION="(.*)"', response.text)
+    match = re.search(r'CLI_VERSION="?(\d+\.\d+\.\d+)', response.text)
     return match.group(1) if match else None
