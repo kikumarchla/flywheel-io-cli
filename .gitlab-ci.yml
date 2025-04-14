@@ -5,6 +5,7 @@ include:
 
 variables:
   # TODO DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
+  FW_COMPONENT: betacli
   FLYWHEEL_DIST: gs://flywheel-dist/fw-cli
   FLYWHEEL_DIST_URL: https://storage.googleapis.com/flywheel-dist/fw-cli
   PUBLISH_PAGES: true
