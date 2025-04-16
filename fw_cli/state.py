@@ -4,6 +4,7 @@ import functools
 import logging
 import os
 import re
+import sys
 import typing as t
 from contextlib import suppress
 from datetime import datetime, timedelta
@@ -264,7 +265,7 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             f"ensure compatibility with Flywheel {release_minor} "
             f"on {fw.base_url.host}."
         )
-        rprint(s.yellow(msg))
+        rprint(s.yellow(msg), file=sys.stderr)
 
 
 def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
