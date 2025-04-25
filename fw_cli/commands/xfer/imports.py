@@ -619,7 +619,7 @@ def get(  # noqa PLR0913
                 print(line, end="")
         return
     if conflict_report:
-        url = f"/xfer/conflicts/report"
+        url = "/xfer/conflicts/report"
         params = {"format": conflict_report.value, "source": import_id}
         with fw.stream("GET", url, params=params) as resp:
             for line in resp.iter_lines():
