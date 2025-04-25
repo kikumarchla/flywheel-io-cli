@@ -591,6 +591,12 @@ def get(  # noqa PLR0913
         metavar="FMT",
         help=r"Print import report in the given format \[jsonl|csv]",
     ),
+    conflict_report: t.Optional[ReportFormat] = Option(
+        None,
+        "--conflict-report",
+        metavar="FMT",
+        help=r"Print import conflict report in the given format \[jsonl|csv]",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get import by ID.
@@ -598,23 +604,10 @@ def get(  # noqa PLR0913
     Examples:
     fw-beta import get <IMPORT>
     """
-    get_(import_id, wait, fail, tree, report, output)
-
-
-def get_(  # noqa: PLR0913
-    import_id,
-    wait: bool = False,
-    fail: bool = False,
-    tree: bool = False,
-    report: ReportFormat | None = None,
-    output: utils.OutputFormat = utils.OutputFormat.text,
-    local_uploader=None,
-):
-    """Low level get import by ID function shared between multiple commands."""
     fw = get_state().fw
     imp = get_import(import_id)
     report = utils.resolve_typer_option_default(report)
-    if report and not is_final(imp):
+    if (report or conflict_report) and not is_final(imp):
         rprint("Reports are only available after completion")
         return
     if report:
@@ -625,6 +618,25 @@ def get_(  # noqa: PLR0913
             for line in rf:
                 print(line, end="")
         return
+    if conflict_report:
+        url = f"/xfer/conflicts/report"
+        params = {"format": conflict_report.value, "source": import_id}
+        with fw.stream("GET", url, params=params) as resp:
+            for line in resp.iter_lines():
+                print(line)
+        return
+    get_(import_id, wait, fail, tree, output)
+
+
+def get_(  # noqa: PLR0913
+    import_id,
+    wait: bool = False,
+    fail: bool = False,
+    tree: bool = False,
+    output: utils.OutputFormat = utils.OutputFormat.text,
+    local_uploader=None,
+):
+    """Low level get import by ID function shared between multiple commands."""
     wait = False if wait is None else wait  # default no-wait on get
     show = partial(
         show_import_progress,
@@ -636,10 +648,10 @@ def get_(  # noqa: PLR0913
     if output == utils.OutputFormat.text:
         show()
         return
+    imp = get_import(import_id, join=["project", "storage"])
     if wait and not is_final(imp):  # pragma: no cover
         stderr_console = Console(stderr=True)
         show(console=stderr_console)
-    imp = get_import(import_id, join=["project", "storage"])
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(imp))
     else:
