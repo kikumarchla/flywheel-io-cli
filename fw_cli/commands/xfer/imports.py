@@ -607,6 +607,7 @@ def get(  # noqa PLR0913
     fw = get_state().fw
     imp = get_import(import_id)
     report = utils.resolve_typer_option_default(report)
+    conflict_report = utils.resolve_typer_option_default(conflict_report)
     if (report or conflict_report) and not is_final(imp):
         rprint("Reports are only available after completion")
         return
