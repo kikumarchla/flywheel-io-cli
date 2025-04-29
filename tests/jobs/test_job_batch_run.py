@@ -192,7 +192,7 @@ def test_no_modify_gear_config(mocks, api, cli, mocker):
 
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
     assert result.exit_code != 0
-    assert mock_prompt.called_once
+    assert mock_prompt.assert_called_once()
     assert '"debug": true' not in json.dumps(api.requests)
     assert '"debug": false' in json.dumps(api.requests)
     assert '"opt2": true' in json.dumps(api.requests)
