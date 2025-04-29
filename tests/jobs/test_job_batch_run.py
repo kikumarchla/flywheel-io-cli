@@ -142,9 +142,13 @@ def test_modify_gear_config(mocks, api, cli, mocker):
     mock_prompt = mocker.patch(
         "fw_cli.commands.job.batch_run.prompt", return_value=True
     )
-    ex = EXAMPLE_GEAR.copy()
-    ex["gear"]["config"].update({"opt2": {"optional": False}})
-    mocker.patch("fw_cli.commands.job.batch_run.get_gear_doc_by_id", return_value=ex)
+    local_gear = EXAMPLE_GEAR.copy()
+    local_gear["gear"] = local_gear["gear"].copy()
+    local_gear["gear"]["config"] = local_gear["gear"]["config"].copy()
+    local_gear["gear"]["config"].update({"opt2": {"optional": False}})
+    mocker.patch(
+        "fw_cli.commands.job.batch_run.get_gear_doc_by_id", return_value=local_gear
+    )
 
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -m")
     assert result.exit_code == 0
@@ -177,11 +181,17 @@ def test_no_modify_gear_config(mocks, api, cli, mocker):
         "fw_cli.commands.job.batch_run.prompt", return_value=True
     )
     mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=False)
-    ex = EXAMPLE_GEAR.copy()
-    ex["gear"]["config"].update({"opt2": {"optional": False}})
-    mocker.patch("fw_cli.commands.job.batch_run.get_gear_doc_by_id", return_value=ex)
+    local_gear = EXAMPLE_GEAR.copy()
+    local_gear["gear"] = local_gear["gear"].copy()
+    local_gear["gear"]["config"] = local_gear["gear"]["config"].copy()
+    local_gear["gear"]["config"].update({"opt2": {"optional": False}})
 
-    cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
+    mocker.patch(
+        "fw_cli.commands.job.batch_run.get_gear_doc_by_id", return_value=local_gear
+    )
+
+    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
+    assert result.exit_code != 0
     assert mock_prompt.called_once()
     assert '"debug": true' not in json.dumps(api.requests)
     assert '"debug": false' in json.dumps(api.requests)
