@@ -103,7 +103,6 @@ def batch_run(
         raise Error(f"Gear {gear_name}:{gear_version} not found.")
     gear_id = gear_list[0]["id"]
     manifest = Manifest(get_gear_doc_by_id(gear_id, state.fw)["gear"])
-    config = Config.default_config_from_manifest(manifest)
 
     has_input = False
     for input_ in manifest.inputs.values():
@@ -126,14 +125,22 @@ def batch_run(
     if not targets:
         raise Error(f"No target acquisitions found for {containers}")
 
-    if (
-        not yes
-        and modify_config
-        and confirm("Modify default gear configuration?", default=True)
-    ):
-        for opt_name, opt_val in config.opts.items():
-            new_val = prompt(f"New value for '{opt_name}'", default=opt_val)
-            config.opts[opt_name] = new_val
+    config = Config.default_config_from_manifest(manifest)
+    if modify_config:
+        if yes or confirm("Modify gear configuration?", default=True):
+            for opt_name, opt_details in manifest.config.items():
+                current_val = config.opts.get(opt_name)
+                new_val = prompt(f"New value for '{opt_name}'", default=current_val)
+                config.opts[opt_name] = new_val
+    else:
+        for opt_name, opt_details in manifest.config.items():
+            if (
+                not opt_details.get("optional", True)
+                or config.opts.get(opt_name) is None
+            ):
+                config.opts[opt_name] = prompt(
+                    f"Value for required option '{opt_name}'"
+                )
 
     batch = {
         "gear_id": gear_id,

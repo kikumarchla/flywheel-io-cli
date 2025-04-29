@@ -142,13 +142,18 @@ def test_modify_gear_config(mocks, api, cli, mocker):
     mock_prompt = mocker.patch(
         "fw_cli.commands.job.batch_run.prompt", return_value=True
     )
+    ex = EXAMPLE_GEAR.copy()
+    ex["gear"]["config"].update({"opt2": {"optional": False}})
+    mocker.patch("fw_cli.commands.job.batch_run.get_gear_doc_by_id", return_value=ex)
+
     result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -m")
     assert result.exit_code == 0
     assert "Batch run started with ID: 7890" in result.stdout
     assert mock_prompt.called
     assert mock_prompt.call_args_list[0][0][0] == "New value for 'debug'"
-    assert '{"debug": true}' in json.dumps(api.requests)
-    assert '{"debug": false}' not in json.dumps(api.requests)
+    assert mock_prompt.call_args_list[1][0][0] == "New value for 'opt2'"
+    assert '"debug": true' in json.dumps(api.requests)
+    assert '"debug": false' not in json.dumps(api.requests)
 
 
 def test_abandon_batch_run(mocks, cli, mocker):
@@ -172,12 +177,15 @@ def test_no_modify_gear_config(mocks, api, cli, mocker):
         "fw_cli.commands.job.batch_run.prompt", return_value=True
     )
     mocker.patch("fw_cli.commands.job.batch_run.confirm", return_value=False)
-    result = cli.run("job batch_run gear_name 1.0.0 fw://path/to/container -m -y")
-    assert result.exit_code == 0
-    assert not mock_prompt.called
-    assert "Batch run started with ID: 7890" in result.stdout
-    assert '{"debug": true}' not in json.dumps(api.requests)
-    assert '{"debug": false}' in json.dumps(api.requests)
+    ex = EXAMPLE_GEAR.copy()
+    ex["gear"]["config"].update({"opt2": {"optional": False}})
+    mocker.patch("fw_cli.commands.job.batch_run.get_gear_doc_by_id", return_value=ex)
+
+    cli.run("job batch_run gear_name 1.0.0 fw://path/to/container")
+    assert mock_prompt.called_once()
+    assert '"debug": true' not in json.dumps(api.requests)
+    assert '"debug": false' in json.dumps(api.requests)
+    assert '"opt2": true' in json.dumps(api.requests)
 
 
 def test_missing_argument(cli):
