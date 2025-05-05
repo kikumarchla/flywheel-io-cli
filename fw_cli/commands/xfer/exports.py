@@ -1017,7 +1017,8 @@ class LocalFileDownloader(Thread):
         fw = get_state().fw
         download = await fw.apost(f"/xfer/blobs/{file._id}/download")
         remaining_bytes = file.size
-        async with fw.astream("GET", download.download_url) as resp:
+        url, headers = download.download_url, {"Authorization": None}
+        async with fw.astream("GET", url, headers=headers) as resp:
             dst_file = self.dst_dir / file.path
             dst_file.parent.mkdir(parents=True, exist_ok=True)
             async with aiofiles.open(dst_file, "wb") as wf:
