@@ -1,4 +1,4 @@
-# `job batch_run`
+# `job batch run`
 
 Run a batch job using the specified gear and target containers.
 
@@ -6,7 +6,7 @@ Run a batch job using the specified gear and target containers.
 
 ## Description
 
-The `job batch_run` command runs a batch job, executing a gear across multiple
+The `job batch run` command runs a batch job, executing a gear across multiple
 containers simultaneously.
 
 ## Target Containers and Job Queuing

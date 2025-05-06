@@ -4,19 +4,18 @@ from enum import Enum
 from typing import Any, Dict, List
 
 from fw_client import FWClient
-from fw_gear.config import Config
 from fw_gear.manifest import Manifest
+from fw_utils import AttrDict
 from rich import print as rprint
-from typer import Argument, Option, confirm, prompt
+from typer import Argument, Option, confirm
 
-from ...exceptions import Error
-from ...state import get_state
-from ..gear.utils import (
+from ....exceptions import Error
+from ....state import get_state
+from ...gear.utils import (
     get_container_by_id,
     get_gear_doc_by_id,
-    get_gears_by_name_or_label,
 )
-from ..utils import Node, lookup
+from ..utils import get_gear_id, lookup, populate_config
 
 
 class OptionalInputPolicy(Enum):
@@ -25,15 +24,6 @@ class OptionalInputPolicy(Enum):
     IGNORED = "ignored"
     FLEXIBLE = "flexible"
     REQUIRED = "required"
-
-
-class SimpleNode:
-    """Pared-down representation of a Flywheel node."""
-
-    def __init__(self, obj: Node | dict):
-        """Initialize the SimpleNode object."""
-        self.id = obj.id if isinstance(obj, Node) else obj["_id"]
-        self.type = obj.type if isinstance(obj, Node) else obj["container_type"]
 
 
 def batch_run(
@@ -70,16 +60,21 @@ def batch_run(
 
     By default, the gear’s configuration values remain unchanged. However, you can use
     the `-m/--modify-config` option to modify them. When this option is used, you will be
-    prompted to adjust each configuration value before execution.
+    prompted to adjust each configuration value before execution. If a gear has a required
+    configuration option for which no default value is provided, you will be prompted to
+    enter a value.
 
-    The `optional-input-policy` option determines how optional input files are handled
-    during the batch run:
-
+    The `optional-input-policy` option determines how optional input files are handled during the batch run:
     - `ignored` (default): The gear runs without an optional input file.
     - `flexible`: The gear runs and populates the optional input if a matching file is
       found.
     - `required`: The gear only runs in containers where a matching file is found for
       the optional input.
+
+    Containers may be specified in any of the following formats:
+    * A Flywheel container ID
+    * A Flywheel path (i.e. `fw://<group>/<project>/<subject>/<session>/<acquisition>`)
+        * The "fw://" portion of the string may be omitted.
 
     Examples:
         `fw-beta job batch_run gear_name 1.0.0 'fw://path/to/container1' 'fw://container2'`
@@ -96,13 +91,9 @@ def batch_run(
     """
     state = get_state()
 
-    gear_list = get_gears_by_name_or_label(
-        gear_name, f"gear.version={gear_version}", state.fw
-    )
-    if len(gear_list) != 1:
-        raise Error(f"Gear {gear_name}:{gear_version} not found.")
-    gear_id = gear_list[0]["id"]
+    gear_id = get_gear_id(gear_name, gear_version, state.fw)
     manifest = Manifest(get_gear_doc_by_id(gear_id, state.fw)["gear"])
+    config = populate_config(manifest, modify_config, yes)
 
     has_input = False
     for input_ in manifest.inputs.values():
@@ -110,37 +101,22 @@ def batch_run(
             has_input = True
 
     def finder(c):
-        x = lookup(c) if c.startswith("fw") else get_container_by_id(c, state.fw)
-        try:
-            return SimpleNode(x)
-        except (TypeError, KeyError):
-            raise Error(f"Invalid container {c}")
+        return (
+            lookup(c, state.fw)
+            if c.startswith("fw")
+            else get_container_by_id(c, state.fw)
+        )
 
-    nodes = [finder(container) for container in containers]
+    results = [
+        result for container in containers if (result := finder(container)) is not None
+    ]
     targets = [
         target
-        for node in nodes
-        for target in get_target_list(node, state.fw, has_input)
+        for result in results
+        for target in get_target_list(result, state.fw, has_input)
     ]
     if not targets:
         raise Error(f"No target acquisitions found for {containers}")
-
-    config = Config.default_config_from_manifest(manifest)
-    if modify_config:
-        if yes or confirm("Modify gear configuration?", default=True):
-            for opt_name, opt_details in manifest.config.items():
-                current_val = config.opts.get(opt_name)
-                new_val = prompt(f"New value for '{opt_name}'", default=current_val)
-                config.opts[opt_name] = new_val
-    else:
-        for opt_name, opt_details in manifest.config.items():
-            if (
-                not opt_details.get("optional", True)
-                or config.opts.get(opt_name) is None
-            ):
-                config.opts[opt_name] = prompt(
-                    f"Value for required option '{opt_name}'"
-                )
 
     batch = {
         "gear_id": gear_id,
@@ -164,34 +140,34 @@ def batch_run(
 
 
 def get_target_list(
-    node: SimpleNode, fw: FWClient, has_input: bool
+    container: AttrDict, fw: FWClient, has_input: bool
 ) -> List[Dict[str, Any]]:
-    """Retrieve a list of target containers for a given node.
+    """Retrieve a list of target containers for a given parent container.
 
     Args:
-        node (Node): The node object containing type and id attributes.
+        container (AttrDict): The parent container.
         fw (FWClient): The Flywheel client instance used to make API requests.
         has_input (bool): Whether the gear expects input files.
 
     Returns:
         list: A list of dictionaries, each containing the type and id of the containers.
     """
-    filter_str = f"parents.{node.type}={node.id}"
+    filter_str = f"parents.{container.container_type}={container._id}"
     params = {"filter": filter_str}
 
     if has_input:
-        if node.type == "acquisition":
-            return [{"type": "acquisition", "id": node.id}]
+        if container.container_type == "acquisition":
+            return [{"type": "acquisition", "id": container._id}]
         res = fw.get("/api/acquisitions", params=params)
         type_ = "acquisition"
     else:
-        if node.type == "acquisition":
+        if container.container_type == "acquisition":
             raise Error("Cannot batch run on an acquisition without a gear input.")
-        elif node.type == "session":
-            return [{"type": "session", "id": node.id}]
+        elif container.container_type == "session":
+            return [{"type": "session", "id": container._id}]
         res = fw.get("/api/sessions", params=params)
         type_ = "session"
     target_list = []
     for cont in res:
-        target_list.append({"type": type_, "id": cont["_id"]})
+        target_list.append({"type": type_, "id": cont._id})
     return target_list
