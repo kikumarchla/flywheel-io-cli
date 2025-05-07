@@ -17,12 +17,29 @@ enter a value.
 
 ## Destination Container
 
-A destination container can be specified using the `-d/--destination` option. If not provided,
-the destination will be determined based on the input files:
+A destination container can be specified using the `-d/--destination` option. The
+destination container serves different purposes depending on the job type:
 
-- For an analysis job, the destination by default will be the session of the first
-input file.
-- For a non-analysis job, the destination will be the parent of the first input file.
+### Analysis Jobs
+
+For analysis jobs, the destination container is where the newly created analysis container
+will be attached. Valid destinations include projects, subjects, sessions, and
+acquisitions.
+
+**Default behavior:** If not specified, the destination will be the session of the first
+input file. If the gear has no inputs, you will be prompted to specify a destination
+container.
+
+### Utility Jobs
+
+For utility jobs (or any non-analysis jobs), the destination container is where the job
+outputs will be uploaded.
+
+**Default behavior:** The destination will be the parent container of the first input file.
+
+**Best practice:** For utility jobs, you should only modify the destination container with
+caution. In most cases, the destination should be the parent container of one of the job
+inputs.
 
 ## Input Specification
 

@@ -81,6 +81,9 @@ def job_run(
     config = populate_config(manifest, modify_config, yes)
     analysis = manifest.get_value("custom.gear-builder.category") == "analysis"
 
+    if destination:
+        destination = get_container_by_id(to_uid(destination, state.fw), state.fw)
+
     inputs = {}
     first_input = None
     for input_name, input_details in manifest.inputs.items():
@@ -119,17 +122,19 @@ def job_run(
             destination = get_container_by_id(
                 inputs[first_input].get("parents", {}).get("session"), state.fw
             )
+        destination = build_destination(destination)
         current_time = datetime.now().strftime("%m/%d/%Y %H:%M:%S")
         job_input["label"] = f"{manifest.get('name')} {current_time}"
         job = state.fw.post(
-            f"/api/containers/{destination}/analyses",
+            f"/api/containers/{destination['id']}/analyses",
             params={"job": True},
             json=job_input,
         )
     else:
         if not destination:
             destination = inputs[first_input].get("parent_ref", {})
-        job_input["destination"] = destination
+        job_input["destination"] = build_destination(destination)
+        print(job_input)
         job = state.fw.post("/api/jobs/add", json=job_input)
 
     rprint(f"Job run started with ID: {job['_id']}")
@@ -152,7 +157,6 @@ def is_uid(uid: str) -> bool:
 
 def to_uid(name: str, fw: FWClient) -> str:
     """Convert a name to a UID."""
-    print("Converting name to UID:", name)
     if is_uid(name):
         return name
     else:
@@ -161,3 +165,11 @@ def to_uid(name: str, fw: FWClient) -> str:
             return found._id if not found.container_type == "file" else found.file_id
         except Exception:
             raise Error(f"Could not find container/file '{name}'.")
+
+
+def build_destination(destination: dict):
+    """Build the destination dictionary for a job."""
+    return {
+        "id": destination.get("_id"),
+        "type": destination.get("container_type"),
+    }
