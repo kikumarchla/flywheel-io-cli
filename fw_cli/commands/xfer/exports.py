@@ -951,20 +951,22 @@ class LocalFileDownloader(Thread):
         """Iter files in the source directory."""
         self.scanning = True
         fw = get_state().fw
-        after_id = {}
+        last_seq_no, prev_seq_no, after_id = None, 0, {}
 
-        async def iter_blobs():
+        async def iter_blobs(last_seq_no: int):
             params = {
                 "filter": [f"blob_session_id={self.blob_session._id}"],
-                "sort": ["id:asc"],
+                "sort": "seq_no:asc" if last_seq_no else "path:asc",
                 "limit": 100,
             }
             params |= after_id
+            if last_seq_no:  # pragma: no cover
+                params["filter"].append(f"seq_no<={last_seq_no}")
             total = 0
             while (page := await fw.aget("/xfer/blobs", params=params)).results:
                 for blob in page.results:
                     self.totals.inc(total_files=1, total_bytes=blob.size)
-                    await self.queue.put(blob)
+                    self.queue.put_nowait(blob)
                 after_id["after_id"], total = (
                     page.results[-1]._id,
                     total + len(page.results),
@@ -974,10 +976,16 @@ class LocalFileDownloader(Thread):
 
         url = f"/xfer/blob-sessions/{self.blob_session._id}"
         # monitor the blob session for new blobs until it's closed
-        while (await fw.aget(url)).open:  # pragma: no cover
-            await iter_blobs()
-            await asyncio.sleep(state.LIVE_REFRESH_INTERVAL)
-        await iter_blobs()
+        while (bs := await fw.aget(url)).open:  # pragma: no cover
+            if (last_seq_no := bs.get("last_seq_no", 0)) == prev_seq_no:
+                await asyncio.sleep(state.LIVE_REFRESH_INTERVAL)
+                continue
+            await iter_blobs(last_seq_no)
+            prev_seq_no = last_seq_no
+        # fetch any remaining blobs after the session is closed
+        last_seq_no = bs.get("last_seq_no", 0)
+        if not last_seq_no or prev_seq_no < last_seq_no:
+            await iter_blobs(last_seq_no)
         await self.queue.put(DONE)
         self.scanning = False
 
