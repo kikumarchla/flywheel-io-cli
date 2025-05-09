@@ -18,7 +18,13 @@ from typer import Argument, Exit, Option
 from ...exceptions import Error
 from ...state import get_state
 from ...styles import green, header, red, yellow
-from .utils import ID_REGEX, default_progress_bar, validate_config, validate_manifest
+from .utils import (
+    ID_REGEX,
+    default_progress_bar,
+    get_container_by_id,
+    validate_config,
+    validate_manifest,
+)
 
 log = logging.getLogger(__name__)
 
@@ -116,7 +122,7 @@ def gear_config(  # noqa: PLR0912, PLR0913, PLR0915
 
     if destination:
         if ID_REGEX.match(destination):
-            dest = state.fw.get(f"/api/containers/{destination}")
+            dest = get_container_by_id(destination, state.fw)
         else:
             dest_path = destination.replace("fw://", "").split("/")
             try:
