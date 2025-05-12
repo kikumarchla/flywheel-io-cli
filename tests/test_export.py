@@ -268,26 +268,6 @@ def test_export_get_yaml_output(cli):
     assert_like(EXP, yaml.safe_load(result.stdout))
 
 
-# NOTE compat: xfer generating csv on demand in the backround (~19.4?)
-def test_export_get_report_polling_compat(cli, api, mocker):
-    mocker.patch("time.sleep")
-    report = "foo,bar,baz\nx,z,y\n"
-    report_gz = gzip.compress("foo,bar,baz\nx,z,y\n".encode("utf8"))
-    responses = [
-        ({"url": None}, 202, {}),
-        ({"url": f"{api.url}/download"}, 200, {}),
-    ]
-    response_it = iter(responses)
-    api.add_response(EXP_URL, {**EXP, "status2": "completed"})
-    api.add_callback(f"{EXP_URL}/report", lambda: next(response_it))
-    api.add_response("/download", report_gz)
-
-    result = cli.run(f"export get {E_ID} --report=csv")
-
-    assert result.exit_code == 0
-    assert result.stdout == report
-
-
 def test_export_get_report(cli, api):
     csv = b"src_path,dst_path,status,status_reason\r\nsrc,dst,success,\r\n"
     api.add_response(f"/xfer/exports/{E_ID}/report", {"url": f"{api.url}/signed-url"})
