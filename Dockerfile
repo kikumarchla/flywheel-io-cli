@@ -5,8 +5,7 @@ ENV FW_INIT="test -z \"\${FW_CLI_API_KEY:-}\" || fw-beta login"
 RUN apk add --no-cache bash-completion git; \
     echo ". /usr/share/bash-completion/bash_completion" >>~/.bashrc;
 COPY requirements.txt ./
-RUN apk add --no-cache gcc python3-dev musl-dev linux-headers && \
-uv pip install -rrequirements.txt
+RUN uv pip install -rrequirements.txt
 
 FROM base AS dev
 RUN apk add --no-cache cargo make; \
