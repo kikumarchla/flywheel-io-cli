@@ -424,10 +424,9 @@ def get_(  # noqa: PLR0913
         rprint("Reports are only available after completion")
         return
     if report:
-        report_url = f"/xfer/exports/{export_id}/report?format={report.value}"
-        while not (url := fw.get(report_url).url):
-            time.sleep(state.LIVE_REFRESH_INTERVAL)
-        with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
+        params = {"format": report.value}
+        dl_url = fw.get(f"/xfer/exports/{export_id}/report", params=params).url
+        with fw.stream("GET", dl_url) as resp, gzip.open(resp.raw, "rt") as rf:
             for line in rf:
                 print(line, end="")
         return
