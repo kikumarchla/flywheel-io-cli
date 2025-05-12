@@ -612,17 +612,16 @@ def get(  # noqa PLR0913
         rprint("Reports are only available after completion")
         return
     if report:
-        report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
-        while not (url := fw.get(report_url).url):
-            time.sleep(state.LIVE_REFRESH_INTERVAL)
+        params = {"format": report.value}
+        url = fw.get(f"/xfer/imports/{import_id}/report", params=params).url
         with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
             for line in rf:
                 print(line, end="")
         return
     if conflict_report:
-        url = "/xfer/conflicts/report"
         params = {"format": conflict_report.value, "source": import_id}
-        with fw.stream("GET", url, params=params) as resp:
+        url = fw.get("/xfer/conflicts/report", params=params).url
+        with fw.stream("GET", url) as resp:
             for line in resp.iter_lines():
                 print(line)
         return
