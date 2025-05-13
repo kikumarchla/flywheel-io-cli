@@ -12,7 +12,7 @@ python = "^3.11"
 
 aiofiles = "^24.1.0"
 colorama = "^0"
-croniter = "^5.0.1"
+croniter = "^6.0.0"
 fw-client = "^2.1.1"
 fw-file = "^4.1.1"
 fw-gear = "^0, !=0.3.0"
