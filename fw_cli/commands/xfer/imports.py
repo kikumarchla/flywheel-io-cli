@@ -1011,13 +1011,6 @@ def show_import_progress(  # noqa: PLR0915
             if local_uploader:
                 resume_cmd = f"fw-beta import run --resume-local {import_id}"
                 cancel_cmd = f"fw-beta import cancel {import_id}"
-                if get_status(progress) == "failed":
-                    status_msg = progress.get("status_reason") or "Local import failed due to threshold or other error(s)."
-                    raise Error(
-                        f"{status_msg}\n\n"
-                        f"To resume the upload:\n> {resume_cmd}\n"
-                        f"To cancel the import:\n> {cancel_cmd}"
-                    )
                 raise Error(
                     "Exception while uploading files for local import:\n"
                     f"{format_exc(exc)}\n\n"
