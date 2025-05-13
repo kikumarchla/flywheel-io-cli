@@ -591,6 +591,12 @@ def get(  # noqa PLR0913
         metavar="FMT",
         help=r"Print import report in the given format \[jsonl|csv]",
     ),
+    conflict_report: t.Optional[ReportFormat] = Option(
+        None,
+        "--conflict-report",
+        metavar="FMT",
+        help=r"Print import conflict report in the given format \[jsonl|csv]",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get import by ID.
@@ -598,7 +604,28 @@ def get(  # noqa PLR0913
     Examples:
     fw-beta import get <IMPORT>
     """
-    get_(import_id, wait, fail, tree, report, output)
+    fw = get_state().fw
+    imp = get_import(import_id)
+    report = utils.resolve_typer_option_default(report)
+    conflict_report = utils.resolve_typer_option_default(conflict_report)
+    if (report or conflict_report) and not is_final(imp):
+        rprint("Reports are only available after completion")
+        return
+    if report:
+        params = {"format": report.value}
+        url = fw.get(f"/xfer/imports/{import_id}/report", params=params).url
+        with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
+            for line in rf:
+                print(line, end="")
+        return
+    if conflict_report:
+        params = {"format": conflict_report.value, "source": import_id}
+        url = fw.get("/xfer/conflicts/report", params=params).url
+        with fw.stream("GET", url) as resp:
+            for line in resp.iter_lines():
+                print(line)
+        return
+    get_(import_id, wait, fail, tree, output)
 
 
 def get_(  # noqa: PLR0913
@@ -606,25 +633,10 @@ def get_(  # noqa: PLR0913
     wait: bool = False,
     fail: bool = False,
     tree: bool = False,
-    report: ReportFormat | None = None,
     output: utils.OutputFormat = utils.OutputFormat.text,
     local_uploader=None,
 ):
     """Low level get import by ID function shared between multiple commands."""
-    fw = get_state().fw
-    imp = get_import(import_id)
-    report = utils.resolve_typer_option_default(report)
-    if report and not is_final(imp):
-        rprint("Reports are only available after completion")
-        return
-    if report:
-        report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
-        while not (url := fw.get(report_url).url):
-            time.sleep(state.LIVE_REFRESH_INTERVAL)
-        with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
-            for line in rf:
-                print(line, end="")
-        return
     wait = False if wait is None else wait  # default no-wait on get
     show = partial(
         show_import_progress,
@@ -636,10 +648,10 @@ def get_(  # noqa: PLR0913
     if output == utils.OutputFormat.text:
         show()
         return
+    imp = get_import(import_id, join=["project", "storage"])
     if wait and not is_final(imp):  # pragma: no cover
         stderr_console = Console(stderr=True)
         show(console=stderr_console)
-    imp = get_import(import_id, join=["project", "storage"])
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(imp))
     else:
