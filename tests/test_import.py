@@ -531,23 +531,24 @@ def test_import_get_yaml(cli):
     assert_like(IMP, yaml.safe_load(result.stdout))
 
 
-def test_import_get_report(cli, api, mocker):
-    mocker.patch("time.sleep")
+def test_import_get_report(cli, api):
     report = "foo,bar,baz\nx,z,y\n"
     report_gz = gzip.compress("foo,bar,baz\nx,z,y\n".encode("utf8"))
-    responses = [
-        ({"url": None}, 202, {}),
-        ({"url": f"{api.url}/download"}, 200, {}),
-    ]
-    response_it = iter(responses)
     api.add_response(IMP_URL, {**IMP, "status": "success"})
-    api.add_callback(f"{IMP_URL}/report", lambda: next(response_it))
+    api.add_response(f"{IMP_URL}/report", {"url": f"{api.url}/download"})
     api.add_response("/download", report_gz)
-
     result = cli.run(f"import get {I_ID} --report=csv")
-
     assert result.exit_code == 0
     assert result.stdout == report
+
+
+def test_import_get_conflict_report(cli, api):
+    api.add_response(IMP_URL, {**IMP, "status": "success"})
+    api.add_response("/xfer/conflicts/report", {"url": f"{api.url}/download"})
+    api.add_response("/download", b"foo,bar,baz\nx,z,y\n")
+    result = cli.run(f"import get {I_ID} --conflict-report=csv")
+    assert result.exit_code == 0
+    assert result.stdout == "foo,bar,baz\nx,z,y\n"
 
 
 def test_import_get_report_before_completion(cli):
