@@ -1418,7 +1418,7 @@ class LocalFileUploader(Thread):
             raise
         except ClientError as exc:  # pragma: no cover
             log.error("Upload error", exc_info=exc)
-            pass # log error and continue uploading
+            pass  # log error and continue uploading
         await get_state().fw.apost(
             f"/xfer/blob-sessions/{self.blob_session._id}/finish"
         )
