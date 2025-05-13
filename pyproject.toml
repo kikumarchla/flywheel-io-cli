@@ -11,6 +11,8 @@ documentation = "https://gitlab.com/flywheel-io/tools/app/cli"
 python = "^3.11"
 
 aiofiles = "^24.1.0"
+# TODO abandong typer & click
+click = "<8.2.0"
 colorama = "^0"
 croniter = "^6.0.0"
 fw-client = "^2.1.1"
