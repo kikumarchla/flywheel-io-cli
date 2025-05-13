@@ -71,7 +71,7 @@ def test_export_gear_full(cli, api, mocker, monkeypatch):
     state.profile = profile
     res = cli.run("gear export test:0.1.0 -d mytest")
     assert res.exit_code == 0
-    assert "Exporting 1 gears" in res.stdout
+    assert "Exporting 1 gear" in res.stdout
     assert "test-gear:0.1.0" in res.stdout
     assert len(res.stderr) == 0
     client.return_value.login.assert_called_once_with(profile=profile)
@@ -104,7 +104,7 @@ def test_export_gear_full_debug(cli, api, mocker, monkeypatch):
     state.profile = profile
     res = cli.run("gear export test:0.1.0 -d mytest")
     assert res.exit_code == 0
-    assert "Exporting 1 gears" in res.stdout
+    assert "Exporting 1 gear" in res.stdout
     assert "test-gear:0.1.0" in res.stdout
     assert "Overall Progress" not in res.stdout
     assert len(res.stderr) > 0
