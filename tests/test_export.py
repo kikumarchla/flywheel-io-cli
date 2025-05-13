@@ -646,6 +646,22 @@ def test_export_files_to_local_resume(cli, blob_api, tmp_path):
     )
 
 
+@pytest.mark.timeout(3)
+def test_export_files_to_local_client_error(cli, blob_api, tmp_path):
+    # prep dst
+    dst_dir = tmp_path / "dst"
+    blob_api.blob_session["local_path"] = str(dst_dir)
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=422)
+    # run
+    cmd = f"export run -p{P_ID} -s{dst_dir}"
+    result = cli.run(cmd)
+    print(result.stdout)
+    print(result.stderr)
+    assert result.exit_code == 0
+    assert "Success" not in result.stdout
+    assert "Download error" in result.stderr
+
+
 def expected_output(stats):
     stats = attrify(stats)
     id_line_parts = [f"Export {ID_0}"]

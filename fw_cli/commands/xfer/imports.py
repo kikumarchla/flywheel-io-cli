@@ -1424,8 +1424,8 @@ class LocalFileUploader(Thread):
             await asyncio.wait(tasks)
             raise
         except ClientError as exc:  # pragma: no cover
-            log.error("Unexpected error during file uploads: %s", exc)
-            raise
+            log.error("Upload error", exc_info=exc)
+            pass # log error and continue uploading
         await get_state().fw.apost(
             f"/xfer/blob-sessions/{self.blob_session._id}/finish"
         )
