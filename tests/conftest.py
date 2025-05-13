@@ -42,6 +42,7 @@ def no_wrap(mocker):
 def cli(app_dir, env, mocker):
     mocker.patch("fw_cli.state.LIVE_REFRESH_INTERVAL", 0.1)
     mocker.patch("fw_cli.state.DISABLE_COMPATIBILITY_CHECK", True)
+    # NOTE this kwarg is not supported in click 8.2+
     return FWRunner(mix_stderr=False)
 
 
