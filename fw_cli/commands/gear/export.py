@@ -7,6 +7,7 @@ import typing as t
 from pathlib import Path
 
 from fw_gear.manifest import Manifest
+from fw_utils import quantify as q
 from rich import print as rprint
 from rich.console import Console
 from rich.prompt import Prompt
@@ -95,7 +96,7 @@ def export_gear(
             msg = f" Could not parse user input: {to_handle_export}"
         raise Error(msg)
     client = get_container_client()
-    rprint(f"Exporting {num_gears} gears")
+    rprint(f"Exporting {q(num_gears, 'gear')}")
     for export_idx in idx_list:
         g = gear_dict.get(export_idx)
         assert g, f"Could not get gear at idx {export_idx}"
