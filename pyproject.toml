@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "fw_cli"
-version = "0.24.2"
+version = "0.24.3"
 description = "Flywheel Command Line Interface."
 authors = ["Flywheel <support@flywheel.io>"]
 license = "MIT"
