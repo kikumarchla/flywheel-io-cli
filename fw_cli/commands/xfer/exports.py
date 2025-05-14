@@ -958,11 +958,10 @@ class LocalFileDownloader(Thread):
                 "sort": "seq_no:asc" if last_seq_no else "path:asc",
                 "limit": 100,
             }
-            params |= after_id
             if last_seq_no:  # pragma: no cover
                 params["filter"].append(f"seq_no<={last_seq_no}")
-            total = 0
-            while (page := await fw.aget("/xfer/blobs", params=params)).results:
+            url, total = "/xfer/blobs", 0
+            while (page := await fw.aget(url, params=params | after_id)).results:
                 for blob in page.results:
                     self.totals.inc(total_files=1, total_bytes=blob.size)
                     self.queue.put_nowait(blob)

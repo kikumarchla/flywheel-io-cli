@@ -29,4 +29,4 @@ similarly to other commands by passing `--profile` before the `gear export` subc
 you can specify destination site with the `-d` option, ex.
 `fw-beta --profile <mysite> gear export -d <mysite2>`.
 
-See more information on login profiles [here](../login.md#profiles).
+See more information on [login profiles](../login.md#profiles).
