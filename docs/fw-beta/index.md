@@ -17,10 +17,14 @@ The `stable` version can be installed on Linux, OSX and Windows using a bootstra
     and `shasum` (or `sha256sum`) in order to download, extract, and
     verify the CLI.
 
-    **Note:** The CLI only works on Linux and OSX. Windows support is coming soon.
-
 ```bash
-curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | bash
+# latest stable version
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh | sh
+# OR compatible version with a given site
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.sh \
+| FW_SITE_URL=https://<MY_SITE_DOMAIN> sh
+# OR a specific version you choose
+curl https://storage.googleapis.com/flywheel-dist/fw-cli/0.23/install.sh | sh
 ```
 
 By default, `fw-beta` will be extracted under `~/.fw` with all of its dependencies.
@@ -31,10 +35,21 @@ bash and zsh using `~/.bash_profile` and `~/.zshenv` respectively.
 
 {{asciinema("install.rec", rows="23")}}
 
-### Windows
+### Windows (Powershell)
+
+!!! note "Prerequisites"
+
+    The install script requires basic Powershell utilities and `tar`
+    in order to download, extract, and verify the CLI.
 
 ```powershell
+# latest stable version
 irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
+# OR compatible version with a given site
+$env:FW_SITE_URL=https://<MY_SITE_DOMAIN>; `
+irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
+# OR a specific version you choose
+irm https://storage.googleapis.com/flywheel-dist/fw-cli/0.23/install.ps1 | iex
 ```
 
 ### Other versions
@@ -98,11 +113,6 @@ a limited number of Flywheel release versions is planned, but we aren't there ye
 While in beta, if you run into any issues please use the CLI version that was released
 in tandem with a specific Flywheel release as listed below:
 
-| Flywheel   | fw-beta   |
-|------------|-----------|
-| `20.1.x`   | `0.22.x`  |
-| `20.0.x`   | `0.21.x`  |
-| `19.5.x`   | `0.20.x`  |
-| `19.4.x`   | `0.19.x`  |
+{{versions}}
 
 {{usage}}

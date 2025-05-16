@@ -8,7 +8,6 @@ import logging
 import math
 import re
 import time
-import traceback
 import typing as t
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -20,7 +19,9 @@ from pathlib import Path
 from threading import Thread
 
 import aiofiles
+import yaml
 from fw_client import ClientError, Conflict, NotFound
+from fw_file.dicom import DICOM
 from fw_meta.imports import ImportLevel, ImportRule
 from fw_storage import create_storage_client
 from fw_storage.config import ConfigOverride as StorageConfigOverride
@@ -37,18 +38,76 @@ from rich.text import Text
 from rich.tree import Tree
 from typer import Argument, BadParameter, Context, Exit, Option
 
+from ... import state
 from ... import styles as s
 from ...exceptions import Error
-from ...state import CONCURRENT_CHUNK_UPLOADS, CONCURRENT_FILE_UPLOADS, get_state
+from ...state import get_state
 from .. import utils
 from . import schedules, storages
-from .utils import ReportFormat, get_status, has_failed, is_final, validate_filters
+from .utils import (
+    ReportFormat,
+    format_exc,
+    get_status,
+    has_failed,
+    is_final,
+    validate_filters,
+)
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 DONE = object()
 TEN_MB = 10 << 20
+
+# TODO keep in sync w/ xfer backend - consider exposing over the api
+DCM_FILENAME = r"(\d+|\uid|*.(dcm|dicom|ima))"
+DEFAULT_RULES = [
+    # DICOM: labels from path - in sync w/ generic files
+    # condition: dcm filename regex and depth 4 (acq)
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=[f"path=~^*/*/*/{DCM_FILENAME}$"],
+        mappings=["path={sub}/{ses}/{acq}/*"],
+        type="dicom",
+    ),
+    # DICOM: labels from path - export with unzip
+    # condition: dcm filename regex and depth 5 (acq/zip name)
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=[f"path=~^*/*/*/*/{DCM_FILENAME}$"],
+        mappings=["path={sub}/{ses}/{acq}/{file}/*"],
+        type="dicom",
+    ),
+    # DICOM: labels from header
+    # condition: dcm filename regex at any depth
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=[f"path=~(^|*/){DCM_FILENAME}$"],
+        type="dicom",
+    ),
+    # TODO extend inference to common DICOM words in path
+    # type (dicom,dcm), modalities (mr,ct,...), mr stuff (dti,dwi,localizer,...)
+    # Generic files: zipping - e.g. exported with unzip
+    ImportRule(
+        level=ImportLevel.acquisition,
+        include=["depth=5"],
+        mappings=["path={sub}/{ses}/{acq}/{file}/*"],
+        zip=True,
+    ),
+    # Generic files: from path
+    ImportRule(level=ImportLevel.acquisition, include=["depth=4"]),
+    ImportRule(level=ImportLevel.session, include=["depth=3"]),
+    ImportRule(level=ImportLevel.subject, include=["depth=2"]),
+    ImportRule(level=ImportLevel.project, include=["depth=1"]),
+    # TODO attempt to import as DICOM, BUT don't use force=true...
+    # TODO type "maybe DICOM" / "only valid DICOM"
+    # DICOM: labels from header - catch-all
+    # condition: none (ie. when neither filename or depth matches)
+    # ImportRule(
+    #     level=ImportLevel.acquisition,
+    #     type="dicom",
+    # ),
+]
 
 
 class ConflictStrategy(enum.StrEnum):
@@ -202,14 +261,19 @@ defaults_opt: t.List[str] = Option(
     "--default",
     metavar="DST=VAL",
     help=r"Metadata fallback defaults  \[multi allowed]",
-    hidden=True,
 )
 overrides_opt: t.List[str] = Option(
     None,
     "--override",
     metavar="DST=VAL",
     help=r"Metadata manual overrides  \[multi allowed]",
-    hidden=True,
+)
+rules_file_opt: t.Optional[str] = Option(
+    None,
+    "--rules-file",
+    metavar="FILE",
+    show_default=False,
+    help="Load import rules from a YAML file",
 )
 rules_opt: t.List[str] = Option(
     [],
@@ -293,6 +357,120 @@ resume_local_opt = Option(
 )
 
 
+def test(  # noqa: PLR0912, PLR0913, PLR0915
+    path: str = Argument(
+        ...,
+        metavar="PATH",
+        help="File path to test the import rules on",
+    ),
+    level: t.Optional[ImportLevel] = level_opt,
+    include: t.List[str] = include_opt,
+    exclude: t.List[str] = exclude_opt,
+    type: t.Optional[str] = type_opt,
+    mappings: t.List[str] = mappings_opt,
+    defaults: t.List[str] = defaults_opt,
+    overrides: t.List[str] = overrides_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
+    rules: t.List[str] = rules_opt,
+    missing_meta: MissingMeta = missing_meta_opt,
+) -> None:
+    r"""Test import rules on a given file path.
+
+    Example:
+    fw-beta import test patient_0/study_172/series_1/000001.DCM \
+        --exclude 'path=~.DS_Store' \
+        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
+    """
+    if not Path(path).is_file():
+        raise Error(f"No such file: {path}")
+    rprint(f"Testing import for path:\n  {path}")
+    rule_0 = dict(
+        level=level,
+        include=include,
+        exclude=exclude,
+        type=type,
+        mappings=mappings,
+        defaults=defaults,
+        overrides=overrides,
+    )
+    rule_0 = {k: v for k, v in rule_0.items() if v not in (None, [])}
+    rules = [utils.load_model(ImportRule, rule) for rule in rules or []]
+    if rules_file:
+        with open(rules_file) as file:
+            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
+    if rules_file and rule_0:  # pragma: no cover
+        opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
+        raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
+    if rule_0:  # pragma: no cover
+        rules.insert(0, ImportRule(**rule_0))
+    if rules:
+        rprint("Using custom import rules:")
+    else:
+        rprint("Using default import rules:")
+        rules = DEFAULT_RULES
+    for rule in rules:
+        print_rule(rule)
+    storage = create_storage_client("fs://")
+    stat = storage.stat(path)
+    if rule := next((r for r in rules if r.match(stat)), None):
+        rprint("Using the first matching rule:")
+        print_rule(rule)
+    else:
+        rprint("No matching rules found - file status would be skipped")
+        return
+    if rule.type == "dicom":
+        try:
+            meta = rule.extract(stat, DICOM(path))  # TODO storage
+            filename = meta["acquisition.label"]
+            if filename.endswith(".zip"):
+                filename = filename[:-4]  # pragma: no cover
+            if rule.type and not filename.endswith(f".{rule.type}"):
+                filename += f".{rule.type}"
+                meta["file.name"] = f"{filename}.zip"
+        except Exception:  # pragma: no cover
+            rprint("Error loading DICOM - file status would be failed")
+            return
+    else:
+        meta = rule.extract(stat)
+        meta["file.name"] = Path(path).name
+    rprint("Extracted file upload metadata:")
+    rprint(yaml.safe_dump(meta.dict, sort_keys=False))
+    levels = ["project", "subject", "session", "acquisition"]
+    reqs = [f"{lvl}.label" for lvl in levels[: levels.index(rule.level)]]
+    missing = [f for f in [*reqs, "file.name"][1:] if f not in meta]
+    if missing:  # pragma: no cover
+        status = "failed" if missing_meta == "fail" else "skipped"
+        msg = f"file status would be {status}"
+        rprint(f"Missing meta fields {','.join(missing)} - {msg}")
+        return
+    rprint("File status would be success")
+
+
+def print_rule(rule: ImportRule) -> None:
+    """Print import rule formatted to stdout."""
+    rprint(f"- level: {rule.level}")
+    if rule.include:
+        inc = ", ".join(f"'{i}'" for i in rule.include)
+        rprint(f"  include: [{inc}]")
+    if rule.exclude:
+        exc = ", ".join(f"'{e}'" for e in rule.exclude)
+        rprint(f"  exclude: [{exc}]")
+    if rule.type:
+        rprint(f"  type: {rule.type}")
+    if rule.mappings:
+        rprint("  mappings:")
+        for src, dst in rule.mappings:
+            rprint(f"    - {src}={dst}")
+    if rule.defaults:  # pragma: no cover
+        rprint("  defaults:")
+        for dst, val in rule.defaults.items():
+            rprint(f"    {dst}: {val}")
+    if rule.overrides:  # pragma: no cover
+        rprint("  overrides:")
+        for dst, val in rule.overrides.items():
+            rprint(f"    {dst}: {val}")
+
+
 def run(  # noqa: PLR0913
     project: str = project_opt,
     storage: str = storage_opt,
@@ -306,6 +484,7 @@ def run(  # noqa: PLR0913
     mappings: t.List[str] = mappings_opt,
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
     rules: t.List[str] = rules_opt,
     conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
@@ -352,6 +531,7 @@ def run(  # noqa: PLR0913
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
+        rules_file=rules_file,
         rules=rules,
         conflict_strategy=conflict_strategy,
         dry_run=dry_run,
@@ -411,6 +591,12 @@ def get(  # noqa PLR0913
         metavar="FMT",
         help=r"Print import report in the given format \[jsonl|csv]",
     ),
+    conflict_report: t.Optional[ReportFormat] = Option(
+        None,
+        "--conflict-report",
+        metavar="FMT",
+        help=r"Print import conflict report in the given format \[jsonl|csv]",
+    ),
     output: utils.OutputFormat = utils.output_arg,
 ) -> None:
     """Get import by ID.
@@ -418,7 +604,28 @@ def get(  # noqa PLR0913
     Examples:
     fw-beta import get <IMPORT>
     """
-    get_(import_id, wait, fail, tree, report, output)
+    fw = get_state().fw
+    imp = get_import(import_id)
+    report = utils.resolve_typer_option_default(report)
+    conflict_report = utils.resolve_typer_option_default(conflict_report)
+    if (report or conflict_report) and not is_final(imp):
+        rprint("Reports are only available after completion")
+        return
+    if report:
+        params = {"format": report.value}
+        url = fw.get(f"/xfer/imports/{import_id}/report", params=params).url
+        with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
+            for line in rf:
+                print(line, end="")
+        return
+    if conflict_report:
+        params = {"format": conflict_report.value, "source": import_id}
+        url = fw.get("/xfer/conflicts/report", params=params).url
+        with fw.stream("GET", url) as resp:
+            for line in resp.iter_lines():
+                print(line)
+        return
+    get_(import_id, wait, fail, tree, output)
 
 
 def get_(  # noqa: PLR0913
@@ -426,26 +633,10 @@ def get_(  # noqa: PLR0913
     wait: bool = False,
     fail: bool = False,
     tree: bool = False,
-    report: ReportFormat | None = None,
     output: utils.OutputFormat = utils.OutputFormat.text,
     local_uploader=None,
 ):
     """Low level get import by ID function shared between multiple commands."""
-    fw = get_state().fw
-    imp = get_import(import_id)
-    report = utils.resolve_typer_option_default(report)
-    if report and not is_final(imp):
-        rprint("Reports are only available after completion")
-        return
-    if report:
-        report_url = f"/xfer/imports/{import_id}/report?format={report.value}"
-        while not (url := fw.get(report_url).url):
-            # TODO stderr spinner / notification when generating large CSV
-            time.sleep(1)
-        with fw.stream("GET", url) as resp, gzip.open(resp.raw, "rt") as rf:
-            for line in rf:
-                print(line, end="")
-        return
     wait = False if wait is None else wait  # default no-wait on get
     show = partial(
         show_import_progress,
@@ -457,10 +648,10 @@ def get_(  # noqa: PLR0913
     if output == utils.OutputFormat.text:
         show()
         return
+    imp = get_import(import_id, join=["project", "storage"])
     if wait and not is_final(imp):  # pragma: no cover
         stderr_console = Console(stderr=True)
         show(console=stderr_console)
-    imp = get_import(import_id, join=["project", "storage"])
     if output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(imp))
     else:
@@ -578,6 +769,7 @@ def create_schedule(  # noqa: PLR0913
     mappings: t.List[str] = mappings_opt,
     defaults: t.List[str] = defaults_opt,
     overrides: t.List[str] = overrides_opt,
+    rules_file: t.Optional[str] = rules_file_opt,
     rules: t.List[str] = rules_opt,
     conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
@@ -608,6 +800,7 @@ def create_schedule(  # noqa: PLR0913
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
+        rules_file=rules_file,
         rules=rules,
         conflict_strategy=conflict_strategy,
         dry_run=dry_run,
@@ -740,19 +933,26 @@ def get_import_payload(**kwargs) -> dict:
         if storage_override := kwargs.pop("storage_override", None):
             override_dict = utils.load_storage_override(storage_type, storage_override)
     blob_session = kwargs.pop("blob_session", None)
-    first_rule = {
-        "level": kwargs.pop("level", None),
-        "include": kwargs.pop("include", []),
-        "exclude": kwargs.pop("exclude", []),
-        "type": kwargs.pop("type", None),
-        "zip": kwargs.pop("zip", None),
-        "mappings": kwargs.pop("mappings", []),
-        "defaults": kwargs.pop("defaults", []),
-        "overrides": kwargs.pop("overrides", []),
-    }
+    rule_0 = dict(
+        level=kwargs.pop("level", None),
+        include=kwargs.pop("include", []),
+        exclude=kwargs.pop("exclude", []),
+        type=kwargs.pop("type", None),
+        zip=kwargs.pop("zip", None),
+        mappings=kwargs.pop("mappings", []),
+        defaults=kwargs.pop("defaults", []),
+        overrides=kwargs.pop("overrides", []),
+    )
+    rule_0 = {k: v for k, v in rule_0.items() if v not in (None, [])}
     rules = [utils.load_model(ImportRule, rule) for rule in kwargs.pop("rules", [])]
-    if first_rule := {k: v for k, v in first_rule.items() if v}:
-        rules.insert(0, first_rule)
+    if rules_file := kwargs.pop("rules_file"):
+        with open(rules_file) as file:
+            rules = [ImportRule(**rule) for rule in yaml.safe_load(file)]
+    if rules_file and rule_0:  # pragma: no cover
+        opts = ["--" + key.rstrip("s") for key in sorted(rule_0)]
+        raise Error(f"Cannot use --rules-file with {', '.join(opts)}")
+    if rule_0:
+        rules.insert(0, ImportRule(**rule_0))
     imp = ImportCreate(
         refs={"project": project_id, "storage": storage, "blob_session": blob_session},
         rules=rules or None,
@@ -773,10 +973,11 @@ def show_import_progress(  # noqa: PLR0915
     imp = get_import(import_id, join=["project", "storage", "blob_session"])
     prj = imp.project
     dst = f"fw://{prj.parents.group}/{prj.label}"
-    if local_uploader:
-        src = imp.get("blob_session", {}).get("local_path", "-")
-    else:
-        src = imp.get("storage", {}).get("url", "-")
+    src = imp.get("storage_url")
+    # TODO drop compat after 3 umbrella minors (now = 20.2)
+    if not src and imp.get("blob_session"):
+        src = imp["blob_session"].get("local_path")
+    src = src or imp.get("storage", {}).get("url", "-")
 
     progress_stream = ProgressStream(import_id, tree, wait)
     progress_stream.start()
@@ -801,7 +1002,7 @@ def show_import_progress(  # noqa: PLR0915
     with Live(group, refresh_per_second=10, console=console) as live:
         try:
             while wait and not is_final(progress):
-                time.sleep(1)
+                time.sleep(state.LIVE_REFRESH_INTERVAL)
                 progress = next(progress_stream)
                 live.update(Group(*render(progress)), refresh=True)
                 if local_uploader:
@@ -814,11 +1015,11 @@ def show_import_progress(  # noqa: PLR0915
                 upload_interrupt = "Received CTRL+C" if is_ctrl_c else format_exc(exc)
                 get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
                 while not is_final(progress):  # pragma: no cover
-                    time.sleep(1)
+                    time.sleep(state.LIVE_REFRESH_INTERVAL)
                     progress = next(progress_stream)
                     live.update(Group(*render(progress)), refresh=True)
             raise
-        except (Exception, ExceptionGroup) as exc:
+        except Exception as exc:
             if local_uploader:
                 resume_cmd = f"fw-beta import run --resume-local {import_id}"
                 cancel_cmd = f"fw-beta import cancel {import_id}"
@@ -896,10 +1097,10 @@ def format_progress(
         cols = [s.bold("Import")]
         cols.append(pbar)
         # show percentage
-        if not (local_uploader and local_uploader.running):
+        if progress.get("stage") != "scanning":
             percentage = f"{math.ceil(pf / df * 100) if pf and df else 0}%"
             cols.append(f"{percentage:>4}")
-        else:
+        else:  # pragma: no cover
             cols.append("    ")
         # show speed if available
         current_speed = progress.get("current_speed") or {}
@@ -1008,10 +1209,11 @@ def format_page(page: dict) -> t.Union[Text, Table]:
         if completed := imp.get("completed"):
             c_ago = (get_datetime() - get_datetime(completed)).total_seconds()
         cells.append(f"{hrtime(c_ago)} ago" if c_ago else "-")
-        if imp.get("blob_session"):
-            src = imp.get("blob_session", {}).get("local_path", "-")
-        else:
-            src = imp.get("storage", {}).get("url", "-")
+        src = imp.get("storage_url")
+        # TODO drop compat after 3 umbrella minors (now = 20.2)
+        if not src and imp.get("blob_session"):
+            src = imp["blob_session"].get("local_path")
+        src = src or imp.get("storage", {}).get("url", "-")
         cells.append(src)
         prj = imp["project"]
         cells.append(f"fw://{prj['parents']['group']}/{prj['label']}")
@@ -1212,7 +1414,7 @@ class LocalFileUploader(Thread):
         """Upload files from the queue."""
         tasks = []
         try:
-            files_semaphore = asyncio.Semaphore(CONCURRENT_FILE_UPLOADS)
+            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_UPLOADS)
 
             while (file := await self.queue.get()) is not DONE:
                 await files_semaphore.acquire()
@@ -1243,7 +1445,7 @@ class LocalFileUploader(Thread):
         params = {"multipart": is_multipart}
         blob = await fw.apost("/xfer/blobs", json=payload, params=params)
         file_path = self.source_dir / file.path
-        chunk_semaphore = asyncio.Semaphore(CONCURRENT_CHUNK_UPLOADS)
+        chunk_semaphore = asyncio.Semaphore(state.CONCURRENT_CHUNK_UPLOADS)
         chunk_tasks = []
         chunk_index, parts = 0, None
 
@@ -1353,7 +1555,7 @@ class UploadTotalsDelta:
         self.completed_bytes = t1.completed_bytes - t0.completed_bytes
 
     @property
-    def speed(self) -> t.Optional[UploadSpeed]:
+    def speed(self) -> UploadSpeed | None:
         """Return file and byte processing speed between the two samples."""
         if not self.elapsed_time:
             return None  # pragma: no cover
@@ -1404,12 +1606,3 @@ class UploadTotals:
     def __sub__(self, other: "UploadTotals") -> UploadTotalsDelta:
         """Return the delta between two upload totals samples."""
         return UploadTotalsDelta(self, other)
-
-
-def format_exc(exc: BaseException) -> str:
-    """Return exception formatted as a string."""
-    if isinstance(exc, asyncio.CancelledError):
-        return str(exc)  # pragma: no cover
-    if isinstance(exc, ExceptionGroup):
-        return "\n".join(format_exc(e) for e in exc.exceptions)
-    return "".join(traceback.format_exception_only(type(exc), exc)).strip()

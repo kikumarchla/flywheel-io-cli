@@ -3,35 +3,62 @@
 import functools
 import logging
 import os
+import re
+import sys
 import typing as t
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
 from fw_client import FWClient
 from fw_utils import Cached
 from pydantic import BaseModel
+from rich import print as rprint
 
 from . import ENV_PREFIX, __version__
+from . import styles as s
 from .exceptions import Error
 
 log = logging.getLogger(__name__)
 
-LOGS_RETAINED = int(os.getenv(f"{ENV_PREFIX}_LOGS_RETAINED", "50"))
-RETRY_BACKOFF_FACTOR = float(os.getenv(f"{ENV_PREFIX}_RETRY_BACKOFF_FACTOR", "0.1"))
-RETRY_TOTAL = float(os.getenv(f"{ENV_PREFIX}_RETRY_TOTAL", "3"))
-CONNECT_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_CONNECT_TIMEOUT", "10"))
-READ_TIMEOUT = int(os.getenv(f"{ENV_PREFIX}_READ_TIMEOUT", "30"))
-SSL_VERIFY = os.getenv(f"{ENV_PREFIX}_SSL_VERIFY", "")
-CONCURRENT_FILE_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_FILE_UPLOADS", "8"))
-CONCURRENT_CHUNK_UPLOADS = int(os.getenv(f"{ENV_PREFIX}_CONCURRENT_CHUNK_UPLOADS", "4"))
+FW_DIST = "https://storage.googleapis.com/flywheel-dist"
+CLI_GIT = "https://gitlab.com/flywheel-io/tools/app/cli/-/raw/main"
+
+
+def getenv(cls: type, key: str, default=None):
+    """Return config from prefixed envvar, with type casting and default."""
+    return cls(os.getenv(f"{ENV_PREFIX}_{key}", default))
+
+
+LOGS_RETAINED = getenv(int, "LOGS_RETAINED", "50")
+LIVE_REFRESH_INTERVAL = getenv(float, "LIVE_REFRESH_INTERVAL", "1")
+RETRY_BACKOFF_FACTOR = getenv(float, "RETRY_BACKOFF_FACTOR", "0.1")
+RETRY_TOTAL = getenv(float, "RETRY_TOTAL", "3")
+CONNECT_TIMEOUT = getenv(int, "CONNECT_TIMEOUT", "10")
+READ_TIMEOUT = getenv(int, "READ_TIMEOUT", "30")
+SSL_VERIFY = getenv(str, "SSL_VERIFY", "")
+CONCURRENT_FILE_UPLOADS = getenv(int, "CONCURRENT_FILE_UPLOADS", "8")
+CONCURRENT_CHUNK_UPLOADS = getenv(int, "CONCURRENT_CHUNK_UPLOADS", "4")
+# TODO implement range-reads / chunks for downloads to improve large file performance
+CONCURRENT_FILE_DOWNLOADS = getenv(int, "CONCURRENT_FILE_DOWNLOADS", "8")
+DISABLE_COMPATIBILITY_CHECK = getenv(bool, "DISABLE_COMPATIBILITY_CHECK", "")
 
 
 @functools.lru_cache()
 def get_state() -> "State":
     """Return the app state (cached/singleton)."""
     return State()
+
+
+class Compat(BaseModel):
+    """Compatibility model."""
+
+    release_minor: str
+    latest_minor: str
+    compat_minors: list[str] = []
+    latest_patch: str | None = None
+    checked: datetime
 
 
 class Profile(BaseModel):
@@ -42,6 +69,7 @@ class Profile(BaseModel):
     id: str
     is_admin: bool
     is_drone: bool
+    compat: Compat | None = None
 
 
 class Config(BaseModel):
@@ -94,12 +122,15 @@ def get_fw_client_for_state(
     ssl_verify: str = SSL_VERIFY,
 ) -> FWClient:
     """Return a Core-API client for the given API key - no kwargs for state."""
-    return get_fw_client(
+    client = get_fw_client(
         profile.api_key,
         connect_timeout=connect_timeout,
         read_timeout=read_timeout,
         ssl_verify=ssl_verify,
     )
+    if not DISABLE_COMPATIBILITY_CHECK:  # pragma: no cover
+        check_version_compat(client, profile)
+    return client
 
 
 def validate_ssl_verify(ssl_verify: bool | str) -> bool | str:  # pragma: no cover
@@ -181,3 +212,70 @@ class State:
     def has_profile(self) -> bool:
         """Return True if there is an active profile."""
         return any(prof.name == self.profile_name for prof in self.config.profiles)
+
+
+def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
+    """Check cli version compatibility with Flywheel."""
+    expiry = datetime.now() - timedelta(hours=6)
+    minor = functools.partial(re.sub, r"^(\d+\.\d+).*", r"\1")
+    patch = functools.partial(re.sub, r"^(\d+\.\d+\.\d+).*", r"\1")
+    if not profile.compat or profile.compat.checked < expiry:
+        xfer_v = core_v = cli_v = release_minor = compat_vers = None
+        # attempt to get release/cli compat info from xfer (20.3+)
+        try:
+            xfer_v = fw.get("/xfer/version")
+        except Exception as exc:
+            log.warning(exc)
+        if xfer_v and (compat_vers := xfer_v.get("compat_cli_version")):
+            release_minor = minor(xfer_v.get("version"))
+        # backwards compat: support pre-20.3 (ie. no /xfer/version)
+        else:
+            try:
+                core_v = fw.get("/api/version")
+                cli_v = fw.get(f"{CLI_GIT}/versions.json")
+            except Exception as exc:
+                log.warning(exc)
+            if core_v and cli_v:
+                release_minor = minor(core_v.get("flywheel_release", ""))
+                compat_vers = cli_v.get(release_minor)
+        if release_minor and compat_vers:
+            compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
+            compat_vers.reverse()
+            latest_ver = compat_vers[0]
+            profile.compat = Compat(
+                release_minor=release_minor,
+                compat_minors=compat_vers,
+                latest_minor=latest_ver,
+                latest_patch=get_latest_compat_patch(fw, latest_ver),
+                checked=datetime.now(),
+            )
+            get_state().save_config()
+    if not profile.compat:
+        log.warning("Could not check release version compatibility")
+        return
+
+    release_minor = profile.compat.release_minor
+    current = patch(__version__)
+    latest = profile.compat.latest_patch
+
+    if current != latest:
+        msg = (
+            f"Please install CLI version {latest} "
+            f"instead of the current {current} in order to\n"
+            f"ensure compatibility with Flywheel {release_minor} "
+            f"on {fw.base_url.host}."
+        )
+        rprint(s.yellow(msg), file=sys.stderr)
+
+
+def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
+    """Get the latest patch version for the given minor version."""
+    try:
+        url, headers = f"{FW_DIST}/fw-cli/{minor}/install.sh", {"Authorization": None}
+        response = fw.get(url, headers=headers, raw=True)
+        response.raise_for_status()
+    except Exception as exc:
+        log.warning(exc)
+        return f"{minor}.0"
+    match = re.search(r'CLI_VERSION="?(\d+\.\d+\.\d+)', response.text)
+    return match.group(1) if match else None

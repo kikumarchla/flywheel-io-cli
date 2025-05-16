@@ -9,8 +9,7 @@ from rich import print as rprint
 from typer import Argument
 
 from ..exceptions import Error, Exit
-
-FW_DIST = "https://storage.googleapis.com/flywheel-dist"
+from ..state import FW_DIST
 
 
 def update(

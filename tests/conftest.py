@@ -34,12 +34,15 @@ def no_wrap_session(request):
 
 @pytest.fixture
 def no_wrap(mocker):
-    with mocker.patch("fw_cli.main.wrap_errors", False):
-        yield
+    mocker.patch("fw_cli.main.wrap_errors", False)
+    yield
 
 
 @pytest.fixture
-def cli(app_dir, env):
+def cli(app_dir, env, mocker):
+    mocker.patch("fw_cli.state.LIVE_REFRESH_INTERVAL", 0.1)
+    mocker.patch("fw_cli.state.DISABLE_COMPATIBILITY_CHECK", True)
+    # NOTE this kwarg is not supported in click 8.2+
     return FWRunner(mix_stderr=False)
 
 
@@ -125,6 +128,7 @@ class FWRunner(CliRunner):
             self.config_file.unlink()
 
     def run(self, cmd, **kwargs):
+        # TODO tweak this instead of mocking fw_cli.main.wrap_errors
         kwargs.setdefault("catch_exceptions", False)
         rich.reconfigure(highlighter=None, soft_wrap=True)
         return self.invoke(fw, args=shlex.split(cmd), prog_name="fw", **kwargs)

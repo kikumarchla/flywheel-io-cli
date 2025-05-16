@@ -510,6 +510,22 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     sp.run(cmd, **kwargs)  # noqa: PLW1510
 
 
+def param_in_list(params: t.List[str], param: str) -> bool:
+    """Check if a parameter is in a list of parameters.
+
+    This function searches for the specified parameter in the list with the same
+    conditions as extract_and_remove_param, but does not modify the list.
+
+    Args:
+        params (List[str]): The list of parameters to search.
+        param (str): The parameter to search for.
+
+    Returns:
+        bool: True if the parameter is found, False otherwise.
+    """
+    return param in params or any(f"{param}=" in s for s in params)
+
+
 def extract_and_remove_param(params: t.List[str], param: str) -> t.Optional[str]:
     """Extract and remove the first instance of a parameter and its value from a list.
 
