@@ -2,7 +2,7 @@
 
 Install a gear from the [Flywheel Exchange][exch] to a Flywheel site.
 
-[exch]: https://docs.flywheel.io/Developer_Guides/dev_gear_exchange/
+[exch]: https://docs.flywheel.io/Developer_Guides/gear/dev_gear_exchange/
 
 {{usage}}
 

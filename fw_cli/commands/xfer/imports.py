@@ -929,7 +929,15 @@ def get_import_payload(**kwargs) -> dict:
     if project := kwargs.pop("project", None):
         project_id = utils.lookup_project_id(project)
     if storage := kwargs.pop("storage", None):
-        storage_type = storages.get_storage(storage)["config"]["type"]
+        try:
+            storage_type = storages.get_storage(storage)["config"]["type"]
+        except ClientError as exc:  # pragma: no cover
+            msg = exc.response.json()["message"]
+            to_replace = "imports_manage or exports_manage"
+            if msg.startswith(to_replace):
+                new_msg = msg.replace(to_replace, "imports_manage")
+                raise Error(new_msg) from None
+            raise
         if storage_override := kwargs.pop("storage_override", None):
             override_dict = utils.load_storage_override(storage_type, storage_override)
     blob_session = kwargs.pop("blob_session", None)
