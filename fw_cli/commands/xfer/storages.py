@@ -341,12 +341,6 @@ def get_storage(storage_id: str, **params) -> AttrDict:
         return get_state().fw.get(f"/xfer/storages/{storage_id}", params=params)
     except client_errors.NotFound as exc:
         raise Error(exc.json()["message"]) from None
-    except client_errors.ClientError as exc:  # pragma: no cover
-        msg = exc.response.json()["message"]
-        if msg.startswith("imports_manage or exports_manage"):
-            new_msg = msg.replace("imports_manage or exports_manage", "imports_manage")
-            raise Error(new_msg) from None
-        raise
 
 
 def format_storage(storage: dict) -> Table:
