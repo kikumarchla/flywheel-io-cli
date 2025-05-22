@@ -7,7 +7,6 @@ from typer import Context, Exit, Option
 from .. import ENV_PREFIX
 from ..exceptions import Error
 from ..state import Profile, get_fw_client, get_state
-from ..styles import cyan
 
 
 def show_status(ctx: Context, status_option: bool) -> None:
@@ -18,7 +17,7 @@ def show_status(ctx: Context, status_option: bool) -> None:
     if not state.has_profile:
         rprint("Not logged in")
     else:
-        rprint(f"Logged in to {format_profile(state.profile)}")
+        rprint(f"Logged in to {state.profile.format()}")
     raise Exit()
 
 
@@ -33,7 +32,7 @@ def show_list(ctx: Context, list_option: bool) -> None:
         for profile in state.config.profiles:
             active = profile.name == state.profile_name
             prefix = "*" if active else " "
-            rprint(f"{prefix} {format_profile(profile)}")
+            rprint(f"{prefix} {profile.format()}")
     raise Exit()
 
 
@@ -91,7 +90,7 @@ def login(
     elif state.profile != profile:
         state.profile.__dict__.update(profile.__dict__)
     state.save_config()
-    rprint(f"Logged in to {format_profile(state.profile)}")
+    rprint(f"Logged in to {state.profile.format()}")
 
 
 def logout(
@@ -112,13 +111,6 @@ def logout(
     elif state.has_profile:
         state.config.profiles.remove(state.profile)
         state.save_config()
-        rprint(f"Logged out from {format_profile(state.profile)}")
+        rprint(f"Logged out from {state.profile.format()}")
     else:
         rprint("Not logged in")
-
-
-def format_profile(profile: Profile) -> str:
-    """Format a profile as a colorized string."""
-    site = profile.api_key.rsplit(":", maxsplit=1)[0]
-    user = f"drone {profile.id}" if profile.is_drone else profile.id
-    return f"{cyan(site)} as {cyan(user)} (profile: {profile.name})"
