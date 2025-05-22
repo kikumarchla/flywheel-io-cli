@@ -31,6 +31,8 @@ def getenv(cls: type, key: str, default=None):
     return cls(os.getenv(f"{ENV_PREFIX}_{key}", default))
 
 
+LOG_BACKUP_COUNT = getenv(int, "LOG_BACKUP_COUNT", "0")
+LOG_MAX_BYTES = getenv(int, "LOG_MAX_BYTES", "0")
 LOGS_RETAINED = getenv(int, "LOGS_RETAINED", "50")
 LIVE_REFRESH_INTERVAL = getenv(float, "LIVE_REFRESH_INTERVAL", "1")
 RETRY_BACKOFF_FACTOR = getenv(float, "RETRY_BACKOFF_FACTOR", "0.1")
@@ -70,6 +72,14 @@ class Profile(BaseModel):
     is_admin: bool
     is_drone: bool
     compat: Compat | None = None
+
+    def format(self, no_colors: bool = False) -> str:
+        """Format a profile as a colorized string."""
+        site = self.api_key.rsplit(":", maxsplit=1)[0]
+        user = f"drone {self.id}" if self.is_drone else self.id
+        if no_colors:
+            return f"{site} as {user} (profile: {self.name})"
+        return f"{s.cyan(site)} as {s.cyan(user)} (profile: {self.name})"
 
 
 class Config(BaseModel):
@@ -198,13 +208,8 @@ class State:
 
     def truncate_logs(self, keep: int = LOGS_RETAINED) -> None:
         """Remove old log files, only keeping the N most recent ones."""
-
-        def sort_key(path: Path) -> float:
-            with suppress(FileNotFoundError):
-                return path.stat().st_ctime
-            return 0.0  # pragma: no cover
-
-        log_files = sorted(self.app_dir.glob("logs/*"), key=sort_key, reverse=True)
+        # NOTE this hardly depends on that the file name contains the timestamp and pid
+        log_files = sorted(self.app_dir.glob("logs/*"), reverse=True)
         for log_file in log_files[keep:]:
             log_file.unlink(missing_ok=True)
 
