@@ -31,6 +31,8 @@ def getenv(cls: type, key: str, default=None):
     return cls(os.getenv(f"{ENV_PREFIX}_{key}", default))
 
 
+LOG_BACKUP_COUNT = getenv(int, "LOG_BACKUP_COUNT", "0")
+LOG_MAX_BYTES = getenv(int, "LOG_MAX_BYTES", "0")
 LOGS_RETAINED = getenv(int, "LOGS_RETAINED", "50")
 LIVE_REFRESH_INTERVAL = getenv(float, "LIVE_REFRESH_INTERVAL", "1")
 RETRY_BACKOFF_FACTOR = getenv(float, "RETRY_BACKOFF_FACTOR", "0.1")

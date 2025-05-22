@@ -27,7 +27,7 @@ from .commands.update import update
 from .commands.xfer import exp_cmd, imp_cmd
 from .exceptions import Abort, Error, Exit
 from .patch import FWGroup, FWTyper
-from .state import get_state
+from .state import LOG_BACKUP_COUNT, LOG_MAX_BYTES, get_state
 from .styles import cyan, to_ansi
 
 log = logging.getLogger(__name__)
@@ -149,10 +149,11 @@ def global_options(  # noqa: PLR0913
     state.read_timeout = read_timeout
     state.ssl_verify = ssl_verify
     state.container_client = container_client
+    log_opts = {"backup_count": LOG_BACKUP_COUNT, "max_bytes": LOG_MAX_BYTES}
     if debug:
-        setup_logging(level="DEBUG", handler="stderr")
+        setup_logging(level="DEBUG", handler="stderr", **log_opts)
     else:
-        state.log_file.parent.mkdir(parents=True, exist_ok=True)
+        state.log_file.parent.mkdir(parents=True, exist_ok=True, **log_opts)
         setup_logging(level="DEBUG", handler="file", filename=state.log_file)
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     log.info(f"Command: {sys.argv}")
