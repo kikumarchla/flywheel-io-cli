@@ -3,14 +3,18 @@
 import logging
 import platform
 import sys
+import tarfile
+import time
 import traceback
+from functools import partial
+from pathlib import Path
 from typing import Optional
 
 from click import ClickException
 from fw_client import ConnectError, ServerError, TimeoutException, ValidationError
 from fw_logging import setup_logging
 from rich import print as rprint
-from typer import Option
+from typer import Context, Option
 from typer.completion import show_callback as show_completion
 
 from . import ENV_PREFIX, __version__
@@ -24,7 +28,7 @@ from .commands.update import update
 from .commands.xfer import exp_cmd, imp_cmd
 from .exceptions import Abort, Error, Exit
 from .patch import FWGroup, FWTyper
-from .state import get_state
+from .state import LOG_BACKUP_COUNT, LOG_MAX_BYTES, get_state
 from .styles import cyan, to_ansi
 
 log = logging.getLogger(__name__)
@@ -37,6 +41,21 @@ def show_version(version_option: bool) -> None:
     if not version_option:
         return
     rprint(banner)
+    raise Exit()
+
+
+def collect_logs(ctx: Context, collect_logs: str) -> None:  # pragma: no cover
+    """Collect logs to a tarball to help diagnose issues."""
+    if not collect_logs or ctx.resilient_parsing:
+        return
+    dst_dir = Path(collect_logs).resolve().absolute()
+    if not dst_dir.is_dir():
+        raise Error(f"Path {dst_dir} is not a directory")
+    path = dst_dir / f"fw-cli-logs-{time.time()}.tar.gz"
+    rprint(f"Collecting logs to {path}")
+    logs_dir = get_state().app_dir / "logs"
+    with tarfile.open(path, "w:gz") as tar:
+        tar.add(logs_dir, arcname=logs_dir.name)
     raise Exit()
 
 
@@ -112,6 +131,15 @@ def global_options(  # noqa: PLR0913
         is_eager=True,
         show_default=False,
     ),
+    collect_logs: Optional[str] = Option(
+        None,
+        "--collect-logs",
+        metavar="DIR",
+        help="Collect logs to a tarball to help diagnose issues [default: pwd]",
+        callback=collect_logs,
+        is_eager=True,
+        show_default=False,
+    ),
 ) -> None:
     """Setup logging and update the state with the global options."""
     # TODO make this so eager that it happens before version/update/completion
@@ -122,12 +150,18 @@ def global_options(  # noqa: PLR0913
     state.read_timeout = read_timeout
     state.ssl_verify = ssl_verify
     state.container_client = container_client
+    log_opts = {"backup_count": LOG_BACKUP_COUNT, "max_bytes": LOG_MAX_BYTES}
+    setup_logging_ = partial(setup_logging, level="DEBUG", **log_opts)
     if debug:
-        setup_logging(level="DEBUG", handler="stderr")
+        setup_logging_(handler="stderr")
     else:
         state.log_file.parent.mkdir(parents=True, exist_ok=True)
-        setup_logging(level="DEBUG", handler="file", filename=state.log_file)
+        setup_logging_(handler="file", filename=state.log_file)
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
+    try:
+        log.info(f"Logged in to {state.profile.format(no_colors=True)}")
+    except Error:
+        pass
     log.info(f"Command: {sys.argv}")
     log.info(f"Using container client {state.container_client}")
 
