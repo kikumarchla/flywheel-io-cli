@@ -1488,7 +1488,8 @@ class LocalFileUploader(Thread):
         headers = upload.get("headers", {})
         headers["Authorization"] = None
         upload_url = upload.upload_url
-        response = await fw.aput(upload_url, content=data, headers=headers, raw=True)
+        aput = partial(fw.aput, retry_statuses=[429, 500, 502, 503, 504], raw=True)
+        response = await aput(upload_url, content=data, headers=headers)
         response.raise_for_status()
         etag = response.headers.get("etag", "").strip('"') or None
         self.totals.inc(completed_bytes=len(data))
