@@ -198,13 +198,8 @@ class State:
 
     def truncate_logs(self, keep: int = LOGS_RETAINED) -> None:
         """Remove old log files, only keeping the N most recent ones."""
-
-        def sort_key(path: Path) -> float:
-            with suppress(FileNotFoundError):
-                return path.stat().st_ctime
-            return 0.0  # pragma: no cover
-
-        log_files = sorted(self.app_dir.glob("logs/*"), key=sort_key, reverse=True)
+        # NOTE this hardly depends on that the file name contains the timestamp and pid
+        log_files = sorted(self.app_dir.glob("logs/*"), reverse=True)
         for log_file in log_files[keep:]:
             log_file.unlink(missing_ok=True)
 

@@ -3,14 +3,17 @@
 import logging
 import platform
 import sys
+import tarfile
+import time
 import traceback
+from pathlib import Path
 from typing import Optional
 
 from click import ClickException
 from fw_client import ConnectError, ServerError, TimeoutException, ValidationError
 from fw_logging import setup_logging
 from rich import print as rprint
-from typer import Option
+from typer import Context, Option
 from typer.completion import show_callback as show_completion
 
 from . import ENV_PREFIX, __version__
@@ -37,6 +40,21 @@ def show_version(version_option: bool) -> None:
     if not version_option:
         return
     rprint(banner)
+    raise Exit()
+
+
+def collect_logs(ctx: Context, collect_logs: str) -> None:  # pragma: no cover
+    """Collect logs to a tarball to help diagnose issues."""
+    if ctx.resilient_parsing:
+        return
+    dst_dir = Path(collect_logs).resolve().absolute()
+    if not dst_dir.is_dir():
+        raise Error(f"Path {dst_dir} is not a directory")
+    path = dst_dir / f"fw-cli-logs-{time.time()}.tar.gz"
+    rprint(f"Collecting logs to {path}")
+    logs_dir = get_state().app_dir / "logs"
+    with tarfile.open(path, "w:gz") as tar:
+        tar.add(logs_dir, arcname=logs_dir.name)
     raise Exit()
 
 
@@ -109,6 +127,15 @@ def global_options(  # noqa: PLR0913
         "--version",
         help="Show the CLI version and exit",
         callback=show_version,
+        is_eager=True,
+        show_default=False,
+    ),
+    collect_logs: Optional[str] = Option(
+        None,
+        "--collect-logs",
+        metavar="DIR",
+        help="Collect logs to a tarball to help diagnose issues [default: pwd]",
+        callback=collect_logs,
         is_eager=True,
         show_default=False,
     ),
