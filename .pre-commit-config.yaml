@@ -13,3 +13,12 @@ repos:
       - id: ruff_tests
       - id: shellcheck
       - id: yamllint
+
+  - repo: local
+    hooks:
+      - id: pyver-update
+        name: Update Python patch version in PYTHON_VERSION
+        entry: ./pyver_update.sh
+        language: script
+        pass_filenames: false
+        always_run: true
