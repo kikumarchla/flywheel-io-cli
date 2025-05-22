@@ -5,7 +5,7 @@ test -z "${DEBUG:-}" || set -x
 
 PYVER_FILE="$PWD/PYTHON_VERSION"
 
-FULL_VER=$(cat "$PYVER_FILE" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+')
+FULL_VER=$(grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' "$PYVER_FILE")
 BASE_VER=$(echo "$FULL_VER" | grep -Eo '^[0-9]+\.[0-9]+')
 if [[ -z "$BASE_VER" ]]; then
   echo "Could not read base Python version from PYTHON_VERSION"
@@ -27,8 +27,6 @@ fi
 if [[ "$(printf '%s\n' "$FULL_VER" "$LATEST_VER" | sort -V | tail -1)" == "$LATEST_VER" && "$LATEST_VER" != "$FULL_VER" ]]; then
   echo "$LATEST_VER" > "$PYVER_FILE"
   echo "Updated PYTHON_VERSION to $LATEST_VER"
-  exit 0
 else
   echo "PYTHON_VERSION is already up to date ($FULL_VER)"
-  exit 0
 fi

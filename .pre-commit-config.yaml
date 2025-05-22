@@ -16,8 +16,8 @@ repos:
 
   - repo: local
     hooks:
-      - id: pyver-update
-        name: Update Python patch version in PYTHON_VERSION
+      - id: pyver_update
+        name: pyver_update
         entry: ./pyver_update.sh
         language: script
         pass_filenames: false
