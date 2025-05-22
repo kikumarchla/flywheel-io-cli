@@ -1,0 +1,3 @@
+# `job batch`
+
+{{usage}}
