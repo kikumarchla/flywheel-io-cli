@@ -26,7 +26,7 @@ if [[ -z "$LATEST_VER" ]]; then
 fi
 if [[ "$(printf '%s\n' "$FULL_VER" "$LATEST_VER" | sort -V | tail -1)" == "$LATEST_VER" && "$LATEST_VER" != "$FULL_VER" ]]; then
   echo "$LATEST_VER" > "$PYVER_FILE"
-  echo "Updated PYTHON_VERSION to $LATEST_VER"
+  echo "Updated PYTHON_VERSION from $FULL_VER to $LATEST_VER"
 else
   echo "PYTHON_VERSION is already up to date ($FULL_VER)"
 fi
