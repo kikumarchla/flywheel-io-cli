@@ -73,6 +73,14 @@ class Profile(BaseModel):
     is_drone: bool
     compat: Compat | None = None
 
+    def format(self, no_colors: bool = False) -> str:
+        """Format a profile as a colorized string."""
+        site = self.api_key.rsplit(":", maxsplit=1)[0]
+        user = f"drone {self.id}" if self.is_drone else self.id
+        if no_colors:
+            return f"{site} as {user} (profile: {self.name})"
+        return f"{s.cyan(site)} as {s.cyan(user)} (profile: {self.name})"
+
 
 class Config(BaseModel):
     """Config model."""

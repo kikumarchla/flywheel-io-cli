@@ -158,6 +158,10 @@ def global_options(  # noqa: PLR0913
         state.log_file.parent.mkdir(parents=True, exist_ok=True)
         setup_logging_(handler="file", filename=state.log_file)
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
+    try:
+        log.info(f"Logged in to {state.profile.format(no_colors=True)}")
+    except Error:
+        pass
     log.info(f"Command: {sys.argv}")
     log.info(f"Using container client {state.container_client}")
 
