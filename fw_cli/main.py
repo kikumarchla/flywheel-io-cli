@@ -6,6 +6,7 @@ import sys
 import tarfile
 import time
 import traceback
+from functools import partial
 from pathlib import Path
 from typing import Optional
 
@@ -45,7 +46,7 @@ def show_version(version_option: bool) -> None:
 
 def collect_logs(ctx: Context, collect_logs: str) -> None:  # pragma: no cover
     """Collect logs to a tarball to help diagnose issues."""
-    if ctx.resilient_parsing:
+    if not collect_logs or ctx.resilient_parsing:
         return
     dst_dir = Path(collect_logs).resolve().absolute()
     if not dst_dir.is_dir():
@@ -150,11 +151,12 @@ def global_options(  # noqa: PLR0913
     state.ssl_verify = ssl_verify
     state.container_client = container_client
     log_opts = {"backup_count": LOG_BACKUP_COUNT, "max_bytes": LOG_MAX_BYTES}
+    setup_logging_ = partial(setup_logging, level="DEBUG", **log_opts)
     if debug:
-        setup_logging(level="DEBUG", handler="stderr", **log_opts)
+        setup_logging_(handler="stderr")
     else:
-        state.log_file.parent.mkdir(parents=True, exist_ok=True, **log_opts)
-        setup_logging(level="DEBUG", handler="file", filename=state.log_file)
+        state.log_file.parent.mkdir(parents=True, exist_ok=True)
+        setup_logging_(handler="file", filename=state.log_file)
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     log.info(f"Command: {sys.argv}")
     log.info(f"Using container client {state.container_client}")
