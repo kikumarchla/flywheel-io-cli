@@ -1010,6 +1010,9 @@ class LocalFileDownloader(Thread):
                 task.cancel()
             await asyncio.wait(tasks)
             raise
+        except ClientError as exc:  # pragma: no cover
+            log.error("Download error", exc_info=exc)
+            pass  # log error and continue downloading
 
     async def _download_file(self, file):
         """Download a single file."""

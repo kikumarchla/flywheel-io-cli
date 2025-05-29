@@ -1017,6 +1017,25 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
     )
 
 
+@pytest.mark.timeout(3)
+def test_import_run_local_with_client_error(cli, blob_api, tmp_path):
+    # prep file
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    file = src_dir / "test.txt"
+    file.write_text("test")
+    blob_api.blob_session["local_path"] = str(src_dir)
+    blob_api.add_response("/xfer/blobs", method="POST", status=422)
+    # run
+    cmd = f"import run -p{P_ID} -s{src_dir}"
+    result = cli.run(cmd)
+    print(result.stdout)
+    print(result.stderr)
+    assert result.exit_code == 0
+    assert "Success" not in result.stdout
+    assert "Upload error" in result.stderr
+
+
 # HELPERS
 
 
