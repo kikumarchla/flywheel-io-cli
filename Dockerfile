@@ -9,7 +9,7 @@ RUN uv pip install -rrequirements.txt
 
 FROM base AS dev
 RUN apk add --no-cache cargo make; \
-    uv pip install gsutil poetry pyopenssl==24.2.1
+    uv pip install gsutil pyopenssl==24.2.1
 COPY requirements-dev.txt ./
 RUN uv pip install -rrequirements-dev.txt
 COPY . .
