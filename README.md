@@ -23,8 +23,8 @@ fw-beta --help
 ```bash
 git clone git@gitlab.com:flywheel-io/tools/app/cli.git
 cd cli
-poetry install
-poetry run fw-beta --help
+uv sync
+uv run fw-beta --help
 ```
 
 ## Building

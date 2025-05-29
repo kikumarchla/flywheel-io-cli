@@ -55,7 +55,7 @@ PIP_INSTALL_ARGS := --no-deps --no-compile --upgrade --target $(CLI_BUILD_SUBDIR
 
 # github started playing dirty against bots - adding auth if available
 ifdef GITHUB_TOKEN
-GITHUB_HEADERS := 'authorization:bearer $(GITHUB_TOKEN)'
+GITHUB_HEADERS := 'authorization:token $(GITHUB_TOKEN)'
 endif
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
@@ -84,7 +84,7 @@ $(PYTHON_ARCHIVE):
 	mkdir -p $(PYTHON_BUILD_DIR) $(CACHE_DIR) dist
 	test -s $(PYTHON_RELEASES) || xh -IFo$(PYTHON_RELEASES) \
 		https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest \
-		$(GITHUB_HEADERS)
+		$(GITHUB_HEADERS) || exit 1
 	jq -r ".assets[].browser_download_url" $(PYTHON_RELEASES) \
 		| grep $(PLATFORM_PYTHON) | head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
 	test -s $(PYTHON_DOWNLOAD) || xh -IFo$(PYTHON_DOWNLOAD) \
@@ -101,9 +101,10 @@ $(PYTHON_ARCHIVE):
 $(CLI_ARCHIVE): $(WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
 	sed 's/\(\s*and\s*\)\?platform_system == "$(PLATFORM_SYSTEM)"//g' requirements.txt > $(BUILD_DIR)/requirements-$(PLATFORM).txt
-	poetry run pip install --upgrade pip
-	poetry run pip install $(PIP_INSTALL_ARGS) $(WHEEL)
-	poetry run pip install $(PIP_INSTALL_ARGS) \
+	uv venv --seed
+	uv run pip install --upgrade pip
+	uv run pip install $(PIP_INSTALL_ARGS) $(WHEEL)
+	uv run pip install $(PIP_INSTALL_ARGS) \
 		--platform=$(PLATFORM_WHEEL) \
 		--python-version=$(PYTHON_VERSION) \
 		--only-binary=:all: \
@@ -127,5 +128,5 @@ $(WHEEL_ARCHIVE): $(WHEEL)
 
 $(WHEEL):
 	sed -Ei.bkp "s/^version.*/version = \"$(CLI_FULLVER)\"/" pyproject.toml
-	poetry build --format wheel
+	uv build --wheel
 	mv pyproject.toml.bkp pyproject.toml
