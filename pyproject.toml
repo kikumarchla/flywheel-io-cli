@@ -3,7 +3,7 @@ name = "fw_cli"
 version = "0.24.4"
 description = "Flywheel Command Line Interface."
 authors = [{ name = "Flywheel", email = "support@flywheel.io" }]
-requires-python = "~=3.11"
+requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
     "aiofiles>=24.1.0,<25",
