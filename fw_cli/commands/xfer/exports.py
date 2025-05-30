@@ -663,7 +663,7 @@ def cancel_schedule(
 
 # HELPERS
 
-
+ 
 def get_export_payload(**kwargs) -> dict:
     """Return export creation payload from CLI args w/ project lookup."""
     if (limit := kwargs.get("limit")) is not None and limit <= 0:
@@ -687,7 +687,7 @@ def get_export_payload(**kwargs) -> dict:
     if not (label := kwargs.pop("label", None)):
         timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
-        label = f"Export - created via CLI at {timestamp}"
+        label = f"Export via CLI from {timestamp}"
     rule_0 = {
         "level": kwargs.pop("level", None),
         "include": kwargs.pop("include", []),
