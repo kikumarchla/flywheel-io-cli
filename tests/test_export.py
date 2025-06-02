@@ -373,7 +373,7 @@ def test_export_list_empty(cli, api):
 
 
 def export_post(**kwargs):
-    kwargs.setdefault("label", re.compile(f"Export - created via CLI at {DT_RE}"))
+    kwargs.setdefault("label", re.compile(f"Export via CLI from {DT_RE}"))
     refs = kwargs.setdefault("refs", {})
     refs.setdefault("project", P_ID)
     refs.setdefault("storage", S_ID)
