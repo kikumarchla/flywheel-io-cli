@@ -687,7 +687,7 @@ def get_export_payload(**kwargs) -> dict:
     if not (label := kwargs.pop("label", None)):
         timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
-        label = f"Export - created via CLI at {timestamp}"
+        label = f"Export via CLI from {timestamp}"
     rule_0 = {
         "level": kwargs.pop("level", None),
         "include": kwargs.pop("include", []),
