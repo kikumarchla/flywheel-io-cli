@@ -58,6 +58,7 @@ filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 DONE = object()
 TEN_MB = 10 << 20
+SUPPRESSED_ERRORS = (ClientError,)
 
 # TODO keep in sync w/ xfer backend - consider exposing over the api
 DCM_FILENAME = r"(\d+|\uid|*.(dcm|dicom|ima))"
@@ -1378,13 +1379,23 @@ class LocalFileUploader(Thread):
         except asyncio.CancelledError:  # pragma: no cover
             self.running = False
         except (Exception, ExceptionGroup) as exc:  # pragma: no cover
-            try:
-                status = get_status(get_import(self.imp["_id"]))
-                if status == "failed":
-                    self.exception = None
-                    return  # return early if import fails
-            except Exception:
-                pass
+            suppressed_error = False
+            if isinstance(exc, SUPPRESSED_ERRORS):
+                suppressed_error = True
+            elif hasattr(exc, "exceptions"):
+                for subexc in exc.exceptions:
+                    if isinstance(subexc, SUPPRESSED_ERRORS):
+                        suppressed_error = True
+                        break
+            if suppressed_error:
+                try:
+                    status = get_status(get_import(self.imp["_id"]))
+                    if status == "failed":
+                        self.exception = None
+                        self.running = False
+                        return  # return early if import fails; let progress display failure reason
+                except Exception:
+                    pass
             msg = "Unexpected upload error"
             log.exception(msg)
             self.exception = exc

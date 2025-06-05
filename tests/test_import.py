@@ -1018,7 +1018,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
 
 
 @pytest.mark.timeout(3)
-def test_import_run_local_multiple_files_import_fails(cli, blob_api, tmp_path):
+def test_import_run_local_fail_client_error(cli, blob_api, tmp_path):
     # Prepare multiple files in the source directory
     src_dir = tmp_path / "src"
     src_dir.mkdir()
@@ -1026,7 +1026,7 @@ def test_import_run_local_multiple_files_import_fails(cli, blob_api, tmp_path):
     (src_dir / "file2.txt").write_text("test2")
     (src_dir / "file3.txt").write_text("test3")
     blob_api.blob_session["local_path"] = str(src_dir)
-    blob_api.imp["status"] = "running"
+    blob_api.imp["status"] = "failed"
     blob_api.imp["status_reason"] = None
     blob_api.add_response("/xfer/blobs", method="POST", status=422)
     prog_running = copy.deepcopy(PROG_1)
@@ -1047,13 +1047,21 @@ def test_import_run_local_multiple_files_import_fails(cli, blob_api, tmp_path):
     )
     cmd = f"import run -p{P_ID} -s{src_dir}"
     result = cli.run(cmd)
-    print(result.stdout)
-    print(result.stderr)
     assert result.exit_code == 1
-    assert "Upload error" not in result.stderr
+    assert "Unexpected upload error" not in result.stderr
     assert "No such blob session" in result.stderr
     assert "Success            3 files" not in result.stdout
-    assert "Failed              1 file" in result.stdout
+    assert result.stdout == (
+        "ID 000000000000000000000003   failed  10s - processing ...\n"
+        f"Storage {src_dir}\n"
+        "Project fw://group/Project\n"
+        "Upload                                                      0%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered         3 files        20B\n"
+        "Processed          3 files        10B\n"
+        "Success            2 files        10B\n"
+        "Failed              1 file         0B"
+    )
 
 
 # HELPERS
