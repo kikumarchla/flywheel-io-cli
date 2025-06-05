@@ -1378,6 +1378,13 @@ class LocalFileUploader(Thread):
         except asyncio.CancelledError:  # pragma: no cover
             self.running = False
         except (Exception, ExceptionGroup) as exc:  # pragma: no cover
+            try:
+                status = get_status(get_import(self.imp["_id"]))
+                if status == "failed":
+                    self.exception = None
+                    return  # return early if import fails
+            except Exception:
+                pass
             msg = "Unexpected upload error"
             log.exception(msg)
             self.exception = exc
