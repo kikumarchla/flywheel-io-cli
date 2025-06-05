@@ -1050,13 +1050,12 @@ def test_import_run_local_fail_client_error(cli, blob_api, tmp_path):
     assert result.exit_code == 1
     assert "Unexpected upload error" not in result.stderr
     assert "No such blob session" in result.stderr
-    assert "Success            3 files" not in result.stdout
     assert result.stdout == (
         "ID 000000000000000000000003   failed  10s - processing ...\n"
         f"Storage {src_dir}\n"
         "Project fw://group/Project\n"
         "Upload                                                      0%\n"
-        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%    1B/s\n"
         "Discovered         3 files        20B\n"
         "Processed          3 files        10B\n"
         "Success            2 files        10B\n"
