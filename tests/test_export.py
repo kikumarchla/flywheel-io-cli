@@ -632,8 +632,8 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     dst_dir = tmp_path / "dst"
     dst_dir.mkdir()
     blob_api.blob_session["local_path"] = str(dst_dir)
-    blob_api.exp["status"] = "failed"
-    blob_api.exp["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
+    blob_api.export_prog["status2"] = "failed"
+    blob_api.export_prog["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=422)
     progress_failed = copy.deepcopy(PROGRESS)
     progress_failed["status"] = "failed"
@@ -641,11 +641,9 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     progress_failed["totals"]["discovered_files"] = 1
     progress_failed["totals"]["processed_files"] = 1
     progress_failed["totals"]["created_files"] = 0
-    blob_api.add_response(f"/xfer/exports/{E_ID}/progress2", progress_failed)
+    blob_api.add_response(f"/xfer/exports/{B_ID}/progress2", progress_failed)
     cmd = f"export run -p{P_ID} -s{dst_dir}"
     result = cli.run(cmd)
-    print(result.stdout)
-    print(result.stderr)
     assert result.exit_code == 1
     assert "Unexpected download error" not in result.stderr
     assert "No such blob session" in result.stderr
@@ -657,7 +655,6 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
         "Download                                                      0%\n"
         "Discovered           1 file        20B\n"
         "Processed            1 file        10B\n"
-        "Skipped             3 files         5B\n"
         "Transferred          1 file         5B"
     )
 

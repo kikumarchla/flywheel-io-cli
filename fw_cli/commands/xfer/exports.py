@@ -75,7 +75,7 @@ def resume_local_export(ctx: Context, value: t.Optional[str]) -> t.Optional[str]
     dst_dir = Path(local_path).expanduser().resolve()
     if not dst_dir.is_dir():
         raise Error(f"{err_prefix} local path is not a directory ({dst_dir})")
-    downloader = LocalFileDownloader(blob_session, dst_dir)
+    downloader = LocalFileDownloader(exp, blob_session, dst_dir)
     downloader.start()
 
     try:
@@ -369,7 +369,7 @@ def run(  # noqa: PLR0913
     downloader = None
     if blob_session:
         wait = True
-        downloader = LocalFileDownloader(blob_session, dst_dir)
+        downloader = LocalFileDownloader(exp, blob_session, dst_dir)
         downloader.start()
 
     try:
@@ -914,9 +914,10 @@ def format_page(page: dict) -> t.Union[Text, Table]:
 class LocalFileDownloader(Thread):
     """Local file downloader thread."""
 
-    def __init__(self, blob_session: AttrDict, dst_dir: Path) -> None:
+    def __init__(self, exp: AttrDict, blob_session: AttrDict, dst_dir: Path) -> None:
         """Initiate the local file downloader thread instance."""
         super().__init__(daemon=True)
+        self.exp = exp
         self.blob_session = blob_session
         self.dst_dir = dst_dir
         self.running = False
@@ -944,7 +945,7 @@ class LocalFileDownloader(Thread):
                         break
             if suppressed_error:
                 try:
-                    status = get_status(get_export(self.blob_session._id))
+                    status = get_status(get_export(self.exp["_id"]))
                     if status == "failed":
                         self.exception = None
                         self.running = False
