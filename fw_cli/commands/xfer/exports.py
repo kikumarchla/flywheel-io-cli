@@ -49,6 +49,7 @@ from .utils import (
 log = logging.getLogger(__name__)
 
 DONE = object()
+SUPPRESSED_ERRORS = (ClientError,)
 
 
 def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
@@ -932,7 +933,24 @@ class LocalFileDownloader(Thread):
             self.loop.run_until_complete(self._run())
         except asyncio.CancelledError:  # pragma: no cover
             self.running = False
-        except Exception as exc:  # pragma: no cover
+        except (Exception, ExceptionGroup) as exc:  # pragma: no cover
+            suppressed_error = False
+            if isinstance(exc, SUPPRESSED_ERRORS):
+                suppressed_error = True
+            elif hasattr(exc, "exceptions"):
+                for subexc in exc.exceptions:
+                    if isinstance(subexc, SUPPRESSED_ERRORS):
+                        suppressed_error = True
+                        break
+            if suppressed_error:
+                try:
+                    status = get_status(get_export(self.blob_session._id))
+                    if status == "failed":
+                        self.exception = None
+                        self.running = False
+                        return  # return early if import fails; let progress display failure reason
+                except Exception:
+                    pass
             msg = "Unexpected download error"
             log.exception(msg)
             self.exception = exc
