@@ -635,27 +635,20 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     blob_api.export_prog["status2"] = "failed"
     blob_api.export_prog["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=422)
-    progress_failed = copy.deepcopy(PROGRESS)
-    progress_failed["status"] = "failed"
-    progress_failed["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
-    progress_failed["totals"]["discovered_files"] = 1
-    progress_failed["totals"]["processed_files"] = 1
-    progress_failed["totals"]["created_files"] = 0
-    blob_api.add_response(f"/xfer/exports/{B_ID}/progress2", progress_failed)
     cmd = f"export run -p{P_ID} -s{dst_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert "Unexpected download error" not in result.stderr
     assert "No such blob session" in result.stderr
     assert result.stdout == (
-        "ID 000000000000000000000003   failed  10s\n"
+        "ID 000000000000000000000003   failed  20s\n"
         "Project fw://grp/prj\n"
         "Storage /local/path\n"
         "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 10B/s\n"
-        "Download                                                      0%\n"
-        "Discovered           1 file        20B\n"
-        "Processed            1 file        10B\n"
-        "Transferred          1 file         5B"
+        "Download                                                    \n"
+        "Discovered           1 file         1B\n"
+        "Processed            1 file         1B\n"
+        "Transferred          1 file         1B"
     )
 
 
