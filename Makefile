@@ -86,7 +86,8 @@ $(PYTHON_ARCHIVE):
 		https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest \
 		$(GITHUB_HEADERS) || exit 1
 	jq -r ".assets[].browser_download_url" $(PYTHON_RELEASES) \
-		| grep $(PLATFORM_PYTHON) | head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
+		| grep $(PLATFORM_PYTHON) | sort \
+		| head -n1 >$(PYTHON_BUILD_DIR)/python-build-standalone
 	test -s $(PYTHON_DOWNLOAD) || xh -IFo$(PYTHON_DOWNLOAD) \
 		`cat $(PYTHON_BUILD_DIR)/python-build-standalone` \
 		$(GITHUB_HEADERS)
