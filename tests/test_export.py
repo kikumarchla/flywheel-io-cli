@@ -641,9 +641,7 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     progress_failed["totals"]["discovered_files"] = 1
     progress_failed["totals"]["processed_files"] = 1
     progress_failed["totals"]["created_files"] = 0
-    blob_api.add_response(
-        f"/xfer/exports/{E_ID}/progress2", progress_failed
-    )
+    blob_api.add_response(f"/xfer/exports/{E_ID}/progress2", progress_failed)
     cmd = f"export run -p{P_ID} -s{dst_dir}"
     result = cli.run(cmd)
     print(result.stdout)
