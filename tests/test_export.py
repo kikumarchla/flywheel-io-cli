@@ -632,6 +632,7 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     dst_dir = tmp_path / "dst"
     dst_dir.mkdir()
     blob_api.blob_session["local_path"] = str(dst_dir)
+    blob_api.export_prog["status"] = "failed"
     blob_api.export_prog["status2"] = "failed"
     blob_api.export_prog["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=422)
