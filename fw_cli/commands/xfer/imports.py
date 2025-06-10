@@ -1485,7 +1485,7 @@ class LocalFileUploader(Thread):
         fw = get_state().fw
         params = {"part": part} if part is not None else {}
         upload = await fw.apost(f"/xfer/blobs/{blob_id}/upload", params=params)
-        headers = upload.get("headers", {})
+        headers = upload.get("upload_headers", {})
         headers["Authorization"] = None
         upload_url = upload.upload_url
         aput = partial(fw.aput, retry_statuses=[429, 500, 502, 503, 504], raw=True)
