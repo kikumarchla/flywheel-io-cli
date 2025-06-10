@@ -655,7 +655,7 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
         "Project fw://grp/prj\n"
         "Storage /local/path\n"
         "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
-        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "Download                                                      0%\n"
         "Discovered         10 files        20B\n"
         "Processed           6 files        10B\n"
         "Skipped             3 files         5B\n"
