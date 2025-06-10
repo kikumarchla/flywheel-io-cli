@@ -626,6 +626,32 @@ def test_export_files_to_local_resume(cli, blob_api, tmp_path):
     )
 
 
+@pytest.mark.timeout(3)
+def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
+    # Prepare destination directory
+    dst_dir = tmp_path / "dst"
+    dst_dir.mkdir()
+    blob_api.blob_session["local_path"] = str(dst_dir)
+    blob_api.exp["status"] = "failed"
+    prog_running = copy.deepcopy(PROGRESS)
+    prog_running["status"] = "running"
+    prog_failed = copy.deepcopy(PROGRESS)
+    prog_failed["status2"] = "failed"
+    prog_failed["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
+    progress_responses = [prog_running, prog_failed]
+
+    def prog_callback():
+        return progress_responses.pop(0) if progress_responses else prog_failed
+
+    blob_api.add_callback(f"/xfer/exports/{E_ID}/progress2", prog_callback)
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=422)
+    cmd = f"export run -p{P_ID} -s{dst_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Unexpected download error" not in result.stderr
+    assert "No such blob session" in result.stderr
+
+
 def expected_output(stats):
     stats = attrify(stats)
     id_line_parts = [f"Export {ID_0}"]

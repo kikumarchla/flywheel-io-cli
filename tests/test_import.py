@@ -1017,6 +1017,41 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
     )
 
 
+@pytest.mark.timeout(3)
+def test_import_run_local_fail_client_error(cli, blob_api, tmp_path):
+    # Prepare multiple files in the source directory
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "file1.txt").write_text("test1")
+    (src_dir / "file2.txt").write_text("test2")
+    (src_dir / "file3.txt").write_text("test3")
+    blob_api.blob_session["local_path"] = str(src_dir)
+    blob_api.imp["status"] = "failed"
+    blob_api.imp["status_reason"] = None
+    blob_api.add_response("/xfer/blobs", method="POST", status=422)
+    prog_running = copy.deepcopy(PROG_1)
+    prog_running["totals"]["discovered_files"] = 3
+    prog_running["totals"]["processed_files"] = 2
+    prog_running["totals"]["success_files"] = 2
+    prog_failed = copy.deepcopy(PROG_1)
+    prog_failed["status"] = "failed"
+    prog_failed["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
+    prog_failed["totals"]["discovered_files"] = 3
+    prog_failed["totals"]["processed_files"] = 3
+    prog_failed["totals"]["success_files"] = 2
+    prog_failed["totals"]["failed_files"] = 1
+    blob_api.add_response(
+        f"/xfer/imports/{I_ID}/progress2/sse",
+        prog2_sse(prog_running, prog_failed),
+        headers=SSE_HDR,
+    )
+    cmd = f"import run -p{P_ID} -s{src_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "Unexpected upload error" not in result.stderr
+    assert "No such blob session: xxxxxxxxxxxxxxxx" in result.stderr
+
+
 # HELPERS
 
 

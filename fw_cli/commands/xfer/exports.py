@@ -49,6 +49,7 @@ from .utils import (
 log = logging.getLogger(__name__)
 
 DONE = object()
+SUPPRESSED_ERRORS = (ClientError,)
 
 
 def fail_fast_callback(ctx: Context, value: t.Optional[str]) -> t.Optional[str]:
@@ -74,7 +75,7 @@ def resume_local_export(ctx: Context, value: t.Optional[str]) -> t.Optional[str]
     dst_dir = Path(local_path).expanduser().resolve()
     if not dst_dir.is_dir():
         raise Error(f"{err_prefix} local path is not a directory ({dst_dir})")
-    downloader = LocalFileDownloader(blob_session, dst_dir)
+    downloader = LocalFileDownloader(exp, blob_session, dst_dir)
     downloader.start()
 
     try:
@@ -368,7 +369,7 @@ def run(  # noqa: PLR0913
     downloader = None
     if blob_session:
         wait = True
-        downloader = LocalFileDownloader(blob_session, dst_dir)
+        downloader = LocalFileDownloader(exp, blob_session, dst_dir)
         downloader.start()
 
     try:
@@ -913,9 +914,10 @@ def format_page(page: dict) -> t.Union[Text, Table]:
 class LocalFileDownloader(Thread):
     """Local file downloader thread."""
 
-    def __init__(self, blob_session: AttrDict, dst_dir: Path) -> None:
+    def __init__(self, exp: AttrDict, blob_session: AttrDict, dst_dir: Path) -> None:
         """Initiate the local file downloader thread instance."""
         super().__init__(daemon=True)
+        self.exp = exp
         self.blob_session = blob_session
         self.dst_dir = dst_dir
         self.running = False
@@ -932,7 +934,24 @@ class LocalFileDownloader(Thread):
             self.loop.run_until_complete(self._run())
         except asyncio.CancelledError:  # pragma: no cover
             self.running = False
-        except Exception as exc:  # pragma: no cover
+        except (Exception, ExceptionGroup) as exc:  # pragma: no cover
+            suppressed_error = False
+            if isinstance(exc, SUPPRESSED_ERRORS):
+                suppressed_error = True
+            elif hasattr(exc, "exceptions"):
+                for subexc in exc.exceptions:
+                    if isinstance(subexc, SUPPRESSED_ERRORS):
+                        suppressed_error = True
+                        break
+            if suppressed_error:
+                try:
+                    status = get_status(get_export(self.exp["_id"]))
+                    if status == "failed":
+                        self.exception = None
+                        self.running = False
+                        return  # return early if import fails; let progress display failure reason
+                except Exception:
+                    pass
             msg = "Unexpected download error"
             log.exception(msg)
             self.exception = exc
