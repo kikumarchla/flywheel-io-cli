@@ -1054,7 +1054,7 @@ def test_import_run_local_fail_client_error(cli, blob_api, tmp_path):
         "ID 000000000000000000000003   failed  10s - processing ...\n"
         f"Storage {src_dir}\n"
         "Project fw://group/Project\n"
-        "Upload                                                      0%\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   0%\n"
         "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%    1B/s\n"
         "Discovered         3 files        20B\n"
         "Processed          3 files        10B\n"
