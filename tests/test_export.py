@@ -632,9 +632,18 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     dst_dir = tmp_path / "dst"
     dst_dir.mkdir()
     blob_api.blob_session["local_path"] = str(dst_dir)
-    blob_api.export_prog["status"] = "failed"
-    blob_api.export_prog["status2"] = "failed"
-    blob_api.export_prog["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
+    blob_api.exp["status"] = "failed"
+    prog_running = copy.deepcopy(PROGRESS)
+    prog_running["status"] = "running"
+    prog_failed = copy.deepcopy(PROGRESS)
+    prog_failed["status2"] = "failed"
+    prog_failed["status_reason"] = "No such blob session: xxxxxxxxxxxxxxxx"
+    progress_responses = [prog_running, prog_failed]
+
+    def prog_callback():
+        return progress_responses.pop(0) if progress_responses else prog_failed
+
+    blob_api.add_callback(f"/xfer/exports/{E_ID}/progress2", prog_callback)
     blob_api.add_response(f"/xfer/blobs/{B_ID}/download", method="POST", status=422)
     cmd = f"export run -p{P_ID} -s{dst_dir}"
     result = cli.run(cmd)
@@ -642,14 +651,15 @@ def test_export_files_to_local_fail_client_error(cli, blob_api, tmp_path):
     assert "Unexpected download error" not in result.stderr
     assert "No such blob session" in result.stderr
     assert result.stdout == (
-        "ID 000000000000000000000003   failed  20s\n"
+        "ID 000000000000000000000003   failed  10s\n"
         "Project fw://grp/prj\n"
         "Storage /local/path\n"
-        "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 10B/s\n"
-        "Download                                                    \n"
-        "Discovered           1 file         1B\n"
-        "Processed            1 file         1B\n"
-        "Transferred          1 file         1B"
+        "Export   ━━━━━━━━━━━━━━━━━━━━━━━━━━                          60% 10B/s\n"
+        "Download ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "Discovered         10 files        20B\n"
+        "Processed           6 files        10B\n"
+        "Skipped             3 files         5B\n"
+        "Transferred         3 files         5B"
     )
 
 

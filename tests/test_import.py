@@ -1049,7 +1049,7 @@ def test_import_run_local_fail_client_error(cli, blob_api, tmp_path):
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert "Unexpected upload error" not in result.stderr
-    assert "No such blob session" in result.stderr
+    assert "No such blob session: xxxxxxxxxxxxxxxx" in result.stderr
     assert result.stdout == (
         "ID 000000000000000000000003   failed  10s - processing ...\n"
         f"Storage {src_dir}\n"
