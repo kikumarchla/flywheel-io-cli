@@ -150,7 +150,12 @@ SCHEDULE = {
     "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
-BLOB_SESSION = {"_id": BS_ID}
+BLOB_SESSION = {
+    "_id": BS_ID,
+    "origin": {
+        "id": "user@flywheel.io",
+    },
+}
 BLOB = {"_id": B_ID}
 
 
@@ -995,12 +1000,22 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
     assert re.search(expected, result.stderr, re.M)
     assert len(uploaded_blobs) == 1
     assert uploaded_blobs[0] == "test_b.txt"
+    # run - wrong user error
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/upload", method="POST", status=403)
+    blob_api.blob_session["origin"]["id"] = "user2@flywheel.io"
+    cmd = f"import run --resume-local {I_ID}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "was not created by the current user" in result.stderr
     # run - success
+    upload_resp = {"upload_url": f"{blob_api.url}/uploads/{B_ID}"}
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
     blob_api.add_callback(
         f"/xfer/blobs/{B_ID}/finish",
         blob_api.cb_finish_blob,
         methods=["POST"],
     )
+    blob_api.blob_session["origin"]["id"] = "user@flywheel.io"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert len(uploaded_blobs) == 2

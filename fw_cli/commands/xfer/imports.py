@@ -169,6 +169,9 @@ def resume_local_import(ctx: Context, value: t.Optional[str]) -> t.Optional[str]
     src_dir = Path(local_path).expanduser().resolve()
     if not src_dir.is_dir():
         raise Error(f"{err_prefix} local path is not a directory ({src_dir})")
+    origin = get_blob_session(blob_session["_id"]).get("origin")
+    if origin.id != get_state().profile.id:
+        raise Error(f"{err_prefix} was not created by the current user")
     uploader = LocalFileUploader(imp, blob_session, src_dir)
     uploader.start()
 
@@ -918,6 +921,14 @@ def get_import(import_id: str, **params) -> AttrDict:
     """Get an import."""
     try:
         return get_state().fw.get(f"/xfer/imports/{import_id}", params=params)
+    except NotFound as exc:
+        raise Error(exc.json()["message"]) from None
+
+
+def get_blob_session(blob_session_id: str) -> AttrDict:
+    """Get a blob session."""
+    try:
+        return get_state().fw.get(f"/xfer/blob-sessions/{blob_session_id}")
     except NotFound as exc:
         raise Error(exc.json()["message"]) from None
 
