@@ -1059,8 +1059,6 @@ def test_import_run_local_resume_perm_errors(cli, blob_api, tmp_path):
         f"/xfer/blob-sessions/{BS_ID}", message, method="GET", status=500
     )
     result = cli.run(cmd)
-    print(result.stdout)
-    print(result.stderr)
     assert result.exit_code == 1
     assert message in result.stderr
 
