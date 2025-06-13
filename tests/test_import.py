@@ -940,7 +940,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
 
 
 @pytest.mark.timeout(3)
-def test_import_run_local_resume(cli, blob_api, tmp_path):
+def test_import_run_local_resume(cli, blob_api, tmp_path):  #noqa: PLR0915
     blob_api.imp.pop("blob_session")
     blob_api.import_prog["totals"] = {
         "discovered_files": 1,
