@@ -1056,7 +1056,7 @@ def test_import_run_local_resume_perm_errors(cli, blob_api, tmp_path):
     blob_api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
     message = "Blob session not found"
     blob_api.add_response(
-        f"/xfer/blob-sessions/{BS_ID}", message, method="GET", status=500
+        f"/xfer/blob-sessions/{BS_ID}", message, method="GET", status=404
     )
     result = cli.run(cmd)
     assert result.exit_code == 1

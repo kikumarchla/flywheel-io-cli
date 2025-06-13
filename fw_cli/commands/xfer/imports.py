@@ -925,10 +925,10 @@ def get_import(import_id: str, **params) -> AttrDict:
         raise Error(exc.json()["message"]) from None
 
 
-def get_blob_session(blob_session_id: str) -> AttrDict:
+def get_blob_session(blob_session_id: str, **params) -> AttrDict:
     """Get a blob session."""
     try:
-        return get_state().fw.get(f"/xfer/blob-sessions/{blob_session_id}")
+        return get_state().fw.get(f"/xfer/blob-sessions/{blob_session_id}", **params)
     except NotFound as exc:
         raise Error(exc.json()["message"]) from None
 
