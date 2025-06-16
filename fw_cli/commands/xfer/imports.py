@@ -12,7 +12,7 @@ import typing as t
 from collections import defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from itertools import islice
 from pathlib import Path
@@ -46,7 +46,9 @@ from .. import utils
 from . import schedules, storages
 from .utils import (
     ReportFormat,
+    StorageOverride,
     format_exc,
+    get_default_label,
     get_status,
     has_failed,
     is_final,
@@ -60,11 +62,12 @@ DONE = object()
 TEN_MB = 10 << 20
 
 # TODO keep in sync w/ xfer backend - consider exposing over the api
+ImportRuleAuto = partial(ImportRule, exclude=["name=~^.*"])
 DCM_FILENAME = r"(\d+|\uid|*.(dcm|dicom|ima))"
 DEFAULT_RULES = [
     # DICOM: labels from path - in sync w/ generic files
     # condition: dcm filename regex and depth 4 (acq)
-    ImportRule(
+    ImportRuleAuto(
         level=ImportLevel.acquisition,
         include=[f"path=~^*/*/*/{DCM_FILENAME}$"],
         mappings=["path={sub}/{ses}/{acq}/*"],
@@ -72,7 +75,7 @@ DEFAULT_RULES = [
     ),
     # DICOM: labels from path - export with unzip
     # condition: dcm filename regex and depth 5 (acq/zip name)
-    ImportRule(
+    ImportRuleAuto(
         level=ImportLevel.acquisition,
         include=[f"path=~^*/*/*/*/{DCM_FILENAME}$"],
         mappings=["path={sub}/{ses}/{acq}/{file}/*"],
@@ -80,7 +83,7 @@ DEFAULT_RULES = [
     ),
     # DICOM: labels from header
     # condition: dcm filename regex at any depth
-    ImportRule(
+    ImportRuleAuto(
         level=ImportLevel.acquisition,
         include=[f"path=~(^|*/){DCM_FILENAME}$"],
         type="dicom",
@@ -88,22 +91,22 @@ DEFAULT_RULES = [
     # TODO extend inference to common DICOM words in path
     # type (dicom,dcm), modalities (mr,ct,...), mr stuff (dti,dwi,localizer,...)
     # Generic files: zipping - e.g. exported with unzip
-    ImportRule(
+    ImportRuleAuto(
         level=ImportLevel.acquisition,
         include=["depth=5"],
         mappings=["path={sub}/{ses}/{acq}/{file}/*"],
         zip=True,
     ),
     # Generic files: from path
-    ImportRule(level=ImportLevel.acquisition, include=["depth=4"]),
-    ImportRule(level=ImportLevel.session, include=["depth=3"]),
-    ImportRule(level=ImportLevel.subject, include=["depth=2"]),
-    ImportRule(level=ImportLevel.project, include=["depth=1"]),
+    ImportRuleAuto(level=ImportLevel.acquisition, include=["depth=4"]),
+    ImportRuleAuto(level=ImportLevel.session, include=["depth=3"]),
+    ImportRuleAuto(level=ImportLevel.subject, include=["depth=2"]),
+    ImportRuleAuto(level=ImportLevel.project, include=["depth=1"]),
     # TODO attempt to import as DICOM, BUT don't use force=true...
     # TODO type "maybe DICOM" / "only valid DICOM"
     # DICOM: labels from header - catch-all
     # condition: none (ie. when neither filename or depth matches)
-    # ImportRule(
+    # ImportRuleAuto(
     #     level=ImportLevel.acquisition,
     #     type="dicom",
     # ),
@@ -875,13 +878,6 @@ def cancel_schedule(
 # MODELS
 
 
-def get_default_label():
-    """Get default import label."""
-    timestamp = datetime.now(tz=UTC).strftime("%m/%d/%Y %H:%M:%S")
-    # TODO brainstorm session w/ PO to design default labels
-    return f"Import via CLI from {timestamp}"
-
-
 class Refs(BaseModel):
     """Import references."""
 
@@ -890,14 +886,10 @@ class Refs(BaseModel):
     blob_session: str | None = None
 
 
-PartialField: t.Any = partial(partial, Field)
-StorageOverride = PartialField(discriminator="type")
-
-
 class ImportCreate(BaseModel):
     """Import create / POST payload schema."""
 
-    label: str = Field(default_factory=get_default_label)
+    label: str = Field(default_factory=partial(get_default_label, "Import"))
     description: t.Optional[str] = None
     refs: Refs
     dry_run: bool
