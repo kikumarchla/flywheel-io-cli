@@ -4,6 +4,17 @@ import asyncio
 import enum
 import re
 import traceback
+import typing as t
+from functools import partial
+
+from fw_utils import get_datetime
+from pydantic import Field
+
+FINALS = {"success", "completed", "skipped", "failed", "canceled", "cancelled"}
+COMPAT = {"canceling": "cancelling", "canceled": "cancelled"}
+
+PartialField: t.Any = partial(partial, Field)
+StorageOverride = PartialField(discriminator="type")
 
 
 class ReportFormat(enum.StrEnum):
@@ -13,8 +24,10 @@ class ReportFormat(enum.StrEnum):
     csv = "csv"
 
 
-FINALS = {"success", "completed", "skipped", "failed", "canceled", "cancelled"}
-COMPAT = {"canceling": "cancelling", "canceled": "cancelled"}
+def get_default_label(type: str):
+    """Get default operation label."""
+    timestamp = get_datetime().strftime("%m/%d/%Y %H:%M:%S")
+    return f"{type} via CLI from {timestamp}"
 
 
 def get_status(op_or_progress: dict) -> str:
