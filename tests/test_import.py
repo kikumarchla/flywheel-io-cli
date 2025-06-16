@@ -150,7 +150,7 @@ SCHEDULE = {
     "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
-BLOB_SESSION = {"_id": BS_ID}
+BLOB_SESSION = {"_id": BS_ID, "origin": {"id": "user@flywheel.io"}}
 BLOB = {"_id": B_ID}
 
 
@@ -1001,6 +1001,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
         blob_api.cb_finish_blob,
         methods=["POST"],
     )
+    blob_api.blob_session["origin"]["id"] = "user@flywheel.io"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert len(uploaded_blobs) == 2
@@ -1015,6 +1016,16 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
         "Processed          2 files         2B\n"
         "Success            2 files         2B"
     )
+
+
+def test_import_run_local_resume_perm_errors(cli, blob_api):
+    blob_api.imp["status"] = "running"
+    blob_api.blob_session["local_path"] = "src_dir"
+    blob_api.blob_session["origin"]["id"] = "user2@flywheel.io"
+    cmd = f"import run --resume-local {I_ID}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "belongs to a different user" in result.stderr
 
 
 # HELPERS

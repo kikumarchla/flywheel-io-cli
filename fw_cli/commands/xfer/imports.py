@@ -169,6 +169,8 @@ def resume_local_import(ctx: Context, value: t.Optional[str]) -> t.Optional[str]
         raise Error(f"{err_prefix} storage is not local ({imp.storage.url})")
     if not (local_path := blob_session.get("local_path")):
         raise Error(f"{err_prefix} storage is not local ({imp.storage.url})")
+    if blob_session.origin.id != get_state().profile.id:
+        raise Error(f"{err_prefix} belongs to a different user")
     src_dir = Path(local_path).expanduser().resolve()
     if not src_dir.is_dir():
         raise Error(f"{err_prefix} local path is not a directory ({src_dir})")
