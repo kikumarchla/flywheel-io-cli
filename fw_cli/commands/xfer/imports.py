@@ -62,7 +62,7 @@ DONE = object()
 TEN_MB = 10 << 20
 
 # TODO keep in sync w/ xfer backend - consider exposing over the api
-ImportRuleAuto = partial(ImportRule, exclude=["path=~**/.*$"])
+ImportRuleAuto = partial(ImportRule, exclude=["name=~^.*"])
 DCM_FILENAME = r"(\d+|\uid|*.(dcm|dicom|ima))"
 DEFAULT_RULES = [
     # DICOM: labels from path - in sync w/ generic files
