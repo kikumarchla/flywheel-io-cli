@@ -685,7 +685,7 @@ def get_export_payload(**kwargs) -> dict:
     if storage_override := kwargs.pop("storage_override", None):
         override_dict = utils.load_storage_override(storage_type, storage_override)
     if not (label := kwargs.pop("label", None)):
-        timestamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = datetime.now(tz=UTC).strftime("%m-%d-%Y %H:%M:%S")
         # TODO brainstorm session w/ PO to design default labels
         label = f"Export via CLI from {timestamp}"
     rule_0 = {

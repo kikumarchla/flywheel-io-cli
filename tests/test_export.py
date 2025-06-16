@@ -12,7 +12,7 @@ from fw_meta.exports import ExportRule
 from fw_utils import assert_like, attrify, format_datetime, get_datetime, hrsize, hrtime
 
 ID_0 = "000000000000000000000000"
-DT_RE = r"\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d"
+DT_RE = r"\d\d-\d\d-\d\d\d\d \d\d:\d\d:\d\d"
 
 P_ID = "000000000000000000000001"
 S_ID = "000000000000000000000002"
