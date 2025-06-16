@@ -188,9 +188,6 @@ The default mappings for DICOM:
 
 | Option             | Value    | Description                                        |
 |--------------------|----------|----------------------------------------------------|
-| `--overwrite`      | `auto`   | Overwrite existing files if changed                |
-|                    | `never`  | Do not overwrite existing files even if changed    |
-|                    | `always` | Overwrite existing files even if unchanged         |
 | `--dry-run`        | (flag)   | Run without actually uploading data (for testing)  |
 | `--limit`          | `N`      | Stop after processing `N` files (for testing)      |
 | `--fail-fast`      | `N[%]`   | Stop processing after reaching a failure threshold |
