@@ -12,7 +12,7 @@ import typing as t
 from collections import defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from itertools import islice
 from pathlib import Path
@@ -46,7 +46,9 @@ from .. import utils
 from . import schedules, storages
 from .utils import (
     ReportFormat,
+    StorageOverride,
     format_exc,
+    get_default_label,
     get_status,
     has_failed,
     is_final,
@@ -875,13 +877,6 @@ def cancel_schedule(
 # MODELS
 
 
-def get_default_label():
-    """Get default import label."""
-    timestamp = datetime.now(tz=UTC).strftime("%m/%d/%Y %H:%M:%S")
-    # TODO brainstorm session w/ PO to design default labels
-    return f"Import via CLI from {timestamp}"
-
-
 class Refs(BaseModel):
     """Import references."""
 
@@ -890,14 +885,10 @@ class Refs(BaseModel):
     blob_session: str | None = None
 
 
-PartialField: t.Any = partial(partial, Field)
-StorageOverride = PartialField(discriminator="type")
-
-
 class ImportCreate(BaseModel):
     """Import create / POST payload schema."""
 
-    label: str = Field(default_factory=get_default_label)
+    label: str = Field(default_factory=partial(get_default_label, "Import"))
     description: t.Optional[str] = None
     refs: Refs
     dry_run: bool

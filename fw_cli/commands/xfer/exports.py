@@ -10,7 +10,8 @@ import time
 import typing as t
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from threading import Thread
@@ -39,7 +40,9 @@ from .. import utils
 from . import schedules, storages
 from .utils import (
     ReportFormat,
+    StorageOverride,
     format_exc,
+    get_default_label,
     get_status,
     has_failed,
     is_final,
@@ -120,17 +123,17 @@ class Refs(BaseModel):
 class ExportCreate(BaseModel):
     """Export create / POST payload schema."""
 
-    label: str
-    description: t.Optional[str]
+    label: str = Field(default_factory=partial(get_default_label, "Export"))
+    description: t.Optional[str] = None
     refs: Refs
     rules: t.List[ExportRule]
     overwrite_existing: Overwrite
     delete_extra: bool
     dry_run: bool
-    limit: t.Optional[int]
-    fail_fast: t.Optional[str]
+    limit: t.Optional[int] = None
+    fail_fast: t.Optional[str] = None
     ignore_conflicts: bool
-    storage_override: t.Optional[StorageConfigOverride] = Field(discriminator="type")
+    storage_override: t.Optional[StorageConfigOverride] = StorageOverride(None)
 
 
 project_opt: str = Option(
@@ -684,10 +687,6 @@ def get_export_payload(**kwargs) -> dict:
     override_dict: t.Optional[dict] = None
     if storage_override := kwargs.pop("storage_override", None):
         override_dict = utils.load_storage_override(storage_type, storage_override)
-    if not (label := kwargs.pop("label", None)):
-        timestamp = datetime.now(tz=UTC).strftime("%m-%d-%Y %H:%M:%S")
-        # TODO brainstorm session w/ PO to design default labels
-        label = f"Export via CLI from {timestamp}"
     rule_0 = {
         "level": kwargs.pop("level", None),
         "include": kwargs.pop("include", []),
@@ -712,7 +711,6 @@ def get_export_payload(**kwargs) -> dict:
     if rule_0:
         rules.insert(0, ExportRule(**rule_0))
     export_payload = ExportCreate(
-        label=label,
         refs={
             "project": project,
             "storage": storage,
@@ -721,7 +719,7 @@ def get_export_payload(**kwargs) -> dict:
         },
         rules=rules,
         storage_override=override_dict,
-        **kwargs,
+        **{k: v for k, v in kwargs.items() if v is not None},
     )
     return export_payload.model_dump(exclude_none=True)
 
