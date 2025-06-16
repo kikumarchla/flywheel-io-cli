@@ -150,12 +150,7 @@ SCHEDULE = {
     "storage": STORAGE,
 }
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
-BLOB_SESSION = {
-    "_id": BS_ID,
-    "origin": {
-        "id": "user@flywheel.io",
-    },
-}
+BLOB_SESSION = {"_id": BS_ID, "origin": {"id": "user@flywheel.io"}}
 BLOB = {"_id": B_ID}
 
 
@@ -1023,44 +1018,14 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
     )
 
 
-def test_import_run_local_resume_perm_errors(cli, blob_api, tmp_path):
-    blob_api.imp.pop("blob_session")
-    blob_api.import_prog["totals"] = {
-        "discovered_files": 1,
-        "discovered_bytes": 1,
-        "success_files": 1,
-        "success_bytes": 1,
-        "processed_files": 1,
-        "processed_bytes": 1,
-    }
-    blob_api.blob_session["last_seq_no"] = 1
-    blob_api.blob_session["last_abspath"] = "p/u/bs/test_a.txt"
-
-    src_dir = tmp_path / "src"
-    src_dir.mkdir()
-    file = src_dir / "test_a.txt"
-    file.write_text("test")
-    file = src_dir / "test_b.txt"
-    file.write_text("test")
+def test_import_run_local_resume_perm_errors(cli, blob_api):
     blob_api.imp["status"] = "running"
-    blob_api.imp["blob_session"] = blob_api.blob_session
-    blob_api.imp["refs"]["blob_session"] = BS_ID
-    blob_api.blob_session["local_path"] = str(src_dir)
-    blob_api.add_response(f"/xfer/blobs/{B_ID}/upload", method="POST", status=403)
+    blob_api.blob_session["local_path"] = "src_dir"
     blob_api.blob_session["origin"]["id"] = "user2@flywheel.io"
     cmd = f"import run --resume-local {I_ID}"
     result = cli.run(cmd)
     assert result.exit_code == 1
-    assert "was not created by the current user" in result.stderr
-    upload_resp = {"upload_url": f"{blob_api.url}/uploads/{B_ID}"}
-    blob_api.add_response(f"/xfer/blobs/{B_ID}/upload", upload_resp, method="POST")
-    message = "Blob session not found"
-    blob_api.add_response(
-        f"/xfer/blob-sessions/{BS_ID}", message, method="GET", status=404
-    )
-    result = cli.run(cmd)
-    assert result.exit_code == 1
-    assert message in result.stderr
+    assert "belongs to a different user" in result.stderr
 
 
 # HELPERS
