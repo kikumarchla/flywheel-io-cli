@@ -771,19 +771,23 @@ def show_export_progress(
             update()
         except Exception as exc:
             if downloader:
-                # TODO consider including used --profile in the command
-                cancel_cmd = f"fw-beta export cancel {export_id}"
+                resume_cmd = utils.get_cmd(f"export run --resume-local {export_id}")
+                cancel_cmd = utils.get_cmd(f"export cancel {export_id}")
                 msg = f"Exception while downloading files:\n{format_exc(exc)}\n\n"
-                # TODO add resume
+                msg += f"To resume the download:\n> {resume_cmd}"
                 if not is_final(prg):  # pragma: no cover
-                    msg += f"To cancel the export:\n> {cancel_cmd}"
+                    msg += f"\nTo cancel the export:\n> {cancel_cmd}"
                 raise Error(msg)
             raise  # pragma: no cover
-
-    if get_status(prg) == "failed":
-        status_msg = prg.get("status_reason") or "Unknown error"
-        report_cmd = f"fw-beta export get {export_id} --report=csv"
-        raise Error(f"{status_msg}\n> {report_cmd}")
+        finally:
+            try:
+                prg = get_progress()
+            except Exception:  # pragma: no cover
+                log.debug("Couldn't fetch export progress", exc_info=True)
+            if get_status(prg) == "failed":
+                status_msg = prg.get("status_reason") or "Unknown error"
+                report_cmd = utils.get_cmd(f"export get {export_id} --report=csv")
+                raise Error(f"{status_msg}\n> {report_cmd}")
 
 
 def format_status(

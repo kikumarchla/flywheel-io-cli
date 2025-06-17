@@ -986,6 +986,13 @@ def show_import_progress(  # noqa: PLR0915
     progress = next(progress_stream)
     is_ctrl_c = upload_interrupt = None
 
+    def get_progress():
+        try:
+            return get_state().fw.get(f"/xfer/imports/{import_id}/progress2")
+        except Exception:
+            log.debug("Couldn't fetch latest progress", exc_info=True)
+        return None
+
     def render(progress):
         yield format_status(import_id, src, dst, progress, wait)
         yield from format_progress(
@@ -1022,9 +1029,10 @@ def show_import_progress(  # noqa: PLR0915
                     live.update(Group(*render(progress)), refresh=True)
             raise
         except Exception as exc:
-            if local_uploader:
-                resume_cmd = f"fw-beta import run --resume-local {import_id}"
-                cancel_cmd = f"fw-beta import cancel {import_id}"
+            progress = get_progress() or next(progress_stream)
+            if not is_final(progress) and local_uploader:
+                resume_cmd = utils.get_cmd(f"import run --resume-local {import_id}")
+                cancel_cmd = utils.get_cmd(f"import cancel {import_id}")
                 raise Error(
                     "Exception while uploading files for local import:\n"
                     f"{format_exc(exc)}\n\n"
@@ -1034,12 +1042,12 @@ def show_import_progress(  # noqa: PLR0915
         finally:
             live.update(Group(*render(progress)), refresh=True)
             progress_stream.join()
-            progress = next(progress_stream)
+            progress = get_progress() or next(progress_stream)
             progress["items"] = []
             live.update(Group(*render(progress)), refresh=True)
             if get_status(progress) == "failed":
                 status_msg = progress.get("status_reason") or "Unknown error"
-                report_cmd = f"fw-beta import get {import_id} --report=csv"
+                report_cmd = utils.get_cmd(f"import get {import_id} --report=csv")
                 raise Error(f"{status_msg}\n> {report_cmd}")
 
 
