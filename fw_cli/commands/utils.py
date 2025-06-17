@@ -379,3 +379,10 @@ class MultiColorProgressBar(ProgressBar):
 def resolve_typer_option_default(value):
     """Return the resolved typer option default unless set otherwise."""
     return value.default if isinstance(value, OptionInfo) else value
+
+
+def get_cmd(subcmd: str) -> str:
+    """Return full command including app name and profile."""
+    p_name = get_state().profile_name
+    profile = f" --profile {p_name}" if p_name != "default" else ""
+    return f"fw-beta{profile} {subcmd}"
