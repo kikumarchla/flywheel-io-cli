@@ -1202,10 +1202,10 @@ def format_page(page: dict) -> t.Union[Text, Table]:
     if not page["results"]:
         return Text("Nothing to show")
     cols = [
-        Column("ID", max_width=24),
-        Column("Status", max_width=22),
-        Column("Elapsed", max_width=8),
-        Column("Completed", max_width=12),
+        Column("ID", min_width=24, max_width=24),
+        Column("Status", min_width=9, max_width=9),
+        Column("Elapsed", min_width=8, max_width=8),
+        Column("Completed", min_width=12, max_width=12),
         Column("Source", max_width=35, no_wrap=True),
         Column("Destination", max_width=35, no_wrap=True),
     ]

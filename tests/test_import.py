@@ -638,10 +638,10 @@ def test_import_list(cli, api, mocker):
     result = cli.run("imports list")
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{id_0}  Status   Elapsed  Completed  Source       Destination   \n"
-        f"{id_1}  running  10s      -          s3://bucket  fw://grp/prj  \n"
-        f"{id_2}  success  10s      10s ago    s3://bucket  fw://grp/prj  \n"
-        f"{id_3}  running  10s      -          /tmp         fw://grp/prj  \n"
+        f"{id_0}  Status     Elapsed   Completed     Source       Destination   \n"
+        f"{id_1}  running    10s       -             s3://bucket  fw://grp/prj  \n"
+        f"{id_2}  success    10s       10s ago       s3://bucket  fw://grp/prj  \n"
+        f"{id_3}  running    10s       -             /tmp         fw://grp/prj  \n"
     )
 
 
