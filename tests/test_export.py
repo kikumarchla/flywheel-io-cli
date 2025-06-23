@@ -358,10 +358,10 @@ def test_export_list(cli, api, mocker):
     result = cli.run("export list")
     assert result.exit_code == 0
     assert result.stdout == (
-        f"{id_0}  Status   Elapsed  Completed  Source        Destination  \n"
-        f"{id_1}  running  10s      -          fw://grp/prj  s3://bucket  \n"
-        f"{id_2}  success  10s      10s ago    fw://grp/prj  s3://bucket  \n"
-        f"{id_3}  success  -        -          fw://grp/prj  s3://bucket  \n"
+        f"{id_0}  Status     Elapsed   Completed     Source        Destination  \n"
+        f"{id_1}  running    10s       -             fw://grp/prj  s3://bucket  \n"
+        f"{id_2}  success    10s       10s ago       fw://grp/prj  s3://bucket  \n"
+        f"{id_3}  success    -         -             fw://grp/prj  s3://bucket  \n"
     )
 
 
@@ -603,10 +603,7 @@ def test_export_files_to_local_resume(cli, blob_api, tmp_path):
     cmd = f"export run -p{P_ID} -s{dst_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 1
-    expected = (
-        r".*Exception while downloading files:\n"
-        r".*500 INTERNAL SERVER ERROR.*"
-    )
+    expected = r".*Exception while downloading files:\n.*500 INTERNAL SERVER ERROR.*"
     assert re.search(expected, result.stderr, re.M)
     # resume - success
     download_resp = {"download_url": f"{blob_api.url}/download/{B_ID}"}
