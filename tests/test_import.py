@@ -852,7 +852,9 @@ def blob_api(api):
     def cb_imp():
         if api.request.method == "PATCH":
             imp["status"] = api.request.json.get("status", imp["status_reason"])
-            imp["status_reason"] = api.request.json.get("status_reason", imp["status_reason"])
+            imp["status_reason"] = api.request.json.get(
+                "status_reason", imp["status_reason"]
+            )
             if "totals" in api.request.json:
                 imp["totals"].update(api.request.json["totals"])
             return imp
