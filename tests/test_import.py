@@ -3,6 +3,7 @@
 import copy
 import gzip
 import json
+import os
 import re
 import shutil
 from datetime import datetime, timedelta
@@ -932,6 +933,38 @@ def test_import_run_local(cli, blob_api, tmp_path):
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
+    # fail with unrecoverable upload error
+    restricted_dir = tmp_path / "restricted"
+    restricted_dir.mkdir()
+    test_file = restricted_dir / "test.txt"
+    test_file.write_text("restricted content")
+    # copy permissions of restricted_dir
+    dir_stats = os.stat(restricted_dir)
+    file_stats = os.stat(test_file)
+    # config response and status
+    blob_api.blob_session["local_path"] = str(restricted_dir)
+    blob_api.import_prog["status"] = "failed"
+    blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
+    blob_api.add_response(f"/xfer/imports/{I_ID}", method="PATCH")
+    blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
+    blob_api.add_response(
+        f"/xfer/imports/{I_ID}/progress2/sse", "event: message\ndata: {}\n\n"
+    )
+    restricted_dir.chmod(0o000)  # restrict folder permissions
+    cmd = f"import run -p{P_ID} -s{restricted_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert f"Import {I_ID} marked as failed" in result.stderr
+    assert "Permission denied" in result.stderr
+    assert result.stdout == (
+        "ID 000000000000000000000003   failed  20s\n"
+        f"Storage {restricted_dir}\n"
+        "Project fw://group/Project\n"
+        "Discovered         0 files         0B\n"
+        "Processed          0 files         0B"
+    )
+    restricted_dir.chmod(dir_stats.st_mode)  # restore folder permissions
+    test_file.chmod(file_stats.st_mode)  # restore file permissions
 
 
 @pytest.mark.timeout(3)
