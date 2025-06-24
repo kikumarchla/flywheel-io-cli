@@ -842,6 +842,7 @@ def blob_api(api):
     imp["refs"]["blob_session"] = blob_session["_id"]
     imp["storage"] = copy.deepcopy(STORAGE)
     imp["blob_session"] = blob_session
+    imp["status_reason"] = None
     import_prog = copy.deepcopy(PROG_0)
     import_prog["status"] = "running"
     import_prog["elapsed_time"] = 20
@@ -849,6 +850,12 @@ def blob_api(api):
     api.blob_session, api.imp, api.import_prog = blob_session, imp, import_prog
 
     def cb_imp():
+        if api.request.method == "PATCH":
+            imp["status"] = api.request.json.get("status", imp["status_reason"])
+            imp["status_reason"] = api.request.json.get("status_reason", imp["status_reason"])
+            if "totals" in api.request.json:
+                imp["totals"].update(api.request.json["totals"])
+            return imp
         if api.request.method != "POST":
             return imp
         imp["refs"]["blob_session"] = api.request.json["refs"]["blob_session"]
@@ -882,7 +889,7 @@ def blob_api(api):
     api.cb_finish_blob = cb_finish_blob
 
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
-    api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
+    api.add_callback(f"/xfer/imports/{I_ID}", cb_imp, methods=["POST", "PATCH"])
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
     api.add_response("/xfer/blob-sessions", blob_session, method="POST")
     api.add_response(f"/xfer/blob-sessions/{BS_ID}", blob_session)
@@ -945,7 +952,6 @@ def test_import_run_local(cli, blob_api, tmp_path):
     blob_api.blob_session["local_path"] = str(restricted_dir)
     blob_api.import_prog["status"] = "failed"
     blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
-    blob_api.add_response(f"/xfer/imports/{I_ID}", method="PATCH")
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
     blob_api.add_response(
         f"/xfer/imports/{I_ID}/progress2/sse", "event: message\ndata: {}\n\n"
