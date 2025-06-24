@@ -1394,11 +1394,10 @@ class LocalFileUploader(Thread):
                         json={"status": "failed", "status_reason": status_reason},
                     )
                     log.debug(
-                        f"Import {self.imp.get('_id')} marked as failed: %s",
-                        status_reason,
+                        f"Import {self.imp.get('_id')} marked as failed: {status_reason}"
                     )
                 except Exception as fail_exc:
-                    log.exception("Failed to update import status: %s", str(fail_exc))
+                    log.exception(f"Failed to update import status: {str(fail_exc)}")
         finally:
             self.loop.close()
         self.running = False
