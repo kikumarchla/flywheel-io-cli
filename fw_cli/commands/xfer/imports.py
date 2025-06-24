@@ -1386,18 +1386,15 @@ class LocalFileUploader(Thread):
             self.exception = exc
             # Send failure to xfer if no files were uploaded
             if self.uploaded_files_count == 0:
-                try:
-                    status_reason = str(exc)
-                    fw = get_state().fw
-                    fw.patch(
-                        f"/xfer/imports/{self.imp.get('_id')}",
-                        json={"status": "failed", "status_reason": status_reason},
-                    )
-                    log.debug(
-                        f"Import {self.imp.get('_id')} marked as failed: {status_reason}"
-                    )
-                except Exception as fail_exc:
-                    log.exception(f"Failed to update import status: {str(fail_exc)}")
+                status_reason = str(exc)
+                fw = get_state().fw
+                fw.patch(
+                    f"/xfer/imports/{self.imp.get('_id')}",
+                    json={"status": "failed", "status_reason": status_reason},
+                )
+                log.debug(
+                    f"Import {self.imp.get('_id')} marked as failed: {status_reason}"
+                )
         finally:
             self.loop.close()
         self.running = False
