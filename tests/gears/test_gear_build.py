@@ -1,5 +1,4 @@
 import json
-import os
 import shutil
 from subprocess import CompletedProcess
 
@@ -36,9 +35,7 @@ def test_gear_build_renders(cli, mocker, tmp_path):
         f" --build-arg test2=test2_val {IMPLICIT_ARGS} {tmp_path}"
     )
     assert " ".join(build_c[0][0]) == exp_build
-    exp_run = (
-        f"docker -D run -u {os.getuid()} --entrypoint=/bin/sh test:0.1.1 -c printenv"
-    )
+    exp_run = "docker -D run -u 0 --entrypoint=/bin/sh test:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
 
 
@@ -54,9 +51,7 @@ def test_gear_build_custom_tag(cli, mocker, tmp_path):
     exp_build = f"docker -D build -t alt:0.1.1 {IMPLICIT_ARGS} {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
     assert "test:0.1.1" not in " ".join(build_c[0][0])
-    exp_run = (
-        f"docker -D run -u {os.getuid()} --entrypoint=/bin/sh alt:0.1.1 -c printenv"
-    )
+    exp_run = "docker -D run -u 0 --entrypoint=/bin/sh alt:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
 
 
@@ -71,9 +66,7 @@ def test_gear_build_debug(cli, mocker, tmp_path):
     run_c = run.call_args_list[1]
     exp_build = f"docker -D build -t test:0.1.1 {IMPLICIT_ARGS} {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
-    exp_run = (
-        f"docker -D run -u {os.getuid()} --entrypoint=/bin/sh test:0.1.1 -c printenv"
-    )
+    exp_run = "docker -D run -u 0 --entrypoint=/bin/sh test:0.1.1 -c printenv"
     assert " ".join(run_c[0][0]) == exp_run
 
 
@@ -122,7 +115,9 @@ def test_gear_build_podman(cli, mocker, tmp_path):
     run_c = run.call_args_list[1]
     exp_build = f"podman --log-level debug build --format docker -t test:0.1.1 --platform linux/amd64 {tmp_path}"
     assert " ".join(build_c[0][0]) == exp_build
-    exp_run = "podman --log-level debug run --entrypoint=/bin/sh test:0.1.1 -c printenv"
+    exp_run = (
+        "podman --log-level debug run -u 0 --entrypoint=/bin/sh test:0.1.1 -c printenv"
+    )
     assert " ".join(run_c[0][0]) == exp_run
 
 

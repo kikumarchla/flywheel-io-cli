@@ -60,3 +60,18 @@ arguments.
 Example: Inject additional environment variables on gear run
 
 `gear run $EXAMPLE_GEAR_DIRECTORY -- -e MYVAL=EXAMPLE_ENV_VAR`
+
+### Implicit Pass-through Arguments
+
+#### Default Root User Execution for Local Gear Runs
+
+Flywheel recommends using a non-root user in gear Dockerfiles to enhance security
+(more on this [here]). However, to facilitate smoother local development, the
+-u/--user flag is automatically passed to all gear run commands with the value 0.
+This causes the container to run as root inside the container, ensuring that
+permissions issues do not occur when accessing files mapped into the container from
+the host (e.g., input, output, and work directories).
+
+This behavior is intended for local development only and should be used with gears you
+trust. To override this behavior and run the container as a specific user, append the
+following pass-through argument: `-u <USER_NAME_OR_UID>`.

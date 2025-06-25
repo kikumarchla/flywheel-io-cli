@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 import shlex
 import shutil
 import subprocess as sp
@@ -153,9 +152,8 @@ class ContainerClient(ABC):  # pragma: no cover
             Completed Process object or None
         """
         cmdline = [*self.cmd(), "run"]
-        if self.type_ == "docker":
-            # Avoid permission issues with mounted volumes.
-            cmdline.extend(["-u", f"{os.getuid()}"])
+        # Avoid permission issues with mounted volumes.
+        cmdline.append("-u 0")
         args = []
         if volumes:
             cmdline.extend(chain.from_iterable([["-v", v] for v in volumes]))

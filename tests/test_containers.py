@@ -169,7 +169,7 @@ def test_docker_run(tmp_path, mocker):
     assert "--gpus all" in call
     assert "-e TEST=/test" in call
     assert "-e PATH='/test'" in call
-    assert "-u " in call
+    assert "-u 0" in call
 
 
 def test_podman_run(tmp_path, mocker):
@@ -189,7 +189,7 @@ def test_podman_run(tmp_path, mocker):
     assert "--gpus all" in call
     assert "-e TEST=/test" in call
     assert "-e PATH='/test'" in call
-    assert "-u " not in call
+    assert "-u 0" in call
 
 
 ##### General tests
