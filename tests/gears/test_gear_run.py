@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess as sp
 import warnings
 from pathlib import Path
@@ -268,7 +269,7 @@ def test_gear_run_no_prepare(cli, _manifest, _config, tmp_path, mocker):
         "#!/usr/bin/env bash \n\n"
         "IMAGE=flywheel/test:0.0.1\n\n"
         "# Command:\n"
-        "docker -D run $IMAGE \\\n"
+        f"docker -D run -u {os.getuid()} $IMAGE \\\n"
     )
 
     with open(tmp_path / "run.sh", "r", encoding="utf-8") as fp:
