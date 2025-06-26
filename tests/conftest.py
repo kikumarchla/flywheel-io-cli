@@ -28,6 +28,27 @@ def pytest_addoption(parser):
     parser.addoption("--no-wrap", action="store_true", help="raise raw cli exceptions")
 
 
+def ensure_cleanup(dir):
+    """Recursively fix permissions and clean any temp files in a directory."""
+    try:
+        if not os.path.exists(dir):
+            return
+        os.chmod(dir, 0o755)
+        for root, dirs, files in os.walk(dir, topdown=True):
+            for d in dirs:
+                try:
+                    os.chmod(os.path.join(root, d), 0o755)
+                except (OSError, PermissionError):
+                    pass  
+            for f in files:
+                try:
+                    os.chmod(os.path.join(root, f), 0o644)
+                except (OSError, PermissionError):
+                    pass
+    except Exception as exc:
+        warnings.warn(f"Cleanup warning: {exc}")
+
+
 @pytest.fixture(scope="session", autouse=True)
 def no_wrap_session(request):
     # NOTE alters behavior for tests relying on the broad exc handler in main
@@ -113,28 +134,6 @@ def default_gear(tmp_path):
         return tmp_path
 
     return gen
-
-
-def ensure_cleanup(dir):
-    """Recursively fix permissions and clean any temp files in a directory."""
-    try:
-        if not os.path.exists(dir):
-            return
-        os.chmod(dir, 0o755)
-        for root, dirs, files in os.walk(dir, topdown=True):
-            for d in dirs:
-                try:
-                    os.chmod(os.path.join(root, d), 0o755)
-                except (OSError, PermissionError):
-                    pass
-
-            for f in files:
-                try:
-                    os.chmod(os.path.join(root, f), 0o644)
-                except (OSError, PermissionError):
-                    pass
-    except Exception as exc:
-        warnings.warn(f"Cleanup warning: {exc}")
 
 
 @pytest.fixture(autouse=True)
