@@ -850,14 +850,6 @@ def blob_api(api):
     api.blob_session, api.imp, api.import_prog = blob_session, imp, import_prog
 
     def cb_imp():
-        if api.request.method == "PATCH":
-            imp["status"] = api.request.json.get("status", imp["status_reason"])
-            imp["status_reason"] = api.request.json.get(
-                "status_reason", imp["status_reason"]
-            )
-            if "totals" in api.request.json:
-                imp["totals"].update(api.request.json["totals"])
-            return imp
         if api.request.method != "POST":
             return imp
         imp["refs"]["blob_session"] = api.request.json["refs"]["blob_session"]
@@ -891,7 +883,7 @@ def blob_api(api):
     api.cb_finish_blob = cb_finish_blob
 
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
-    api.add_callback(f"/xfer/imports/{I_ID}", cb_imp, methods=["POST", "PATCH"])
+    api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
     api.add_response("/xfer/blob-sessions", blob_session, method="POST")
     api.add_response(f"/xfer/blob-sessions/{BS_ID}", blob_session)
@@ -947,17 +939,18 @@ def test_import_run_local(cli, blob_api, tmp_path):
     restricted_dir.mkdir()
     test_file = restricted_dir / "test.txt"
     test_file.write_text("restricted content")
-    # copy permissions of restricted_dir
-    dir_stats = os.stat(restricted_dir)
-    file_stats = os.stat(test_file)
     # config response and status
     blob_api.blob_session["local_path"] = str(restricted_dir)
     blob_api.import_prog["status"] = "failed"
     blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
-    blob_api.add_response(
-        f"/xfer/imports/{I_ID}/progress2/sse", "event: message\ndata: {}\n\n"
-    )
+    def imp_patch():
+        blob_api.imp["status"] = blob_api.request.json.get("status", blob_api.imp["status_reason"])
+        blob_api.imp["status_reason"] = blob_api.request.json.get(
+            "status_reason", blob_api.imp["status_reason"]
+        )
+        return blob_api.imp
+    blob_api.add_callback(f"/xfer/imports/{I_ID}", imp_patch, methods=["PATCH"])
     restricted_dir.chmod(0o000)  # restrict folder permissions
     cmd = f"import run -p{P_ID} -s{restricted_dir}"
     result = cli.run(cmd)
@@ -971,8 +964,6 @@ def test_import_run_local(cli, blob_api, tmp_path):
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
-    restricted_dir.chmod(dir_stats.st_mode)  # restore folder permissions
-    test_file.chmod(file_stats.st_mode)  # restore file permissions
 
 
 @pytest.mark.timeout(3)
@@ -1061,7 +1052,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
 
 def test_import_run_local_resume_perm_errors(cli, blob_api):
     blob_api.imp["status"] = "running"
-    blob_api.blob_session["local_path"] = "src_dir"
+    blob_api.blob_session["local_path"] = "/src_dir"
     blob_api.blob_session["origin"]["id"] = "user2@flywheel.io"
     cmd = f"import run --resume-local {I_ID}"
     result = cli.run(cmd)
