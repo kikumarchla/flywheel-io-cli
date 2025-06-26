@@ -876,10 +876,20 @@ def blob_api(api):
         import_prog["totals"]["processed_bytes"] += 1
         return BLOB
 
+    def imp_patch():
+        if api.request.method != "PATCH":
+            return imp
+        imp["status"] = api.request.json.get("status", imp["status_reason"])
+        imp["status_reason"] = api.request.json.get(
+            "status_reason", imp["status_reason"]
+        )
+        return imp
+
     api.cb_imp = cb_imp
     api.cb_progress2 = cb_progress2
     api.cb_finish_blob_ses = cb_finish_blob_ses
     api.cb_finish_blob = cb_finish_blob
+    api.imp_patch = imp_patch
 
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
     api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
@@ -943,17 +953,9 @@ def test_import_run_local(cli, blob_api, tmp_path):
     blob_api.import_prog["status"] = "failed"
     blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
-
-    def imp_patch():
-        blob_api.imp["status"] = blob_api.request.json.get(
-            "status", blob_api.imp["status_reason"]
-        )
-        blob_api.imp["status_reason"] = blob_api.request.json.get(
-            "status_reason", blob_api.imp["status_reason"]
-        )
-        return blob_api.imp
-
-    blob_api.add_callback(f"/xfer/imports/{I_ID}", imp_patch, methods=["PATCH"])
+    blob_api.add_callback(
+        f"/xfer/imports/{I_ID}", blob_api.imp_patch, methods=["PATCH"]
+    )
     restricted_dir.chmod(0o000)  # restrict folder permissions
     cmd = f"import run -p{P_ID} -s{restricted_dir}"
     result = cli.run(cmd)
@@ -989,6 +991,9 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
         return BLOB
 
     blob_api.add_callback("/xfer/blobs", cb_create_blob, methods=["POST"])
+    blob_api.add_callback(
+        f"/xfer/imports/{I_ID}", blob_api.imp_patch, methods=["PATCH"]
+    )
 
     # prep file
     src_dir = tmp_path / "src"
@@ -1036,7 +1041,6 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
         blob_api.cb_finish_blob,
         methods=["POST"],
     )
-    blob_api.blob_session["origin"]["id"] = "user@flywheel.io"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert len(uploaded_blobs) == 2

@@ -1370,7 +1370,6 @@ class LocalFileUploader(Thread):
         self.totals = UploadTotals(timestamp=get_datetime())
         self.exception = None
         self.loop = asyncio.new_event_loop()
-        self.uploaded_files_count = 0
 
     def run(self) -> None:
         """Run the uploader."""
@@ -1385,7 +1384,7 @@ class LocalFileUploader(Thread):
             log.exception(msg)
             self.exception = exc
             # Send failure to xfer if no files were uploaded
-            if self.uploaded_files_count == 0:
+            if self.totals.completed_files == 0:
                 status_reason = str(exc)
                 fw = get_state().fw
                 fw.patch(
@@ -1488,7 +1487,6 @@ class LocalFileUploader(Thread):
         try:
             payload = {"parts": parts} if parts else None
             await fw.apost(f"/xfer/blobs/{blob._id}/finish", json=payload)
-            self.uploaded_files_count += 1
         except Conflict:  # pragma: no cover
             pass  # should only happen when retrying and it is ok
         self.totals.inc(completed_files=1)
