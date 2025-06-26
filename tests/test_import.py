@@ -943,32 +943,41 @@ def test_import_run_local(cli, blob_api, tmp_path):
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
-    # fail with unrecoverable upload error
+
+
+@pytest.mark.timeout(3)
+def test_import_run_local_unrecoverable_fail(cli, blob_api, tmp_path):
+    # prep inaccessible directory
     restricted_dir = tmp_path / "restricted"
     restricted_dir.mkdir()
     test_file = restricted_dir / "test.txt"
     test_file.write_text("restricted content")
+    restricted_dir.chmod(0o000)  # restrict folder permissions
     # config response and status
     blob_api.blob_session["local_path"] = str(restricted_dir)
-    blob_api.import_prog["totals"].update(PROG_0["totals"])
     blob_api.import_prog["status"] = "failed"
     blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
     blob_api.add_callback(
         f"/xfer/imports/{I_ID}", blob_api.imp_patch, methods=["PATCH"]
     )
-    restricted_dir.chmod(0o000)  # restrict folder permissions
+    # run
     cmd = f"import run -p{P_ID} -s{restricted_dir}"
     result = cli.run(cmd)
-    print(result.stdout)
-    print(result.stderr)
     assert result.exit_code == 1
     assert f"Import {I_ID} marked as failed" in result.stderr
     assert "Permission denied" in result.stderr
+    expected = (
+        r".*Exception while uploading files for local import:\n"
+        f"To resume the upload:\n> fw-beta import run --resume-local {I_ID}\n"
+        f"To cancel the import:\n> fw-beta import cancel {I_ID}\n"
+    )
+    assert not re.search(expected, result.stderr, re.M)
     assert result.stdout == (
         "ID 000000000000000000000003   failed  20s\n"
         f"Storage {restricted_dir}\n"
         "Project fw://group/Project\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   0%\n"
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
