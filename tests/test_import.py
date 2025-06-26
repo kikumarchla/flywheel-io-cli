@@ -3,7 +3,6 @@
 import copy
 import gzip
 import json
-import os
 import re
 import shutil
 from datetime import datetime, timedelta
@@ -944,12 +943,16 @@ def test_import_run_local(cli, blob_api, tmp_path):
     blob_api.import_prog["status"] = "failed"
     blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
+
     def imp_patch():
-        blob_api.imp["status"] = blob_api.request.json.get("status", blob_api.imp["status_reason"])
+        blob_api.imp["status"] = blob_api.request.json.get(
+            "status", blob_api.imp["status_reason"]
+        )
         blob_api.imp["status_reason"] = blob_api.request.json.get(
             "status_reason", blob_api.imp["status_reason"]
         )
         return blob_api.imp
+
     blob_api.add_callback(f"/xfer/imports/{I_ID}", imp_patch, methods=["PATCH"])
     restricted_dir.chmod(0o000)  # restrict folder permissions
     cmd = f"import run -p{P_ID} -s{restricted_dir}"

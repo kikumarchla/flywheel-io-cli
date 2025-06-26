@@ -4,9 +4,9 @@ import glob
 import os
 import shlex
 import shutil
+import warnings
 from functools import partial
 from pathlib import Path
-import warnings
 
 import pytest
 import rich
@@ -127,7 +127,7 @@ def ensure_cleanup(dir):
                     os.chmod(os.path.join(root, d), 0o755)
                 except (OSError, PermissionError):
                     pass
-                    
+
             for f in files:
                 try:
                     os.chmod(os.path.join(root, f), 0o644)
