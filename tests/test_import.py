@@ -946,7 +946,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     # run with unrecoverable failure
     blob_api.import_prog["totals"].update(PROG_0["totals"])
     blob_api.import_prog["status"] = "failed"
-    blob_api.import_prog["status_reason"] = f"500 INTERNAL SERVER ERROR"
+    blob_api.import_prog["status_reason"] = "500 INTERNAL SERVER ERROR"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
     blob_api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
     blob_api.add_callback(
