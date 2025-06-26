@@ -39,7 +39,7 @@ def ensure_cleanup(dir):
                 try:
                     os.chmod(os.path.join(root, d), 0o755)
                 except (OSError, PermissionError):
-                    pass  
+                    pass
             for f in files:
                 try:
                     os.chmod(os.path.join(root, f), 0o644)
