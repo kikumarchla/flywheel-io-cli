@@ -959,6 +959,8 @@ def test_import_run_local(cli, blob_api, tmp_path):
     restricted_dir.chmod(0o000)  # restrict folder permissions
     cmd = f"import run -p{P_ID} -s{restricted_dir}"
     result = cli.run(cmd)
+    print(result.stdout)
+    print(result.stderr)
     assert result.exit_code == 1
     assert f"Import {I_ID} marked as failed" in result.stderr
     assert "Permission denied" in result.stderr
