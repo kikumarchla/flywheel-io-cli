@@ -946,7 +946,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     # run with unrecoverable failure
     blob_api.import_prog["totals"].update(PROG_0["totals"])
     blob_api.import_prog["status"] = "failed"
-    blob_api.import_prog["status_reason"] = f"Permission denied: {str(src_dir)}"
+    blob_api.import_prog["status_reason"] = f"500 INTERNAL SERVER ERROR"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
     blob_api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
     blob_api.add_callback(
@@ -956,7 +956,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert f"Import {I_ID} marked as failed" in result.stderr
-    assert "Permission denied" in result.stderr
+    assert "500 INTERNAL SERVER ERROR" in result.stderr
     expected = (
         r".*Exception while uploading files for local import:\n"
         f"To resume the upload:\n> fw-beta import run --resume-local {I_ID}\n"
@@ -967,7 +967,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
         "ID 000000000000000000000003   failed  20s\n"
         f"Storage {src_dir}\n"
         "Project fw://group/Project\n"
-        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   0%\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
