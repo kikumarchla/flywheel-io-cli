@@ -66,7 +66,8 @@ Example: Inject additional environment variables on gear run
 #### Default Root User Execution for Local Gear Runs
 
 Flywheel recommends using a non-root user in gear Dockerfiles to enhance security
-(more on this [here]). However, to facilitate smoother local development, the
+([more on this here](https://www.docker.com/blog/understanding-the-docker-user-instruction/)).
+However, to facilitate smoother local development, the
 `-u/--user` flag is automatically passed to all gear run commands with the value `0:0`.
 This causes the container to run as root inside the container, ensuring that
 permissions issues do not occur when accessing files mapped into the container from
