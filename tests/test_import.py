@@ -943,26 +943,16 @@ def test_import_run_local(cli, blob_api, tmp_path):
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
-
-
-@pytest.mark.timeout(3)
-def test_import_run_local_unrecoverable_fail(cli, blob_api, tmp_path):
-    # prep inaccessible directory
-    restricted_dir = tmp_path / "restricted"
-    restricted_dir.mkdir()
-    test_file = restricted_dir / "test.txt"
-    test_file.write_text("restricted content")
-    restricted_dir.chmod(0o000)  # restrict folder permissions
-    # config response and status
-    blob_api.blob_session["local_path"] = str(restricted_dir)
+    # run with unrecoverable failure
+    blob_api.import_prog["totals"].update(PROG_0["totals"])
     blob_api.import_prog["status"] = "failed"
-    blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
+    blob_api.import_prog["status_reason"] = f"Permission denied: {str(src_dir)}"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
     blob_api.add_callback(
         f"/xfer/imports/{I_ID}", blob_api.imp_patch, methods=["PATCH"]
     )
-    # run
-    cmd = f"import run -p{P_ID} -s{restricted_dir}"
+    cmd = f"import run -p{P_ID} -s{src_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert f"Import {I_ID} marked as failed" in result.stderr
@@ -975,7 +965,7 @@ def test_import_run_local_unrecoverable_fail(cli, blob_api, tmp_path):
     assert not re.search(expected, result.stderr, re.M)
     assert result.stdout == (
         "ID 000000000000000000000003   failed  20s\n"
-        f"Storage {restricted_dir}\n"
+        f"Storage {src_dir}\n"
         "Project fw://group/Project\n"
         "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   0%\n"
         "Discovered         0 files         0B\n"
