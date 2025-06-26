@@ -950,6 +950,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     test_file.write_text("restricted content")
     # config response and status
     blob_api.blob_session["local_path"] = str(restricted_dir)
+    blob_api.import_prog["totals"].update(PROG_0["totals"])
     blob_api.import_prog["status"] = "failed"
     blob_api.import_prog["status_reason"] = f"Permission denied: {str(restricted_dir)}"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
