@@ -1,10 +1,8 @@
 """Shared test fixtures."""
 
-import glob
 import os
 import shlex
 import shutil
-import warnings
 from functools import partial
 from pathlib import Path
 
@@ -26,27 +24,6 @@ fw_cli.state.RETRY_TOTAL = 0
 
 def pytest_addoption(parser):
     parser.addoption("--no-wrap", action="store_true", help="raise raw cli exceptions")
-
-
-def ensure_cleanup(dir):
-    """Recursively fix permissions and clean any temp files in a directory."""
-    try:
-        if not os.path.exists(dir):
-            return
-        os.chmod(dir, 0o755)
-        for root, dirs, files in os.walk(dir, topdown=True):
-            for d in dirs:
-                try:
-                    os.chmod(os.path.join(root, d), 0o755)
-                except (OSError, PermissionError):
-                    pass
-            for f in files:
-                try:
-                    os.chmod(os.path.join(root, f), 0o644)
-                except (OSError, PermissionError):
-                    pass
-    except Exception as exc:
-        warnings.warn(f"Cleanup warning: {exc}")
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -134,18 +111,6 @@ def default_gear(tmp_path):
         return tmp_path
 
     return gen
-
-
-@pytest.fixture(autouse=True)
-def cleanup_tmp_path(tmp_path):
-    """Auto-use fixture to clean up temp directories."""
-    yield
-    ensure_cleanup(tmp_path)
-    # remove any garbage directories that may have been created
-    parent = os.path.dirname(tmp_path)
-    garbage_dir = os.path.join(os.path.dirname(parent), "garbage-*")
-    for path in glob.glob(garbage_dir):
-        ensure_cleanup(path)
 
 
 class FWRunner(CliRunner):
