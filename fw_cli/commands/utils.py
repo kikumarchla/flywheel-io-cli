@@ -2,6 +2,7 @@
 
 import enum
 import json
+import os
 import re
 import typing as t
 from collections import defaultdict
@@ -11,7 +12,7 @@ from functools import lru_cache
 from http import HTTPStatus
 from itertools import chain, islice
 from pathlib import Path
-from shutil import get_terminal_size
+from shutil import get_terminal_size, which
 
 import fw_storage.config
 import yaml
@@ -20,6 +21,7 @@ from fw_utils import AttrDict, format_datetime, get_datetime
 from pydantic import BaseModel, BeforeValidator, PlainSerializer
 from rich import get_console
 from rich import print as rprint
+from rich.ansi import re_ansi
 from rich.console import Console, ConsoleOptions, RenderableType, RenderResult
 from rich.pager import SystemPager
 from rich.progress_bar import ProgressBar
@@ -284,8 +286,17 @@ def collapse_path(path: Path) -> str:
 class AutoPager(SystemPager):
     """Use system pager as needed based on terminal height."""
 
+    def __init__(self):
+        """Configure 'less' as the pager if available and none already set."""
+        if use_less := (bool(which("less")) and not os.environ.get("PAGER")):
+            os.environ["PAGER"] = "less -R"
+        self._use_less = use_less
+        super().__init__()
+
     def show(self, content: str) -> None:
         """Use the same pager used by pydoc if content does not fit in terminal."""
+        if not self._use_less:
+            content = strip_ansi(content)
         if content.count("\n") > get_terminal_size()[1] - 1:  # pragma: no cover
             super().show(content)
         else:
@@ -386,3 +397,8 @@ def get_cmd(subcmd: str) -> str:
     p_name = get_state().profile_name
     profile = f" --profile {p_name}" if p_name != "default" else ""
     return f"fw-beta{profile} {subcmd}"
+
+
+def strip_ansi(text: str) -> str:
+    """Strip ANSI escape codes from a text string."""
+    return re_ansi.sub("", text)

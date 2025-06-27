@@ -69,7 +69,7 @@ def list_gears(  # noqa: PLR0913
     )
     if output == utils.OutputFormat.text:
         utils.autopager(gear_table(dict(enumerate(gears))))
-    if output == utils.OutputFormat.yaml:
+    elif output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(gears))
     else:
         utils.autopager(utils.format_json(gears))
