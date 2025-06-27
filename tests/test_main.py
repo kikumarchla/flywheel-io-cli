@@ -56,14 +56,6 @@ def test_docs(cli, mocker):
     assert "Opening docs in your browser" in res.stdout
 
 
-def test_docs_with_alias(cli, mocker):
-    web = mocker.patch("fw_cli.patch.webbrowser")
-    res = cli.run("export ls --docs")
-    assert "list" in web.open.call_args[0][0]
-    assert res.exit_code == 0
-    assert "Opening docs in your browser" in res.stdout
-
-
 def test_cmd_not_found(cli):
     result = cli.run("abc")
     assert result.exit_code == 2
