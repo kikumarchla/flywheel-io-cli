@@ -268,7 +268,7 @@ def test_gear_run_no_prepare(cli, _manifest, _config, tmp_path, mocker):
         "#!/usr/bin/env bash \n\n"
         "IMAGE=flywheel/test:0.0.1\n\n"
         "# Command:\n"
-        "docker -D run $IMAGE \\\n"
+        "docker -D run -u 0:0 $IMAGE \\\n"
     )
 
     with open(tmp_path / "run.sh", "r", encoding="utf-8") as fp:

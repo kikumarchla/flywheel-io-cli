@@ -152,6 +152,46 @@ def test_podman_build(tmp_path, mocker):
     assert call.endswith(str(tmp_path))
 
 
+def test_docker_run(tmp_path, mocker):
+    run = mocker.patch("fw_cli.containers.run")
+    c = DockerClient()
+    c.run(
+        "test:0.1",
+        entrypoint="python run.py",
+        volumes=["/test:/test"],
+        env={"PATH": "/test"},
+        capture=True,
+        pass_thru=["--gpus", "all", "-e", "TEST=/test"],
+    )
+    call = " ".join(run.call_args[0][0])
+    assert call.startswith("docker run")
+    assert "-c python run.py" in call
+    assert "--gpus all" in call
+    assert "-e TEST=/test" in call
+    assert "-e PATH='/test'" in call
+    assert "-u 0:0" in call
+
+
+def test_podman_run(tmp_path, mocker):
+    run = mocker.patch("fw_cli.containers.run")
+    c = PodmanClient()
+    c.run(
+        "test:0.1",
+        entrypoint="python run.py",
+        volumes=["/test:/test"],
+        env={"PATH": "/test"},
+        capture=True,
+        pass_thru=["--gpus", "all", "-e", "TEST=/test"],
+    )
+    call = " ".join(run.call_args[0][0])
+    assert call.startswith("podman run")
+    assert "-c python run.py" in call
+    assert "--gpus all" in call
+    assert "-e TEST=/test" in call
+    assert "-e PATH='/test'" in call
+    assert "-u 0:0" in call
+
+
 ##### General tests
 
 
