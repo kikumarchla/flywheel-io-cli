@@ -117,8 +117,8 @@ class FWGroup(CommandMixin, TyperGroup):
         """Get command by alias if not found."""
         if cmd := self.commands.get(cmd_name):
             return cmd
-        for cmd in self.commands.values():  # pragma: no cover
-            if cmd.context_settings.get("alias_of") == cmd_name:  # pragma: no cover
+        for cmd in self.commands.values():
+            if cmd.context_settings.get("alias_of") == cmd_name:
                 return cmd  # pragma: no cover
         return None
 
