@@ -1385,7 +1385,11 @@ class LocalFileUploader(Thread):
             self.exception = exc
             # Send failure to xfer if no files were uploaded
             if self.totals.completed_files == 0:
-                status_reason = str(exc)
+                status_reason = (
+                    "\n".join([str(e) for e in exc.exceptions])
+                    if isinstance(exc, ExceptionGroup)
+                    else str(exc)
+                )
                 fw = get_state().fw
                 fw.patch(
                     f"/xfer/imports/{self.imp.get('_id')}",
