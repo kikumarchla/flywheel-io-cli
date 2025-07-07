@@ -29,6 +29,7 @@ gear.add_command(config.gear_config, name="config")
 gear.add_command(create.gear_create, name="create")
 gear.add_command(export.export_gear, name="export")
 gear.add_command(install.gear_install, name="install")
+gear.add_command(ls.list_gears, name="list")
 gear.add_command(ls.list_gears, name="ls", alias_of="list")
 gear.add_command(permission.permission, name="permission")
 gear.add_command(
