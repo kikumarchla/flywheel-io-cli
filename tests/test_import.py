@@ -912,7 +912,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     assert result.exit_code == 0
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
-        f"Storage {src_dir}\n"
+        f"Storage {str(src_dir):.92}\n"
         "Project fw://group/Project\n"
         "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
@@ -927,7 +927,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     assert result.exit_code == 0
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
-        f"Storage {src_dir}\n"
+        f"Storage {str(src_dir):.92}\n"
         "Project fw://group/Project\n"
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
@@ -1008,7 +1008,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
     assert uploaded_blobs[1] == "test_b.txt"
     assert result.stdout == (
         "ID 000000000000000000000003   success  20s\n"
-        f"Storage {src_dir}\n"
+        f"Storage {str(src_dir):.92}\n"
         "Project fw://group/Project\n"
         "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
         "Import ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"

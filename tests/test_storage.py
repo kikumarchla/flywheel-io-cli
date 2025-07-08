@@ -14,7 +14,7 @@ STORAGE = {
     "config": {"type": "fs"},
     "label": "Storage",
     "status_check": "success",
-    "url": "fs:///tmp",
+    "url": "fs:///foo",
 }
 
 
@@ -24,14 +24,14 @@ def test_create_with_defaults(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "   ID 000000000000000000000000 \n"
-        "  URL fs:///tmp                \n"
+        "  URL fs:///foo                \n"
         "Label Storage                  \n"
         "Check success                  "
     )
     request = api.pop_first()
     expected = {
         "label": re.compile(f"Created via CLI at {DT_RE}"),
-        "url": "fs:///tmp",
+        "url": "fs:///foo",
     }
     assert_like(expected, request.json)
 
@@ -62,14 +62,14 @@ def test_create_for_export_only(cli, api):
 
 def test_create_with_options(cli, api):
     api.add_response("/xfer/storages", STORAGE, method="POST")
-    cmd = "admin storage create --url fs:///tmp --label label"
+    cmd = "admin storage create --url fs:///foo --label label"
     cmd = f"{cmd} --connector {ID_0} --group {ID_0} --project {ID_0}"
     result = cli.run(cmd)
     assert result.exit_code == 0
     request = api.pop_first()
     assert request.json == {
         "label": "label",
-        "url": "fs:///tmp",
+        "url": "fs:///foo",
         "refs": {"connector": ID_0, "group": ID_0, "project": ID_0},
         "imports_enabled": True,
         "exports_enabled": True,
@@ -139,7 +139,7 @@ def test_create_from_provider(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "       ID 000000000000000000000000 \n"
-        "      URL fs:///tmp                \n"
+        "      URL fs:///foo                \n"
         "    Label Storage                  \n"
         "Reference True                     \n"
         "    Check success                  "
@@ -257,7 +257,7 @@ def test_get(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "   ID 000000000000000000000000 \n"
-        "  URL fs:///tmp                \n"
+        "  URL fs:///foo                \n"
         "Label Storage                  \n"
         "Check success                  \n"
     )
@@ -271,7 +271,7 @@ def test_get_storage_with_notes(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "   ID 000000000000000000000000 \n"
-        "  URL fs:///tmp                \n"
+        "  URL fs:///foo                \n"
         "Label Storage                  \n"
         "Check success                  \n"
         "Notes some note                \n"
@@ -287,7 +287,7 @@ def test_get_storage_with_failed_status_check(cli, api):
     assert result.exit_code == 1
     assert result.stdout == (
         "    ID 000000000000000000000000 \n"
-        "   URL fs:///tmp                \n"
+        "   URL fs:///foo                \n"
         " Label Storage                  \n"
         " Check failed                   \n"
         "Reason failure reason           \n"
@@ -325,7 +325,7 @@ def test_update(cli, api):
     assert result.exit_code == 0
     assert result.stdout == (
         "   ID 000000000000000000000000 \n"
-        "  URL fs:///tmp                \n"
+        "  URL fs:///foo                \n"
         "Label Storage                  \n"
         "Check success                  "
     )
