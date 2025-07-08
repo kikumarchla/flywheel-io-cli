@@ -254,6 +254,11 @@ zip_opt: t.Optional[bool] = Option(
     "--zip",
     help="Import multiple grouped files zipped together",
 )
+zip_single_opt: bool | None = Option(
+    None,
+    "--zip-single/--no-zip-single",
+    help="Create zip archive even if only a single file is matched",
+)
 mappings_opt: t.List[str] = Option(
     [],
     "-m",
@@ -272,6 +277,23 @@ overrides_opt: t.List[str] = Option(
     "--override",
     metavar="DST=VAL",
     help=r"Metadata manual overrides  \[multi allowed]",
+)
+dicom_instance_name_opt: str | None = Option(
+    None,
+    "--dicom-instance-name",
+    metavar="TPL",
+    help="Single DICOM instance file name to use",
+)
+dicom_group_by_opt: list[str] = Option(
+    [],
+    "--dicom-group-by",
+    metavar="TAG",
+    help=r"DICOM tags to group by  \[multi allowed]",
+)
+dicom_split_localizer_opt: bool | None = Option(
+    None,
+    "--dicom-split-localizer/--no-dicom-split-localizer",
+    help="Split embedded localizer DICOM images into separate archive",
 )
 rules_file_opt: t.Optional[str] = Option(
     None,
@@ -479,27 +501,31 @@ def print_rule(rule: ImportRule) -> None:
 def run(  # noqa: PLR0913
     project: str = project_opt,
     storage: str = storage_opt,
-    label: t.Optional[str] = label_opt,
-    description: t.Optional[str] = description_opt,
-    level: t.Optional[ImportLevel] = level_opt,
-    include: t.List[str] = include_opt,
-    exclude: t.List[str] = exclude_opt,
-    type: t.Optional[str] = type_opt,
-    zip: t.Optional[bool] = zip_opt,
-    mappings: t.List[str] = mappings_opt,
-    defaults: t.List[str] = defaults_opt,
-    overrides: t.List[str] = overrides_opt,
-    rules_file: t.Optional[str] = rules_file_opt,
-    rules: t.List[str] = rules_opt,
-    conflict_strategy: t.Optional[ConflictStrategy] = conflict_strategy_opt,
+    label: str | None = label_opt,
+    description: str | None = description_opt,
+    level: ImportLevel | None = level_opt,
+    include: list[str] = include_opt,
+    exclude: list[str] = exclude_opt,
+    type: str | None = type_opt,
+    zip: bool | None = zip_opt,
+    zip_single: bool | None = zip_single_opt,
+    mappings: list[str] = mappings_opt,
+    defaults: list[str] = defaults_opt,
+    overrides: list[str] = overrides_opt,
+    dicom_instance_name: str | None = dicom_instance_name_opt,
+    dicom_group_by: list[str] = dicom_group_by_opt,
+    dicom_split_localizer: bool | None = dicom_split_localizer_opt,
+    rules_file: str | None = rules_file_opt,
+    rules: list[str] = rules_opt,
+    conflict_strategy: ConflictStrategy | None = conflict_strategy_opt,
     dry_run: bool = dry_run_opt,
-    limit: t.Optional[int] = limit_opt,
-    fail_fast: t.Optional[str] = fail_fast_opt,
+    limit: int | None = limit_opt,
+    fail_fast: str | None = fail_fast_opt,
     missing_meta: MissingMeta = missing_meta_opt,
-    storage_override: t.Optional[str] = storage_override_opt,
-    uid_scope: t.Optional[UIDScope] = uid_scope_opt,
-    malware_scan: t.Optional[bool] = malware_scan_opt,
-    resume_local: t.Optional[str] = resume_local_opt,
+    storage_override: str | None = storage_override_opt,
+    uid_scope: UIDScope | None = uid_scope_opt,
+    malware_scan: bool | None = malware_scan_opt,
+    resume_local: str | None = resume_local_opt,
     tree: bool = tree_opt,
     wait: bool = wait_opt,
     output: utils.OutputFormat = utils.output_arg,
@@ -533,9 +559,13 @@ def run(  # noqa: PLR0913
         exclude=exclude,
         type=type,
         zip=zip,
+        zip_single=zip_single,
         mappings=mappings,
         defaults=defaults,
         overrides=overrides,
+        dicom_instance_name=dicom_instance_name,
+        dicom_group_by=dicom_group_by,
+        dicom_split_localizer=dicom_split_localizer,
         rules_file=rules_file,
         rules=rules,
         conflict_strategy=conflict_strategy,
@@ -941,9 +971,13 @@ def get_import_payload(**kwargs) -> dict:
         exclude=kwargs.pop("exclude", []),
         type=kwargs.pop("type", None),
         zip=kwargs.pop("zip", None),
+        zip_single=kwargs.pop("zip_single", None),
         mappings=kwargs.pop("mappings", []),
         defaults=kwargs.pop("defaults", []),
         overrides=kwargs.pop("overrides", []),
+        dicom_instance_name=kwargs.pop("dicom_instance_name", None),
+        dicom_group_by=kwargs.pop("dicom_group_by", None) or None,
+        dicom_split_localizer=kwargs.pop("dicom_split_localizer", None),
     )
     rule_0 = {k: v for k, v in rule_0.items() if v not in (None, [])}
     rules = [utils.load_model(ImportRule, rule) for rule in kwargs.pop("rules", [])]
@@ -969,7 +1003,7 @@ def show_import_progress(  # noqa: PLR0915
     tree: bool = False,
     wait: bool = False,
     local_uploader: t.Any = None,
-    console: Console = None,
+    console: Console | None = None,
 ) -> None:
     """Display import progress and optionally wait and live-update until completion."""
     imp = get_import(import_id, join=["project", "storage", "blob_session"])
