@@ -26,14 +26,14 @@ fw-client==2.1.2
 fw-file==4.1.2
 fw-gear==0.3.1
 fw-logging==2.0.1
-fw-meta==4.5.1
+fw-meta==4.6.0
 fw-storage==3.7.7
 fw-utils==5.1.0
 google-api-core==2.25.1
 googleapis-common-protos==1.70.0
 google-auth==2.40.3
 google-cloud-core==2.4.3
-google-cloud-storage==3.1.1
+google-cloud-storage==3.2.0
 google-crc32c==1.7.1
 google-resumable-media==2.7.2
 h11==0.16.0
