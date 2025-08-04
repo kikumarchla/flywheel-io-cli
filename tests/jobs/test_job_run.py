@@ -1,5 +1,6 @@
 import pytest
 from fw_client import FWClient
+from fw_gear.config import Config
 from fw_utils import AttrDict
 
 from fw_cli.commands.job.run import (
@@ -103,8 +104,6 @@ def mock_manifest(mocker):
 
 @pytest.fixture
 def populate_config(mocker):
-    from fw_gear.config import Config
-
     config = Config.default_config_from_manifest(EXAMPLE_GEAR["gear"])
     config.opts["debug"] = True
     m = mocker.patch("fw_cli.commands.job.run.populate_config", return_value=config)
