@@ -30,7 +30,7 @@ class StorageMode(enum.StrEnum):
     exp = "export"
 
 
-def create(  # noqa: PLR0913
+def create(  # noqa: PLR0912,PLR0913
     url: str = Option(
         None,
         "-u",
@@ -295,13 +295,13 @@ def update(  # noqa: PLR0913
         payload["config"]["type"] = storage.config.type
     if label:
         payload["label"] = label
-    if mode == "all":  # pragma: no cover
+    if mode == StorageMode.all:  # pragma: no cover
         payload["imports_enabled"] = True
         payload["exports_enabled"] = True
-    if mode == "import":  # pragma: no cover
+    if mode == StorageMode.imp:  # pragma: no cover
         payload["imports_enabled"] = True
         payload["exports_enabled"] = False
-    if mode == "export":  # pragma: no cover
+    if mode == StorageMode.exp:  # pragma: no cover
         payload["imports_enabled"] = False
         payload["exports_enabled"] = True
     if scan is not None:
