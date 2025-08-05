@@ -35,7 +35,7 @@ ifeq ($(PLATFORM),linux-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-unknown-linux-gnu-pgo%2Blto
 PLATFORM_WHEEL   := manylinux_2_17_x86_64  # glibc sync w/ py-standalone and LTS
 else ifeq ($(PLATFORM),linux-aarch64)
-PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-lto
+PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*aarch64-unknown-linux-gnu-pgo%2Blto
 PLATFORM_WHEEL   := manylinux_2_17_aarch64
 else ifeq ($(PLATFORM),darwin-x86_64)
 PLATFORM_PYTHON  := cpython-$(PYTHON_VERSION).*x86_64-apple-darwin-pgo%2Blto

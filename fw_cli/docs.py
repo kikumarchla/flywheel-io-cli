@@ -11,10 +11,13 @@ from sys import platform
 
 import mkdocs.plugins
 import mkdocs.utils
+import rich
 import typer
 from click import Command, Group
 from fw_utils import inflate_dotdict
 from jinja2 import FileSystemLoader, Template
+
+import fw_cli.main
 
 DIR = Path("docs")
 
@@ -42,10 +45,6 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
             multiprocessing.set_start_method("fork")
 
         def target(manager):
-            import rich
-
-            import fw_cli.main
-
             # force colors
             rich.reconfigure(highlighter=None, soft_wrap=True, force_terminal=True)
             nav_dict = {}
