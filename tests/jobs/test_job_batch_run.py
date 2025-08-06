@@ -2,6 +2,7 @@ import json
 
 import pytest
 from fw_client import FWClient
+from fw_gear.config import Config
 from fw_utils import AttrDict
 
 from fw_cli.commands.job.batch.batch_run import get_target_list
@@ -74,7 +75,6 @@ def get_gear_doc_by_id(mocker):
 @pytest.fixture
 def populate_config(mocker):
     """Mock the populate_config function for batch_run tests."""
-    from fw_gear.config import Config
 
     config = Config.default_config_from_manifest(EXAMPLE_GEAR["gear"])
     config.opts["debug"] = True
@@ -195,7 +195,6 @@ def test_error_handling(mocks, cli, mocker):
 def test_no_modify_gear_config(mocks, api, cli, mocker, populate_config):
     """Test batch_run with no modify_config flag."""
     # Configure a different return value for this test
-    from fw_gear.config import Config
 
     no_modify_config = Config.default_config_from_manifest(EXAMPLE_GEAR["gear"])
     no_modify_config.opts["debug"] = False

@@ -30,7 +30,7 @@ class StorageMode(enum.StrEnum):
     exp = "export"
 
 
-def create(  # noqa: PLR0913
+def create(  # noqa: PLR0912,PLR0913
     url: str = Option(
         None,
         "-u",
@@ -143,13 +143,16 @@ def create(  # noqa: PLR0913
             raise Error("Absolute fs:// storage path required")
     else:
         payload["provider"] = provider
-    if mode == "all":
-        payload["imports_enabled"] = True
-        payload["exports_enabled"] = True
-    if mode == "import":
+    if provider and mode == StorageMode.all:
         payload["imports_enabled"] = True
         payload["exports_enabled"] = False
-    if mode == "export":
+    elif mode == StorageMode.all:
+        payload["imports_enabled"] = True
+        payload["exports_enabled"] = True
+    elif mode == StorageMode.imp:
+        payload["imports_enabled"] = True
+        payload["exports_enabled"] = False
+    elif mode == StorageMode.exp:
         payload["imports_enabled"] = False
         payload["exports_enabled"] = True
     if scan is not None:  # pragma: no cover
@@ -292,13 +295,13 @@ def update(  # noqa: PLR0913
         payload["config"]["type"] = storage.config.type
     if label:
         payload["label"] = label
-    if mode == "all":  # pragma: no cover
+    if mode == StorageMode.all:  # pragma: no cover
         payload["imports_enabled"] = True
         payload["exports_enabled"] = True
-    if mode == "import":  # pragma: no cover
+    if mode == StorageMode.imp:  # pragma: no cover
         payload["imports_enabled"] = True
         payload["exports_enabled"] = False
-    if mode == "export":  # pragma: no cover
+    if mode == StorageMode.exp:  # pragma: no cover
         payload["imports_enabled"] = False
         payload["exports_enabled"] = True
     if scan is not None:
