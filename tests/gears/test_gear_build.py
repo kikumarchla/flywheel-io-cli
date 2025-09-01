@@ -209,6 +209,12 @@ def test_update_env_wet_run(default_env, setup_update_env, cli):
             "FSLOUTPUTTYPE": "NIFTI_GZ",
             "MY_VAL": "CURRENT_VERSION=2.1.3",
         }
+    res2 = cli.run(f"gear build {tmp_path}")  # Env vars will now be unchanged
+    assert res2.exit_code == 0
+    assert (
+        "Environment variables have not changed. No updates needed to manifest."
+        in res2.stdout
+    )
 
 
 def test_skip_invalid_var(default_env, setup_update_env, cli):
