@@ -118,6 +118,7 @@ def gear_build(  # noqa: PLR0913
             image_tag,
             entrypoint="printenv",
             capture=True,
+            pass_thru=["--rm"],
         )
         if not res:
             rprint(red("Could not get environment output from docker container."))
