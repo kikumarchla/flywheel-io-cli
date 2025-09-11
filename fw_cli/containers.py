@@ -77,6 +77,12 @@ def parse_image_name(in_: str) -> t.Tuple[t.List[str], str, str]:
     return repo_parts[:-1], image_name, tag
 
 
+def get_remote_digest(target: str):
+    """Get remote digest for a container image."""
+    docker = DockerClient()
+    return docker.remote_digest(target)
+
+
 def get_container_client():
     """Get correct container client based on state."""
     state = get_state()
@@ -152,7 +158,8 @@ class ContainerClient(ABC):  # pragma: no cover
             Completed Process object or None
         """
         cmdline = [*self.cmd(), "run"]
-
+        # Avoid permission issues with mounted volumes.
+        cmdline.extend(["-u", "0:0"])
         args = []
         if volumes:
             cmdline.extend(chain.from_iterable([["-v", v] for v in volumes]))
@@ -214,14 +221,21 @@ class ContainerClient(ABC):  # pragma: no cover
         self.login()
         cmdline = [*self.cmd(), "push", target]
         run(cmdline)
-        im = self.inspect(target)
-        if not im:
-            return ""
-        t_domain, t_name, _ = parse_image_name(target)
-        for it in im.get("RepoDigests", []):
-            domain, name, digest = parse_repo_digest(it)
-            if domain == t_domain and name == t_name:
-                return digest
+
+        try:
+            return get_remote_digest(target)
+        except ContainerException as exc:
+            log.debug(
+                "Could not get remote digest for %s: %s. Trying local.", target, exc.err
+            )
+            im = self.inspect(target)
+            if not im:
+                return ""
+            t_domain, t_name, _ = parse_image_name(target)
+            for it in im.get("RepoDigests", []):
+                domain, name, digest = parse_repo_digest(it)
+                if domain == t_domain and name == t_name:
+                    return digest
         return ""
 
     def login(self, profile: t.Optional[Profile] = None):
@@ -257,6 +271,22 @@ class DockerClient(ContainerClient):
         if debug:
             c.append("-D")
         return c
+
+    def remote_digest(self, target: str):
+        """Inspect a remote container image manifest and return digest."""
+        self.login()
+        cmdline = [*self.cmd(), "buildx", "imagetools", "inspect", target]
+        cmdline.extend(["--format", "{{ json . }}"])
+        res = json.loads(run(cmdline, capture=True).stdout)
+        digest = res.get("manifest", {}).get("digest")
+        if not digest:
+            raise ContainerException(
+                cmdline,
+                r_code=1,
+                out="",
+                err=f"Could not find remote digest for {target}",
+            )
+        return digest
 
 
 class PodmanClient(ContainerClient):

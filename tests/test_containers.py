@@ -152,6 +152,46 @@ def test_podman_build(tmp_path, mocker):
     assert call.endswith(str(tmp_path))
 
 
+def test_docker_run(tmp_path, mocker):
+    run = mocker.patch("fw_cli.containers.run")
+    c = DockerClient()
+    c.run(
+        "test:0.1",
+        entrypoint="python run.py",
+        volumes=["/test:/test"],
+        env={"PATH": "/test"},
+        capture=True,
+        pass_thru=["--gpus", "all", "-e", "TEST=/test"],
+    )
+    call = " ".join(run.call_args[0][0])
+    assert call.startswith("docker run")
+    assert "-c python run.py" in call
+    assert "--gpus all" in call
+    assert "-e TEST=/test" in call
+    assert "-e PATH='/test'" in call
+    assert "-u 0:0" in call
+
+
+def test_podman_run(tmp_path, mocker):
+    run = mocker.patch("fw_cli.containers.run")
+    c = PodmanClient()
+    c.run(
+        "test:0.1",
+        entrypoint="python run.py",
+        volumes=["/test:/test"],
+        env={"PATH": "/test"},
+        capture=True,
+        pass_thru=["--gpus", "all", "-e", "TEST=/test"],
+    )
+    call = " ".join(run.call_args[0][0])
+    assert call.startswith("podman run")
+    assert "-c python run.py" in call
+    assert "--gpus all" in call
+    assert "-e TEST=/test" in call
+    assert "-e PATH='/test'" in call
+    assert "-u 0:0" in call
+
+
 ##### General tests
 
 
@@ -287,20 +327,55 @@ def test_container_pull(mocker, client, start):
         ),
     ],
 )
-def test_container_push(mocker, json_res, inspect_res, exp, client, start):
+def test_container_push_no_remote(mocker, json_res, inspect_res, exp, client, start):
     run = mocker.patch("fw_cli.containers.run")
     run.side_effect = [
         None,
         None,
+        ContainerException([]),
         json_res([inspect_res]) if inspect_res else json_res([]),
     ]
     res = client.push("test.flywheel.io/test")
     assert res == exp
 
-    login, push, inspect = [" ".join(call[0][0]) for call in run.call_args_list]
+    login, push, _, inspect = [" ".join(call[0][0]) for call in run.call_args_list]
     assert login.startswith(f"{start} login")
     assert push == f"{start} push test.flywheel.io/test"
     assert inspect == f"{start} inspect test.flywheel.io/test"
+
+
+@pytest.mark.parametrize(
+    "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
+)
+@pytest.mark.parametrize(
+    "digest, exp",
+    [
+        ("sha256:abc123", "sha256:abc123"),
+        ("", ""),
+    ],
+)
+def test_container_push_remote(mocker, digest, exp, client, start, json_res):
+    run = mocker.patch("fw_cli.containers.run")
+    digest_result = {"manifest": {"digest": digest}} if digest else {"manifest": {}}
+    run.side_effect = [
+        None,
+        None,
+        None,
+        mocker.Mock(stdout=json.dumps(digest_result).encode()),
+        json_res([{"Id": 1, "RepoDigests": ["test.flywheel.io/test@sha256:aefb1"]}]),
+    ]
+    res = client.push("test.flywheel.io/test")
+    assert res == exp if exp else "sha256:aefb1"
+    login, push, login2, remote_inspect = [
+        " ".join(call[0][0]) for call in run.call_args_list[0:4]
+    ]
+    assert login.startswith(f"{start} login")
+    assert login2.startswith("docker login")
+    assert push == f"{start} push test.flywheel.io/test"
+    assert (
+        remote_inspect
+        == "docker buildx imagetools inspect test.flywheel.io/test --format {{ json . }}"
+    )
 
 
 @pytest.mark.parametrize(
