@@ -34,6 +34,9 @@ theme:
   icon:
     admonition:
       note: material/information-outline
+extra:
+  version:
+    provider: mike
 extra_css:
   - assets/stylesheets/custom.css
   - assets/stylesheets/asciinema-player.css

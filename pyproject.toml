@@ -42,6 +42,7 @@ dev = [
     "asciinema>=2.1.0,<3",
     "fw-http-testserver>=1.1.0,<2",
     "jinja2>=3.0.3,<4",
+    "mike>=2.1.3",
     "mkdocs>=1.2.3,<2",
     "mkdocs-material>=9.0.2,<10",
     "mkdocs-minify-plugin>=0,<1",
