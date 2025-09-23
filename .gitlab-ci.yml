@@ -1,7 +1,7 @@
 include:
   - project: flywheel-io/tools/etc/qa-ci
     file: ci/app.yml
-    ref: FLYW-0-doc-multi-version
+    ref: main
 
 variables:
   # TODO DOCKER_BUILD_PLATFORM: linux/amd64,linux/arm64
