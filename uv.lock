@@ -536,7 +536,7 @@ wheels = [
 
 [[package]]
 name = "fw-cli"
-version = "0.26.0"
+version = "0.26.1"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
