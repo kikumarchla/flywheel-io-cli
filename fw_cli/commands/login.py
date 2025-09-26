@@ -28,16 +28,9 @@ class LoginStatus(Enum):
     UNREACHABLE = "unreachable"
 
 
-def is_logged_in(profile: Profile | None = None) -> bool:
-    """Check if user is logged in with a valid API key."""
-    return get_login_status(profile) == LoginStatus.LOGGED_IN
-
-
 def get_login_status(profile: Profile | None = None) -> LoginStatus:  # noqa: PLR0911
     """Get the current login status as an enum."""
     if profile:
-        if profile not in get_state().config.profiles:
-            return LoginStatus.NOT_LOGGED_IN
         fw = get_fw_client(
             profile.api_key, connect_timeout=1, read_timeout=1, retry_total=0
         )
