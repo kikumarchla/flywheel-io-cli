@@ -1,5 +1,6 @@
 """Login and logout commands."""
 
+from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 
 from fw_client import (
@@ -94,18 +95,25 @@ def show_list(ctx: Context, list_option: bool) -> None:
     if not state.config.profiles:
         rprint("No login profiles found")
     else:
-        for profile in state.config.profiles:
-            active = profile.name == state.profile_name
-            prefix = "*" if active else " "
-            status = get_login_status(profile)
-            validity = (
-                ""
-                if status == LoginStatus.LOGGED_IN
-                else red(" [Unreachable]")
-                if status == LoginStatus.UNREACHABLE
-                else red(" [Invalid profile]")
-            )
-            rprint(f"{prefix} {profile.format()}{validity}")
+        with ThreadPoolExecutor(
+            max_workers=min(len(state.config.profiles), 10)
+        ) as executor:
+            futures = {
+                profile.name: executor.submit(get_login_status, profile)
+                for profile in state.config.profiles
+            }
+            for profile in state.config.profiles:
+                active = profile.name == state.profile_name
+                prefix = "*" if active else " "
+                status = futures[profile.name].result()
+                validity = (
+                    ""
+                    if status == LoginStatus.LOGGED_IN
+                    else red(" [Unreachable]")
+                    if status == LoginStatus.UNREACHABLE
+                    else red(" [Invalid profile]")
+                )
+                rprint(f"{prefix} {profile.format()}{validity}")
     raise Exit()
 
 
