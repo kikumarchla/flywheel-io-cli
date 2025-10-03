@@ -177,7 +177,8 @@ def test_download(cli, api, tmp_path, mocker):
 @pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
 @pytest.mark.parametrize("container_client", ["docker", "podman"])
 def test_download_import(cli, api, tmp_path, mocker, container_client):
-    mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    client_mock = mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    client_mock.return_value.cmd.return_value = [container_client]
     mocker.patch("fw_cli.containers.shutil.which", return_value="valid")
     sp_run = mocker.patch("subprocess.run")
     api.add_response("/api/gears", gear_response([("test", False)]))
