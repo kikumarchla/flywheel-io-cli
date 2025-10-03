@@ -5,6 +5,7 @@ import logging
 import shlex
 import shutil
 import subprocess as sp
+import tempfile
 import textwrap
 import typing as t
 from abc import ABC, abstractmethod
@@ -75,12 +76,6 @@ def parse_image_name(in_: str) -> t.Tuple[t.List[str], str, str]:
     repo_parts = repo.split("/")
     image_name = repo_parts[-1]
     return repo_parts[:-1], image_name, tag
-
-
-def get_remote_digest(target: str):
-    """Get remote digest for a container image."""
-    docker = DockerClient()
-    return docker.remote_digest(target)
 
 
 def get_container_client():
@@ -209,35 +204,6 @@ class ContainerClient(ABC):  # pragma: no cover
         cmdline = [*self.cmd(), "pull", target]
         run(cmdline, capture=True)
 
-    def push(self, target: str) -> t.Optional[str]:
-        """Push an image to a remote repository.
-
-        Args:
-            target: Target image
-
-        Returns:
-            Image digest if found.
-        """
-        self.login()
-        cmdline = [*self.cmd(), "push", target]
-        run(cmdline)
-
-        try:
-            return get_remote_digest(target)
-        except ContainerException as exc:
-            log.debug(
-                "Could not get remote digest for %s: %s. Trying local.", target, exc.err
-            )
-            im = self.inspect(target)
-            if not im:
-                return ""
-            t_domain, t_name, _ = parse_image_name(target)
-            for it in im.get("RepoDigests", []):
-                domain, name, digest = parse_repo_digest(it)
-                if domain == t_domain and name == t_name:
-                    return digest
-        return ""
-
     def login(self, profile: t.Optional[Profile] = None):
         """Log into a remote repository."""
         if profile:
@@ -258,6 +224,18 @@ class ContainerClient(ABC):  # pragma: no cover
         ]
         run(cmdline, capture=True)
 
+    def _get_local_digest(self, image: str) -> t.Optional[str]:
+        """Get local digest for a container image."""
+        im = self.inspect(image)
+        if not im:
+            return ""
+        t_domain, t_name, _ = parse_image_name(image)
+        for it in im.get("RepoDigests", []):
+            domain, name, digest = parse_repo_digest(it)
+            if domain == t_domain and name == t_name:
+                return digest
+        return ""
+
 
 class DockerClient(ContainerClient):
     """Docker container client."""
@@ -272,6 +250,20 @@ class DockerClient(ContainerClient):
             c.append("-D")
         return c
 
+    def push(self, target: str) -> t.Optional[str]:
+        """Push an image to a remote repository.
+
+        Args:
+            target: Target image
+
+        Returns:
+            Image digest if found.
+        """
+        self.login()
+        cmdline = [*self.cmd(), "push", target]
+        run(cmdline)
+        return self.remote_digest(target) or self._get_local_digest(target)
+
     def remote_digest(self, target: str):
         """Inspect a remote container image manifest and return digest."""
         self.login()
@@ -279,14 +271,7 @@ class DockerClient(ContainerClient):
         cmdline.extend(["--format", "{{ json . }}"])
         res = json.loads(run(cmdline, capture=True).stdout)
         digest = res.get("manifest", {}).get("digest")
-        if not digest:
-            raise ContainerException(
-                cmdline,
-                r_code=1,
-                out="",
-                err=f"Could not find remote digest for {target}",
-            )
-        return digest
+        return digest or ""
 
 
 class PodmanClient(ContainerClient):
@@ -301,6 +286,25 @@ class PodmanClient(ContainerClient):
         if debug:
             c.extend(["--log-level", "debug"])
         return c
+
+    def push(self, target: str) -> t.Optional[str]:
+        """Push an image to a remote repository.
+
+        Args:
+            target: Target image
+
+        Returns:
+            Image digest if found.
+        """
+        self.login()
+        with tempfile.NamedTemporaryFile(delete=False) as f:
+            fname = f.name
+        try:
+            cmdline = [*self.cmd(), "push", target, "--digestfile", fname]
+            run(cmdline)
+            return Path(fname).read_text().strip() or self._get_local_digest(target)
+        finally:
+            Path(fname).unlink(missing_ok=True)
 
 
 def run(
