@@ -2,6 +2,36 @@
 
 {{usage}}
 
+The `gear` command and its subcommands are intended for building and interacting with
+[Flywheel gears](https://docs.flywheel.io/user/compute/gears/).
+
+## Prerequisites
+
+Since gears are containerized applications, the `gear` subcommands require a container
+management tool to be installed. The two currently supported tools are:
+
+- [Docker](https://docs.docker.com/desktop/) (default)
+- [Podman](https://docs.podman.io/en/latest/)
+
+### Selecting a Container Client
+
+Use the `--container-client` option to specify which container tool to use. Docker is
+used by default.
+
+**Using Docker (default):**
+
+```bash
+fw-beta gear run
+# or explicitly:
+fw-beta --container-client docker gear run
+```
+
+**Using Podman:**
+
+```bash
+fw-beta --container-client podman gear run
+```
+
 ## Gear option commands
 
 ### Enable/Disable
@@ -111,11 +141,11 @@ I want to get my `modify_dicom.py` script to work as a gear.
 Since `modify_dicom.py` is pretty small, I'll just add it to the `run.py` script.  In
 order to that, I'll need to do a few things:
 
-* The only thing I really care about in this script is the `main` function which
+- The only thing I really care about in this script is the `main` function which
   actually modifies the DICOM.  The rest is all set upSo I'll change this function name
   to `modify_dicom` and add it to the `run.py` file
-* I'll also copy over my imports from `modify_dicom.py`, namely `fw_file` and `zipfile`
-* And finally, I'll modify the `main` function to pass my input file into `modify_dicom`
+- I'll also copy over my imports from `modify_dicom.py`, namely `fw_file` and `zipfile`
+- And finally, I'll modify the `main` function to pass my input file into `modify_dicom`
 
 These leave `run.py` looking like this:
 
