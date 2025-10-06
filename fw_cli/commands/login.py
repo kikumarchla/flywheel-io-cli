@@ -1,23 +1,89 @@
 """Login and logout commands."""
 
-from fw_client import ValidationError
+from concurrent.futures import ThreadPoolExecutor
+from enum import Enum
+
+from fw_client import (
+    ClientError,
+    ConnectError,
+    ServerError,
+    TimeoutException,
+    ValidationError,
+)
 from rich import print as rprint
 from typer import Context, Exit, Option
 
 from .. import ENV_PREFIX
 from ..exceptions import Error
 from ..state import Profile, get_fw_client, get_state
+from ..styles import red
+
+
+class LoginStatus(Enum):
+    """Enum representing login status."""
+
+    NOT_LOGGED_IN = "not_logged_in"
+    LOGGED_IN = "logged_in"
+    EXPIRED_KEY = "expired_key"
+    INVALID_KEY = "invalid_key"
+    UNREACHABLE = "unreachable"
+
+
+def get_login_status(profile: Profile | None = None) -> LoginStatus:  # noqa: PLR0911
+    """Get the current login status as an enum."""
+    if profile:
+        fw = get_fw_client(
+            profile.api_key, connect_timeout=1, read_timeout=1, retry_total=0
+        )
+    else:
+        state = get_state()
+        if not state.has_profile:
+            return LoginStatus.NOT_LOGGED_IN
+        fw = state.fw
+
+    try:
+        fw.get("/api/auth/status")
+        return LoginStatus.LOGGED_IN
+    except (ConnectError, TimeoutException, ServerError):
+        return LoginStatus.UNREACHABLE
+    except ClientError as e:
+        errtext = e.response.text.lower()
+        if "expired" in errtext:
+            return LoginStatus.EXPIRED_KEY
+        elif "invalid key" in errtext:
+            return LoginStatus.INVALID_KEY
+        else:
+            return LoginStatus.NOT_LOGGED_IN
+
+
+def get_login_status_message() -> str:
+    """Get a formatted message describing the current login status."""
+    state = get_state()
+    status = get_login_status()
+
+    if status == LoginStatus.NOT_LOGGED_IN:
+        if not state.has_profile:
+            return "Not logged in"
+        return f"{red('Error:')} Not logged in to {state.profile.format()}."
+    elif status == LoginStatus.LOGGED_IN:
+        return f"Logged in to {state.profile.format()}"
+    elif status == LoginStatus.EXPIRED_KEY:
+        return f"{red('Error:')} API key expired for {state.profile.format()}"
+    elif status == LoginStatus.INVALID_KEY:
+        return (
+            f"{red('Error:')} Invalid API key for {state.profile.format()}.\n"
+            f"Ensure the key is not deleted."
+        )
+    elif status == LoginStatus.UNREACHABLE:
+        return f"{red('Error:')} Unable to reach {state.profile.format()}. Check your network connection."
 
 
 def show_status(ctx: Context, status_option: bool) -> None:
     """Display the current login status and exit when using --status."""
     if not status_option or ctx.resilient_parsing:
         return
-    state = get_state()
-    if not state.has_profile:
-        rprint("Not logged in")
-    else:
-        rprint(f"Logged in to {state.profile.format()}")
+    message = get_login_status_message()
+    rprint(message)
     raise Exit()
 
 
@@ -29,10 +95,25 @@ def show_list(ctx: Context, list_option: bool) -> None:
     if not state.config.profiles:
         rprint("No login profiles found")
     else:
-        for profile in state.config.profiles:
-            active = profile.name == state.profile_name
-            prefix = "*" if active else " "
-            rprint(f"{prefix} {profile.format()}")
+        with ThreadPoolExecutor(
+            max_workers=min(len(state.config.profiles), 10)
+        ) as executor:
+            futures = {
+                profile.name: executor.submit(get_login_status, profile)
+                for profile in state.config.profiles
+            }
+            for profile in state.config.profiles:
+                active = profile.name == state.profile_name
+                prefix = "*" if active else " "
+                status = futures[profile.name].result()
+                validity = (
+                    ""
+                    if status == LoginStatus.LOGGED_IN
+                    else red(" [Unreachable]")
+                    if status == LoginStatus.UNREACHABLE
+                    else red(" [Invalid profile]")
+                )
+                rprint(f"{prefix} {profile.format()}{validity}")
     raise Exit()
 
 
