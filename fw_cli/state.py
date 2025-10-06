@@ -111,6 +111,8 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
     connect_timeout = kwargs.pop("connect_timeout", CONNECT_TIMEOUT)
     read_timeout = kwargs.pop("read_timeout", READ_TIMEOUT)
     ssl_verify = kwargs.pop("ssl_verify", SSL_VERIFY)
+    retry_backoff_factor = kwargs.pop("retry_backoff_factor", RETRY_BACKOFF_FACTOR)
+    retry_total = kwargs.pop("retry_total", RETRY_TOTAL)
     kwargs.setdefault("verify", validate_ssl_verify(ssl_verify))
     return FWClient(
         api_key=api_key,
@@ -118,8 +120,8 @@ def get_fw_client(api_key: str, **kwargs) -> FWClient:
         headers={"X-Accept-Feature": "Subject-Container"},
         client_name="fw-cli",
         client_version=__version__,
-        retry_backoff=RETRY_BACKOFF_FACTOR,
-        retry_total=RETRY_TOTAL,
+        retry_backoff=retry_backoff_factor,
+        retry_total=retry_total,
         timeout=(connect_timeout, read_timeout),
         **kwargs,
     )
