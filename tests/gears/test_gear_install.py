@@ -252,37 +252,52 @@ def test_gear_install_latest_already_installed(cli, installed, get_exc, get_file
 
 
 def test_gear_install_private_gear(cli, get_exc, get_file, new_gear, mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
-    m.pull.return_value = None
+    mock_client = mocker.Mock()
+    mock_client.pull.return_value = None
+    mocker.patch(
+        "fw_cli.commands.gear.install.get_container_client", return_value=mock_client
+    )
+
     mocker.patch("fw_cli.commands.gear.install.upload_gear")
 
     runscript = "gear install -n private-gear -v latest -c utility --yes"
     res = cli.run(runscript)
+
     assert "succeeded" in res.stdout
+    mock_client.pull.assert_called_once()
 
 
-@pytest.mark.parametrize("err_msg", ["docker login", "random error"])
+@pytest.mark.parametrize("err_msg", ["login", "denied", "random error"])
 def test_gear_install_private_gear_img_pull_err(
     cli, get_exc, get_file, new_gear, mocker, err_msg
 ):
-    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
-    m.return_value.pull.side_effect = ContainerException(
-        "", r_code=1, out="", err=err_msg
+    mock_client = mocker.Mock()
+    mock_client.pull.side_effect = ContainerException("", r_code=1, out="", err=err_msg)
+    mocker.patch(
+        "fw_cli.commands.gear.install.get_container_client", return_value=mock_client
     )
 
     runscript = "gear install -n private-gear -v latest -c utility --yes"
     res = cli.run(runscript)
-    print(res.stderr)
-    assert "Failed" in res.stderr
-    assert err_msg in res.stderr
+
+    if err_msg in ["login", "denied"]:
+        assert "Login to private registry and retry" in res.stderr
+    else:
+        assert err_msg in res.stderr
 
 
 def test_gear_private_install_upload_err(cli, get_exc, get_file, new_gear, mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
-    m.pull.return_value = None
-    u = mocker.patch("fw_cli.commands.gear.install.upload_gear")
-    u.side_effect = ClientError("Error", request=None, response=None)
+    mock_client = mocker.Mock()
+    mock_client.pull.return_value = None
+    mocker.patch(
+        "fw_cli.commands.gear.install.get_container_client", return_value=mock_client
+    )
+    mock_upload = mocker.patch("fw_cli.commands.gear.install.upload_gear")
+    mock_upload.side_effect = ClientError("Error", request=None, response=None)
 
     runscript = "gear install -n private-gear -v latest -c utility --yes"
     res = cli.run(runscript)
-    assert "failed" in res.stderr
+
+    assert "failed" in res.stderr.lower()
+    mock_client.pull.assert_called_once()
+    mock_upload.assert_called_once()

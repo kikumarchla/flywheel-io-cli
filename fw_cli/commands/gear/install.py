@@ -4,7 +4,7 @@ from fw_client import ClientError, ServerError
 from rich import print as rprint
 from typer import Option, confirm, prompt
 
-from ...containers import ContainerException, DockerClient
+from ...containers import ContainerClient, ContainerException, get_container_client
 from ...exceptions import Error
 from ...exchange.interface import ExchangeInterace
 from ...state import get_state
@@ -78,15 +78,15 @@ def gear_install(
             if private:
                 rprint(
                     yellow(
-                        "Manifest indicates gear is private. Attempting to pull docker image."
+                        "Manifest indicates gear is private. Attempting to pull image."
                     )
                 )
                 try:
-                    client, image = pull_private_docker_img(manifest)
+                    client, image = pull_private_img(manifest)
                 except ContainerException as e:
-                    if "docker login" in e.err:
+                    if "login" in e.err or "denied" in e.err:
                         raise Error(
-                            "Failed to pull private gear image. Login to private docker registry with 'docker login' and retry."
+                            "Failed to pull private gear image. Login to private registry and retry."
                         )
                     raise Error(f"{e}\nFailed to pull private gear image.")
                 try:
@@ -107,12 +107,12 @@ def gear_install(
         raise Error("Failed to find manifest. Exiting.")
 
 
-def pull_private_docker_img(manifest) -> tuple[DockerClient, str]:
-    """Pull private docker image from manifest."""
-    docker_client = DockerClient()
+def pull_private_img(manifest) -> tuple[ContainerClient, str]:
+    """Pull private image from manifest."""
+    container_client = get_container_client()
     image = manifest["gear"]["custom"]["gear-builder"]["image"]
-    docker_client.pull(image, skip_login=True)
-    return docker_client, image
+    container_client.pull(image, skip_login=True)
+    return container_client, image
 
 
 def get_gear_category(manifest) -> str:
