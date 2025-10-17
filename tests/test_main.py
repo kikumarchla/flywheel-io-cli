@@ -41,17 +41,17 @@ def test_logging(cli, env, app_dir, mocker):
 
 
 def test_error_handling(cli, mocker):
-    mocker.patch("fw_cli.commands.login.get_fw_client", side_effect=Exception("test"))
+    mocker.patch("fw_cli.state.get_fw_client", side_effect=Exception("test"))
     result = cli.run("login", env={"FW_CLI_API_KEY": "foo"})
     assert result.exit_code == 1
     assert "Error: Unhandled Exception: test" in result.stderr
 
 
 def test_docs(cli, mocker):
-    web = mocker.patch("fw_cli.patch.webbrowser")
+    web = mocker.patch("webbrowser.open")
     res = cli.run("--docs")
-    expected = "https://flywheel-io.gitlab.io/tools/app/cli/fw"
-    web.open.assert_called_once_with(expected)
+    expected = "https://flywheel-io.gitlab.io/tools/app/cli/fw-beta"
+    web.assert_called_once_with(expected)
     assert res.exit_code == 0
     assert "Opening docs in your browser" in res.stdout
 
@@ -59,7 +59,7 @@ def test_docs(cli, mocker):
 def test_cmd_not_found(cli):
     result = cli.run("abc")
     assert result.exit_code == 2
-    assert "No such command 'abc'" in result.stderr
+    assert "'abc' is not one of" in result.stderr
 
 
 def test_timeout_config_arg(cli, mocker, env):

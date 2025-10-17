@@ -1,4 +1,5 @@
 import base64
+from unittest.mock import MagicMock
 
 import pytest
 from fw_client import ClientError
@@ -108,13 +109,13 @@ def get_exc(gitlab):
 
 @pytest.fixture
 def installed(mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.get_gears_by_filter")
+    m = mocker.patch("fw_cli.gear.install.get_gears_by_filter")
     m.return_value = True
 
 
 @pytest.fixture
 def new_gear(mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.get_gears_by_filter")
+    m = mocker.patch("fw_cli.gear.install.get_gears_by_filter")
     m.return_value = False
 
 
@@ -127,7 +128,7 @@ def upload(api):
 
 @pytest.fixture
 def confirm(mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.confirm")
+    m = mocker.patch("fw_cli.gear.install.Confirm.ask")
     m.return_value = True
 
 
@@ -140,7 +141,7 @@ def test_gear_install(cli, get_file, get_exc, new_gear, upload, confirm):
 def test_gear_install_prompt_category(
     cli, get_file, get_exc, new_gear, upload, confirm, mocker
 ):
-    m = mocker.patch("fw_cli.commands.gear.install.prompt")
+    m = mocker.patch("fw_cli.gear.install.Prompt.ask")
     m.return_value = "utility"
     runscript = "gear install -n test-gear -v 1.0.0"
     res = cli.run(runscript)
@@ -150,7 +151,7 @@ def test_gear_install_prompt_category(
 def test_gear_install_no_category(
     cli, get_file, get_exc, new_gear, upload, confirm, mocker
 ):
-    m = mocker.patch("fw_cli.commands.gear.install.prompt")
+    m = mocker.patch("fw_cli.gear.install.Prompt.ask")
     m.return_value = "utility"
     runscript = "gear install -n test-gear -v 1.0.1"
     res = cli.run(runscript)
@@ -167,7 +168,7 @@ def test_gear_install_upload_failed(cli, get_file, get_exc, new_gear, api, confi
 
 
 def test_gear_install_dont_confirm_upload(cli, get_exc, get_file, new_gear, mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.confirm")
+    m = mocker.patch("fw_cli.gear.install.Confirm.ask")
     m.return_value = False
     runscript = "gear install -n test-gear -v 1.0.0 -c utility"
     res = cli.run(runscript)
@@ -252,9 +253,9 @@ def test_gear_install_latest_already_installed(cli, installed, get_exc, get_file
 
 
 def test_gear_install_private_gear(cli, get_exc, get_file, new_gear, mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
-    m.pull.return_value = None
-    mocker.patch("fw_cli.commands.gear.install.upload_gear")
+    m = mocker.patch("fw_cli.gear.install.DockerClient")
+    m.return_value.pull.return_value = None
+    mocker.patch("fw_cli.gear.install.upload_gear")
 
     runscript = "gear install -n private-gear -v latest -c utility --yes"
     res = cli.run(runscript)
@@ -265,7 +266,7 @@ def test_gear_install_private_gear(cli, get_exc, get_file, new_gear, mocker):
 def test_gear_install_private_gear_img_pull_err(
     cli, get_exc, get_file, new_gear, mocker, err_msg
 ):
-    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
+    m = mocker.patch("fw_cli.gear.install.DockerClient")
     m.return_value.pull.side_effect = ContainerException(
         "", r_code=1, out="", err=err_msg
     )
@@ -278,10 +279,14 @@ def test_gear_install_private_gear_img_pull_err(
 
 
 def test_gear_private_install_upload_err(cli, get_exc, get_file, new_gear, mocker):
-    m = mocker.patch("fw_cli.commands.gear.install.DockerClient")
-    m.pull.return_value = None
-    u = mocker.patch("fw_cli.commands.gear.install.upload_gear")
-    u.side_effect = ClientError("Error", request=None, response=None)
+    m = mocker.patch("fw_cli.gear.install.DockerClient")
+    m.return_value.pull.return_value = None
+    u = mocker.patch("fw_cli.gear.install.upload_gear")
+
+    # Create proper mock request and response for ClientError
+    mock_request = MagicMock()
+    mock_response = MagicMock()
+    u.side_effect = ClientError("Error", request=mock_request, response=mock_response)
 
     runscript = "gear install -n private-gear -v latest -c utility --yes"
     res = cli.run(runscript)

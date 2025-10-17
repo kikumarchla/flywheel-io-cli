@@ -1,9 +1,12 @@
 """Mkdocs plugin for Flywheel CLI."""
 
+import argparse
 import base64
+import io
 import json
 import multiprocessing
 import re
+import sys
 import typing as t
 from functools import partial
 from pathlib import Path
@@ -12,12 +15,8 @@ from sys import platform
 import mkdocs.plugins
 import mkdocs.utils
 import rich
-import typer
-from click import Command, Group
 from fw_utils import inflate_dotdict
 from jinja2 import FileSystemLoader, Template
-
-import fw_cli.main
 
 DIR = Path("docs")
 
@@ -49,7 +48,13 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
             rich.reconfigure(highlighter=None, soft_wrap=True, force_terminal=True)
             nav_dict = {}
             usages = {}
-            for cmd in walk_commands(typer.main.get_command(fw_cli.main.fw)):
+
+            # Import argparse main to get parser
+            from fw_cli.main import create_parser
+
+            parser = create_parser()
+
+            for cmd in walk_commands_argparse(parser):
                 # create base markdown file for command if not exists
                 md_path = cmd["md_path"]
                 md_path.parent.mkdir(exist_ok=True)
@@ -109,42 +114,84 @@ def get_usage(help_text: str) -> str:
     return usage
 
 
-def walk_commands(
-    command: Command, ctx: typer.Context = None, prefix: str = "", hidden: bool = False
+def walk_commands_argparse(
+    parser: argparse.ArgumentParser, prefix: str = "", hidden: bool = False
 ) -> t.Iterable[dict]:
-    """Get all CLI groups/commands."""
-    cmd_name = full_cmd_name = t.cast(str, command.name)
-    if not ctx:
-        ctx = typer.Context(command, info_name=cmd_name, obj={})
-    else:
-        ctx = typer.Context(command, parent=ctx, info_name=cmd_name, obj={})
-    if prefix:
-        full_cmd_name = f"{prefix} {cmd_name}"
-    prefix = full_cmd_name if isinstance(command, Group) else prefix
+    """Walk through argparse commands and subparsers.
+
+    This replaces the Typer/Click-based walk_commands function.
+    """
+    # Get the command name
+    cmd_name = parser.prog
+    full_cmd_name = cmd_name if not prefix else f"{prefix} {cmd_name.split()[-1]}"
+
+    # Determine if this is a group (has subparsers) or a command
+    has_subparsers = False
+    subparsers_action = None
+
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            has_subparsers = True
+            subparsers_action = action
+            break
+
+    # Build path for markdown file
     path = Path(DIR)
-    path = path / Path(*prefix.split())
-    base_name = "index" if isinstance(command, Group) else cmd_name
-    md_path = path / f"{base_name}.md"
+    if has_subparsers:
+        # For groups (commands with subcommands), create subdir with index.md
+        path = path / Path(*full_cmd_name.split())
+        md_path = path / "index.md"
+    else:
+        # For leaf commands, create file in parent dir without creating subdir
+        if prefix:
+            # Place the file in the parent command's directory
+            path = path / Path(*prefix.split())
+        md_path = path / f"{cmd_name.split()[-1]}.md"
+
+    # Get help text
+    help_text = get_parser_help(parser)
 
     yield {
-        "type": "group" if isinstance(command, Group) else "command",
-        "name": cmd_name,
+        "type": "group" if has_subparsers else "command",
+        "name": cmd_name.split()[-1],
         "command": full_cmd_name,
         "md_path": md_path,
         "hidden": hidden,
-        "help": command.get_help(ctx),
+        "help": help_text,
     }
 
-    if isinstance(command, Group):
-        group: Group = command
-        for sub_cmd_name in group.list_commands(ctx):
-            sub_cmd = group.get_command(ctx, sub_cmd_name)
-            assert sub_cmd
-            if sub_cmd.context_settings.get("alias_of"):
-                continue
-            yield from walk_commands(
-                sub_cmd, ctx=ctx, prefix=full_cmd_name, hidden=hidden or sub_cmd.hidden
+    # Recursively process subparsers
+    if has_subparsers and subparsers_action:
+        for sub_cmd_name, sub_parser in subparsers_action.choices.items():
+            # Check if command is hidden
+            is_hidden = False
+            for choice_action in subparsers_action._choices_actions:
+                if choice_action.dest == sub_cmd_name:
+                    if choice_action.help == argparse.SUPPRESS:
+                        is_hidden = True
+                    break
+
+            yield from walk_commands_argparse(
+                sub_parser, prefix=full_cmd_name, hidden=hidden or is_hidden
             )
+
+
+def get_parser_help(parser: argparse.ArgumentParser) -> str:
+    """Get formatted help text from an argparse parser.
+
+    This captures the help output including colors/formatting.
+    """
+    # Capture help output
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+
+    try:
+        parser.print_help()
+        help_text = sys.stdout.getvalue()
+    finally:
+        sys.stdout = old_stdout
+
+    return help_text
 
 
 def asciinema(path, poster="npt:0:0.1", theme="fw", rows="25", base_url=""):

@@ -4,22 +4,22 @@ import warnings
 from pathlib import Path
 
 import pytest
-from typer import Exit
 
-from fw_cli.commands.utils import collapse_path
+from fw_cli.exceptions import Exit
+from fw_cli.utils import collapse_path
 from fw_cli.containers import ContainerException
 
 
 @pytest.fixture(scope="function")
 def _manifest(mocker):
-    m_mock = mocker.patch("fw_cli.commands.gear.run.validate_manifest")
+    m_mock = mocker.patch("fw_cli.gear.run.validate_manifest")
     m_mock.return_value.get_docker_image_name_tag.return_value = "flywheel/test:0.0.1"
     return m_mock
 
 
 @pytest.fixture(scope="function")
 def _config(mocker):
-    c_mock = mocker.patch("fw_cli.commands.gear.run.validate_config")
+    c_mock = mocker.patch("fw_cli.gear.run.validate_config")
     return c_mock
 
 
@@ -42,9 +42,9 @@ def test_gear_run_prepare_config_missing(cli, tmp_path, _manifest):
 
 
 def test_gear_run_prepare_structure_present(cli, tmp_path, _manifest, _config, mocker):
-    shutil_mock = mocker.patch("fw_cli.commands.gear.run.shutil")
+    shutil_mock = mocker.patch("fw_cli.gear.run.shutil")
     # Exit early since we're only testing up to this portion
-    e_mock = mocker.patch("fw_cli.commands.gear.run.populate_inputs")
+    e_mock = mocker.patch("fw_cli.gear.run.populate_inputs")
     e_mock.side_effect = Exit()
     res = cli.run(f"gear run --prepare --prepare-dir {tmp_path / 'test'} {tmp_path}")
     calls = [list(val)[0] for val in shutil_mock.copy.call_args_list]
@@ -57,17 +57,17 @@ def test_gear_run_prepare_structure_present(cli, tmp_path, _manifest, _config, m
 
 
 def test_gear_run_mount_dirs_skips(cli, tmp_path, mocker):
-    mocker.patch("fw_cli.commands.gear.run.shutil.copy")
-    mocker.patch("fw_cli.commands.gear.run.populate_inputs")
+    mocker.patch("fw_cli.gear.run.shutil.copy")
+    mocker.patch("fw_cli.gear.run.populate_inputs")
     res = cli.run(f"gear run --prepare --prepare-dir {tmp_path / 'test'} {tmp_path}")
     assert "A manifest is required in directory" in res.stderr
 
 
 def test_gear_run_input_map_missing(cli, tmp_path, _manifest, _config, mocker):
     mocker.patch.object(Path, "mkdir")
-    mocker.patch("fw_cli.commands.gear.run.shutil.copy")
-    mocker.patch("fw_cli.commands.gear.run.mount_dirs")
-    e_mock = mocker.patch("fw_cli.commands.gear.run.write_run_sh")
+    mocker.patch("fw_cli.gear.run.shutil.copy")
+    mocker.patch("fw_cli.gear.run.mount_dirs")
+    e_mock = mocker.patch("fw_cli.gear.run.write_run_sh")
     e_mock.side_effect = Exit()
     res = cli.run(f"gear run --prepare {tmp_path}")
     assert "Could not find input map" in res.stdout
@@ -81,7 +81,7 @@ def test_gear_run_input_map_missing(cli, tmp_path, _manifest, _config, mocker):
     ],
 )
 def test_collapse_path(mocker, in_, out_):
-    home = mocker.patch("fw_cli.commands.utils.Path")
+    home = mocker.patch("fw_cli.utils.Path")
     home.home.return_value = Path("/home/test")
     assert collapse_path(Path(in_)) == out_
 
@@ -146,7 +146,7 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
         )
     (location / "my_file.dcm").touch()
 
-    mocker.patch("fw_cli.commands.gear.run.mount_dirs")
+    mocker.patch("fw_cli.gear.run.mount_dirs")
     with warnings.catch_warnings():
         # TODO: Remove warning filter once code in `gears` package has been fixed to close this file
         # https://gitlab.com/flywheel-io/public/gears/-/blob/master/gears/generator.py?ref_type=heads#L33
@@ -174,7 +174,7 @@ def test_gear_run_input_map_success(cli, mocker, default_gear):
 def setup_create_container(cli, mocker, default_gear):
     location = default_gear()
     tmp_path = location / "test"
-    mocker.patch("fw_cli.commands.gear.run.populate_inputs")
+    mocker.patch("fw_cli.gear.run.populate_inputs")
     run = mocker.patch("fw_cli.containers.run")
     pre = "/flywheel/v0/"
     exp_dirs = ["input", "output", "work", "manifest.json", "config.json"]
@@ -213,7 +213,7 @@ def test_gear_run_create_container_success(cli, setup_create_container):
     ],
 )
 def test_gear_run_extra_kwargs(cli, setup_create_container, mocker, entrypoint):
-    mocker.patch("fw_cli.commands.gear.run.write_run_sh")
+    mocker.patch("fw_cli.gear.run.write_run_sh")
     _, location, run, exp_binds = setup_create_container
     res = cli.run(
         f"gear run {location} "

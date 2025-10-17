@@ -1,20 +1,10 @@
+# ruff: noqa: PLC0415
 """Update the CLI."""
 
-import os
-import platform
-import subprocess
-
-import httpx
-from rich import print as rprint
-from typer import Argument
-
-from ..exceptions import Error, Exit
-from ..state import FW_DIST
+from ..parser import Command
 
 
-def update(
-    version: str = Argument("stable", metavar="[VERSION]", help="Version to update to"),
-) -> None:  # pragma: no cover
+def update(args) -> None:  # pragma: no cover
     """Update the CLI.
 
     Use the VERSION argument to update to a specific version:
@@ -23,16 +13,26 @@ def update(
     - stable - the latest tagged version (default)
     - <tag>  - previously tagged version
     """
+    import os
+    import platform
+    import subprocess
+
+    import httpx
+    from rich import print as rprint
+
+    from ..exceptions import Error, Exit
+    from ..state import FW_DIST
+
     # validate the specified version
     install_script = "install.ps1" if platform.system() == "Windows" else "install.sh"
-    installer_url = f"{FW_DIST}/fw-cli/{version}/{install_script}"
+    installer_url = f"{FW_DIST}/fw-cli/{args.version}/{install_script}"
     response = httpx.head(installer_url)
     if response.status_code in (403, 404):
-        raise Error(f"Could not find the specified version: {version})")
+        raise Error(f"Could not find the specified version: {args.version})")
 
     # detect the original installation method and use the same to update
     if os.getenv("FW_CLI_INSTALL_DIR"):
-        rprint(f"Updating CLI to {version} using {install_script}")
+        rprint(f"Updating CLI to {args.version} using {install_script}")
         if platform.system() == "Windows":
             cmd = ["powershell", "-Command", f"irm {installer_url} | iex"]
             process = subprocess.run(cmd, shell=False, check=False)
@@ -60,3 +60,19 @@ def update(
 
     # installed from source (either from git+https:// or a local clone)
     raise Error("Cannot update CLI because it wasn't installed via install.sh")
+
+
+update_command = Command(
+    name="update",
+    func=update,
+    help_text="Update the CLI",
+    arguments=[
+        {
+            "names": ["version"],
+            "nargs": "?",
+            "default": "stable",
+            "metavar": "VERSION",
+            "help": "Version to update to (default: stable)",
+        },
+    ],
+)

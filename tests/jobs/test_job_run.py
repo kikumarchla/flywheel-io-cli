@@ -3,7 +3,7 @@ from fw_client import FWClient
 from fw_gear.config import Config
 from fw_utils import AttrDict
 
-from fw_cli.commands.job.run import (
+from fw_cli.job.run import (
     build_destination,
     get_input_file,
     is_uid,
@@ -56,39 +56,39 @@ def fw_client(mocker):
 def mock_state(mocker):
     state = mocker.MagicMock()
     state.fw = mocker.MagicMock(spec=FWClient)
-    mocker.patch("fw_cli.commands.job.run.get_state", return_value=state)
+    mocker.patch("fw_cli.job.run.get_state", return_value=state)
     return state
 
 
 @pytest.fixture
 def mock_prompt(mocker):
-    mock = mocker.patch("fw_cli.commands.job.run.prompt")
+    mock = mocker.patch("fw_cli.job.run.Prompt.ask")
     mock.return_value = "input_file_123"
     return mock
 
 
 @pytest.fixture
 def mock_confirm(mocker):
-    return mocker.patch("typer.confirm", return_value=True)
+    return mocker.patch("fw_cli.job.utils.Confirm.ask", return_value=True)
 
 
 @pytest.fixture
 def get_gear_id(mocker):
-    m = mocker.patch("fw_cli.commands.job.run.get_gear_id")
+    m = mocker.patch("fw_cli.job.run.get_gear_id")
     m.return_value = "gear_id"
     return m
 
 
 @pytest.fixture
 def get_gear_doc_by_id(mocker):
-    m = mocker.patch("fw_cli.commands.job.run.get_gear_doc_by_id")
+    m = mocker.patch("fw_cli.job.run.get_gear_doc_by_id")
     m.return_value = EXAMPLE_GEAR
     return m
 
 
 @pytest.fixture
 def mock_manifest(mocker):
-    mock = mocker.patch("fw_cli.commands.job.run.Manifest")
+    mock = mocker.patch("fw_cli.job.run.Manifest")
     manifest_instance = mock.return_value
     manifest_instance.inputs = EXAMPLE_GEAR["gear"]["inputs"]
 
@@ -106,27 +106,27 @@ def mock_manifest(mocker):
 def populate_config(mocker):
     config = Config.default_config_from_manifest(EXAMPLE_GEAR["gear"])
     config.opts["debug"] = True
-    m = mocker.patch("fw_cli.commands.job.run.populate_config", return_value=config)
+    m = mocker.patch("fw_cli.job.run.populate_config", return_value=config)
     return m
 
 
 @pytest.fixture
 def mock_to_uid(mocker):
-    m = mocker.patch("fw_cli.commands.job.run.to_uid")
+    m = mocker.patch("fw_cli.job.run.to_uid")
     m.return_value = "file_id_123"
     return m
 
 
 @pytest.fixture
 def mock_get_input_file(mocker):
-    m = mocker.patch("fw_cli.commands.job.run.get_input_file")
+    m = mocker.patch("fw_cli.job.run.get_input_file")
     m.return_value = {"_id": "file_id_123", "parent_ref": "parent_123"}
     return m
 
 
 @pytest.fixture
 def mock_get_container_by_id(mocker):
-    m = mocker.patch("fw_cli.commands.job.run.get_container_by_id")
+    m = mocker.patch("fw_cli.job.run.get_container_by_id")
     m.side_effect = (
         lambda container_id, fw: {"_id": container_id, "container_type": "session"}
         if container_id
@@ -137,7 +137,7 @@ def mock_get_container_by_id(mocker):
 
 @pytest.fixture
 def mock_datetime(mocker):
-    mock_dt = mocker.patch("fw_cli.commands.job.run.datetime")
+    mock_dt = mocker.patch("fw_cli.job.run.datetime")
     mock_dt.now.return_value.strftime.return_value = "01/01/2023 12:00:00"
     return mock_dt
 
@@ -448,8 +448,8 @@ def test_is_uid_invalid():
 
 
 def test_to_uid_with_name(fw_client, mocker):
-    mocker.patch("fw_cli.commands.job.run.is_uid", return_value=False)
-    lookup_mock = mocker.patch("fw_cli.commands.job.run.lookup")
+    mocker.patch("fw_cli.job.run.is_uid", return_value=False)
+    lookup_mock = mocker.patch("fw_cli.job.run.lookup")
     lookup_mock.return_value = AttrDict(
         {"_id": "looked_up_id", "container_type": "session"}
     )
@@ -461,8 +461,8 @@ def test_to_uid_with_name(fw_client, mocker):
 
 
 def test_to_uid_with_file(fw_client, mocker):
-    mocker.patch("fw_cli.commands.job.run.is_uid", return_value=False)
-    lookup_mock = mocker.patch("fw_cli.commands.job.run.lookup")
+    mocker.patch("fw_cli.job.run.is_uid", return_value=False)
+    lookup_mock = mocker.patch("fw_cli.job.run.lookup")
     lookup_mock.return_value = AttrDict(
         {"_id": "container_id", "file_id": "file_id_123", "container_type": "file"}
     )
@@ -475,7 +475,7 @@ def test_to_uid_with_file(fw_client, mocker):
 
 def test_to_uid_with_uid(fw_client, mocker):
     """Test to_uid when the input is already a UID."""
-    mocker.patch("fw_cli.commands.job.run.is_uid", return_value=True)
+    mocker.patch("fw_cli.job.run.is_uid", return_value=True)
 
     result = to_uid("abcdef1234567890abcdef12", fw_client)
 
@@ -484,8 +484,8 @@ def test_to_uid_with_uid(fw_client, mocker):
 
 
 def test_to_uid_not_found(fw_client, mocker):
-    mocker.patch("fw_cli.commands.job.run.is_uid", return_value=False)
-    lookup_mock = mocker.patch("fw_cli.commands.job.run.lookup")
+    mocker.patch("fw_cli.job.run.is_uid", return_value=False)
+    lookup_mock = mocker.patch("fw_cli.job.run.lookup")
     lookup_mock.side_effect = Exception("Not found")
 
     with pytest.raises(Error) as excinfo:
@@ -504,13 +504,13 @@ def test_to_uid_with_empty_input(fw_client, mocker):
 def test_resolve_destination_no_inputs(fw_client, mocker):
     # Create dedicated mocks for this test instead of using the fixtures
     # to avoid interference with their predefined behavior
-    mock_prompt = mocker.patch("fw_cli.commands.job.run.prompt")
+    mock_prompt = mocker.patch("fw_cli.job.run.Prompt.ask")
     mock_prompt.return_value = "destination_container_id"
 
-    mock_to_uid = mocker.patch("fw_cli.commands.job.run.to_uid")
+    mock_to_uid = mocker.patch("fw_cli.job.run.to_uid")
     mock_to_uid.return_value = "destination_id_123"
 
-    mock_get_container = mocker.patch("fw_cli.commands.job.run.get_container_by_id")
+    mock_get_container = mocker.patch("fw_cli.job.run.get_container_by_id")
     mock_get_container.return_value = {
         "_id": "destination_id_123",
         "container_type": "session",

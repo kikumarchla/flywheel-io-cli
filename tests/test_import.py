@@ -296,7 +296,7 @@ def test_import_run_with_invalid_storage(cli):
     assert "Error: Invalid storage id" in result.stderr
 
 
-def test_import_run_with_invalid_level(cli):
+def test_import_run_with_invalid_limit(cli):
     result = cli.run(f"import run -p{P_ID} -s{S_ID} -m{META} --limit=-1")
     assert result.exit_code == 2
     expected = "Error: Invalid value for '--limit': Positive integer expected"

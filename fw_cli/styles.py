@@ -14,7 +14,7 @@ def ansi(style: str, text: str) -> str:
     return f"[{style}]{text}[/]"
 
 
-def ansi_fn(style: str) -> t.Callable:
+def ansi_fn(style: str) -> t.Callable[[str], str]:
     """Return ansi partial with the given style."""
     return partial(ansi, style)
 

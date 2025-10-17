@@ -6,7 +6,7 @@ import pytest
 
 @pytest.mark.parametrize("version", [None, 2])
 def test_success(cli, api, tmp_path, mocker, version):
-    run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
+    run = mocker.patch("fw_cli.job.pull.get_container_client")
     job = {
         "id": "test",
         "gear_id": "test-gear",
@@ -69,7 +69,7 @@ def test_success(cli, api, tmp_path, mocker, version):
 
 
 def test_no_input_skips_downloading(cli_admin, api, tmp_path, mocker):
-    _ = mocker.patch("fw_cli.commands.job.pull.get_container_client")
+    _ = mocker.patch("fw_cli.job.pull.get_container_client")
     api.add_response(
         "/api/gears/test-gear/",
         {
@@ -94,8 +94,8 @@ def test_no_input_skips_downloading(cli_admin, api, tmp_path, mocker):
 
 
 def test_image_present(cli_admin, api, tmp_path, mocker):
-    run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
-    download = mocker.patch("fw_cli.commands.job.pull.download_gear")
+    run = mocker.patch("fw_cli.job.pull.get_container_client")
+    download = mocker.patch("fw_cli.job.pull.download_gear")
     api.add_response(
         "/api/jobs/test",
         {
@@ -122,9 +122,9 @@ def test_image_present(cli_admin, api, tmp_path, mocker):
 
 
 def test_image_not_present(cli_admin, api, tmp_path, mocker):
-    run = mocker.patch("fw_cli.commands.job.pull.get_container_client")
+    run = mocker.patch("fw_cli.job.pull.get_container_client")
     run.return_value.inspect.return_value = None
-    download = mocker.patch("fw_cli.commands.job.pull.download_gear")
+    download = mocker.patch("fw_cli.job.pull.download_gear")
     api.add_response(
         "/api/jobs/test",
         {
