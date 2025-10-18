@@ -3,7 +3,10 @@
 
 import argparse
 import re
+import sys
 from typing import Any, Callable, final
+
+from rich import print as rprint
 
 from . import __version__
 from .styles import bold, cyan, to_ansi, underline
@@ -136,23 +139,12 @@ def add_command(subparsers, command: Command):
         add_help=False,
     )
 
-    # Add --docs flag to every command
-    parser.add_argument(
-        "--docs",
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
-
     if command.arguments:
         for arg in command.arguments:
             add_argument(parser, arg)
 
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="help",
-        help="show this help message and exit",
-    )
+    add_argument(parser, DOCS_ARG)
+    add_argument(parser, HELP_ARG)
 
     if command.subcommands:
         if command.func:
@@ -419,6 +411,29 @@ class FWHelpFormatter(argparse.HelpFormatter):
         return f"{text}\n\n" if text.strip() else ""
 
 
+def show_docs():
+    """Show documentation in the browser."""
+    import subprocess
+    import webbrowser
+    from functools import partial
+
+    # Build command path from sys.argv
+    cmd_parts = ["fw-beta"]
+    for arg in sys.argv[1:]:
+        if arg.startswith("-"):
+            break  # Stop at first flag
+        cmd_parts.append(arg)
+
+    docs_url = "https://flywheel-io.gitlab.io/tools/app/cli"
+    url = f"{docs_url}/{'/'.join(cmd_parts)}"
+    rprint(f"Opening docs in your browser: {url}")
+
+    # Hide browser logs in the terminal
+    popen, devnull = subprocess.Popen, subprocess.DEVNULL
+    subprocess.Popen = partial(popen, stdout=devnull, stderr=devnull)
+    webbrowser.open(url)
+
+
 under_re = re.compile(r"(\W)_([^_]+)_(\W)")
 under_repl = r"\1" + underline(r"\2") + r"  \3"
 
@@ -478,6 +493,19 @@ def boolean_flag(
         },
     ]
 
+
+DOCS_ARG = {
+    "names": ["--docs"],
+    "action": eager_action(show_docs),
+    "nargs": 0,
+    "help": "Show HTML docs for command",
+}
+
+HELP_ARG = {
+    "names": ["-h", "--help"],
+    "action": "help",
+    "help": "Show this help message and exit",
+}
 
 OUTPUT_ARG = {
     "names": ["-o", "--output"],

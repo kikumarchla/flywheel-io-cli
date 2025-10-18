@@ -26,7 +26,7 @@ from .commands.login import login_command, logout_command
 from .commands.ls import ls_command
 from .commands.update import update_command
 from .exceptions import Abort, Error, Exit
-from .parser import CLI, eager_action
+from .parser import CLI, DOCS_ARG, HELP_ARG, add_argument, eager_action
 from .styles import cyan, red, yellow
 
 log = logging.getLogger(__name__)
@@ -190,42 +190,13 @@ def create_parser():
 def main():  # noqa: PLR0912, PLR0915
     """Main entry point."""
     try:
-        if "--completion" in sys.argv:  # pragma: no cover
-            show_completion()
-            sys.exit(0)
-
-        if "--docs" in sys.argv:
-            import subprocess
-            import webbrowser
-            from functools import partial
-
-            # Build command path from sys.argv
-            cmd_parts = ["fw-beta"]
-            for arg in sys.argv[1:]:
-                if arg.startswith("-"):
-                    break  # Stop at first flag
-                cmd_parts.append(arg)
-
-            docs_url = "https://flywheel-io.gitlab.io/tools/app/cli"
-            url = f"{docs_url}/{'/'.join(cmd_parts)}"
-            rprint(f"Opening docs in your browser: {url}")
-
-            # Hide browser logs in the terminal
-            popen, devnull = subprocess.Popen, subprocess.DEVNULL
-            subprocess.Popen = partial(popen, stdout=devnull, stderr=devnull)
-            webbrowser.open(url)
-            sys.exit(0)
-
         parser = create_parser()
         args = parser.parse_args()
-
         setup_global_state(args)
-
         if hasattr(args, "func"):
             args.func(args)
         else:  # pragma: no cover
             parser.print_help()
-
     except KeyboardInterrupt:
         sys.exit(130)  # pragma: no cover
     except Exception as exc:
@@ -239,10 +210,8 @@ def main():  # noqa: PLR0912, PLR0915
 
         if isinstance(exc, Exit):
             sys.exit(exc.exit_code)
-
         if isinstance(exc, Abort):  # pragma: no cover
             sys.exit(1)
-
         if isinstance(
             exc,
             (ClientError, ConnectError, ServerError, TimeoutException, ValidationError),
@@ -252,7 +221,6 @@ def main():  # noqa: PLR0912, PLR0915
             log.error(msg)
             sys.stderr.write(f"Error: {msg}\n")
             sys.exit(1)
-
         if isinstance(exc, Error):
             sys.stderr.write(f"Error: {exc}\n")
             sys.exit(exc.exit_code)
@@ -317,7 +285,7 @@ def add_global_arguments(parser):
     )
     parser.add_argument(
         "--completion",
-        action="store_true",
+        action=eager_action(show_completion),
         help="Show shell completion and exit",
     )
     parser.add_argument(
@@ -327,17 +295,8 @@ def add_global_arguments(parser):
         action=eager_action(collect_logs),
         help="Collect logs to a tarball to help diagnose issues [default: pwd]",
     )
-    parser.add_argument(
-        "--docs",
-        action="store_true",
-        help="Show HTML docs for command",
-    )
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="help",
-        help="show this help message and exit",
-    )
+    add_argument(parser, DOCS_ARG)
+    add_argument(parser, HELP_ARG)
 
 
 if __name__ == "__main__":
