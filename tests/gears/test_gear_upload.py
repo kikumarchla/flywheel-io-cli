@@ -10,7 +10,7 @@ DOCKER_AUTH = {"username": "test", "password": "test"}
 @pytest.fixture
 def setup_gear_upload(tmp_path, mocker):
     shutil.copy(assets / "dcm2niix.json", tmp_path / "manifest.json")
-    r_mock = mocker.patch("fw_cli.commands.gear.upload.get_container_client")
+    r_mock = mocker.patch("fw_cli.gear.upload.get_container_client")
     return (
         tmp_path,
         r_mock,
@@ -44,16 +44,30 @@ def test_gear_upload(cli, api, setup_gear_upload, category, input_):
 
 
 def test_gear_upload_invalid_category(cli, tmp_path, mocker):
-    m_patch = mocker.patch("fw_cli.commands.gear.upload.validate_manifest")
-    m_patch.return_value.get_value.return_value = "test"
-    res = cli.run(f"gear upload {tmp_path}", input="test")
-    assert res.exit_code == 1
-    assert "Gear category test not allowed." in res.stderr
+    # Mock the Prompt.ask to return a valid category after invalid input
+    # Rich's Prompt.ask with choices will keep prompting until valid input
+    m_prompt = mocker.patch("fw_cli.gear.upload.Prompt.ask")
+    m_prompt.return_value = "utility"  # Return valid category
+
+    m_patch = mocker.patch("fw_cli.gear.upload.validate_manifest")
+    m_patch.return_value.get_value.return_value = (
+        "test"  # Invalid category from manifest
+    )
+    m_patch.return_value.manifest.to_dict.return_value = {}
+    m_patch.return_value.get_docker_image_name_tag.return_value = "test:latest"
+
+    mocker.patch("fw_cli.gear.upload.get_container_client")
+    mocker.patch("fw_cli.gear.upload.upload_gear")
+
+    res = cli.run(f"gear upload {tmp_path}")
+    assert res.exit_code == 0
+    # Verify that Prompt.ask was called due to invalid category
+    m_prompt.assert_called_once()
 
 
 def test_gear_upload_cant_find_image_in_manifest(cli, tmp_path, mocker):
     shutil.copy(assets / "dcm2niix.json", tmp_path / "manifest.json")
-    m_patch = mocker.patch("fw_cli.commands.gear.upload.validate_manifest")
+    m_patch = mocker.patch("fw_cli.gear.upload.validate_manifest")
     m_patch.return_value.get_value.return_value = "utility"
     m_patch.return_value.get_docker_image_name_tag.return_value = None
     res = cli.run(f"gear upload {tmp_path}")
