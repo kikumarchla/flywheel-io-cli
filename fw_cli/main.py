@@ -286,6 +286,7 @@ def add_global_arguments(parser):
     parser.add_argument(
         "--completion",
         action=eager_action(show_completion),
+        nargs=0,
         help="Show shell completion and exit",
     )
     parser.add_argument(
