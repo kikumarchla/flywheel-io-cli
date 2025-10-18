@@ -2,10 +2,7 @@
 """Login and logout commands."""
 
 import argparse
-import getpass
-import os
 
-from .. import ENV_PREFIX
 from ..parser import Command
 
 
@@ -16,16 +13,27 @@ def cmd_login(args):
       fw-beta login
       fw-beta login --status
     """
-    from ..core.login import login
+    from ..core.login import login, show_list, show_status
 
-    # todo call login
+    # Handle --status flag
+    if args.status:
+        show_status()
+        return
+
+    # Handle --list flag
+    if args.list:
+        show_list()
+        return
+
+    # Perform login
+    login(api_key=args.api_key)
 
 
 def cmd_logout(args):
     """Log out and remove profile credentials."""
     from ..core.login import logout
 
-    # todo call logout
+    logout(all_=args.all)
 
 
 login_command = Command(
