@@ -246,7 +246,7 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             xfer_v = fw.get("/xfer/version")
         except Exception as exc:
             log.warning(exc)
-        if xfer_v and (compat_vers := xfer_v.get("compat_cli_version")):
+        if xfer_v and (compat_vers := xfer_v.get("compat_cli_versions")):
             release_minor = minor(xfer_v.get("version"))
         # backwards compat: support pre-20.3 (ie. no /xfer/version)
         else:
