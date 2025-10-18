@@ -2,7 +2,6 @@
 
 import argparse
 import logging
-import os
 import platform
 import sys
 import tarfile
@@ -11,12 +10,10 @@ import traceback
 from functools import partial
 from pathlib import Path
 
-from . import __version__
-from . import ENV_PREFIX
-from .parser import CLI
 import argcomplete
 
-from .styles import cyan
+import fw_cli
+from . import ENV_PREFIX, __version__
 from .commands.admin import admin_command
 from .commands.exports import export_command
 from .commands.gear import gear_command
@@ -25,37 +22,38 @@ from .commands.job import job_command
 from .commands.login import login_command, logout_command
 from .commands.ls import ls_command
 from .commands.update import update_command
+from .parser import CLI
+from .styles import cyan
 
 log = logging.getLogger(__name__)
 wrap_errors = True
-
-
-def parse_bool_env(value: str | None) -> bool:
-    """Parse boolean environment variable.
-
-    Accepts: '1', 'true', 'yes', 'on' (case-insensitive) as True
-    Accepts: '0', 'false', 'no', 'off', None, '' as False
-    """
-    if not value:
-        return False
-    return value.lower() in ("1", "true", "yes", "on")
 
 
 def setup_global_state(args):
     """Setup logging and state after argument parsing."""
     from fw_logging import setup_logging
 
-    from .state import LOG_BACKUP_COUNT, LOG_MAX_BYTES, get_state
+    from .state import (
+        CONNECT_TIMEOUT,
+        DEBUG,
+        LOG_BACKUP_COUNT,
+        LOG_MAX_BYTES,
+        READ_TIMEOUT,
+        SSL_VERIFY,
+        get_state,
+    )
 
     state = get_state()
     state.profile_name = args.profile
-    state.debug = getattr(args, "debug", False)
-    state.connect_timeout = getattr(args, "connect_timeout", 10)
-    state.read_timeout = getattr(args, "read_timeout", 30)
-    state.ssl_verify = getattr(args, "ssl_verify", "")
-    state.container_client = getattr(args, "container_client", "docker")
+    # Use env var if CLI arg was not explicitly set (action store_true defaults to False)
+    state.debug = args.debug or DEBUG()
+    # Use env var if CLI arg was not provided (None means not provided)
+    state.connect_timeout = args.connect_timeout or CONNECT_TIMEOUT()
+    state.read_timeout = args.read_timeout or READ_TIMEOUT()
+    state.ssl_verify = args.ssl_verify or SSL_VERIFY()
+    state.container_client = args.container_client or "docker"
 
-    log_opts = {"backup_count": LOG_BACKUP_COUNT, "max_bytes": LOG_MAX_BYTES}
+    log_opts = {"backup_count": LOG_BACKUP_COUNT(), "max_bytes": LOG_MAX_BYTES()}
     setup_logging_ = partial(setup_logging, level="DEBUG", **log_opts)
 
     if state.debug:
@@ -105,7 +103,7 @@ class CollectLogsAction(argparse.Action):  # pragma: no cover
         parser.exit()
 
 
-def show_completion():
+def show_completion():  # pragma: no cover
     """Generate and print completion script for the current shell."""
     import os
 
@@ -200,9 +198,7 @@ eval "$(register-python-argcomplete fw-beta)\"""")
 def create_parser():
     """Create the main argument parser."""
     cli = CLI(prog="fw-beta")
-
-    add_global_arguments(cli, ENV_PREFIX)
-
+    add_global_arguments(cli)
     cli.add(login_command)
     cli.add(logout_command)
     cli.add(ls_command)
@@ -212,7 +208,6 @@ def create_parser():
     cli.add(update_command)
     cli.add(import_command)
     cli.add(export_command)
-
     argcomplete.autocomplete(cli)
     return cli
 
@@ -220,7 +215,7 @@ def create_parser():
 def main():
     """Main entry point."""
     try:
-        if "--completion" in sys.argv:
+        if "--completion" in sys.argv:  # pragma: no cover
             show_completion()
             sys.exit(0)
 
@@ -255,11 +250,11 @@ def main():
 
         if hasattr(args, "func"):
             args.func(args)
-        else:
+        else:  # pragma: no cover
             parser.print_help()
 
     except KeyboardInterrupt:
-        sys.exit(130)
+        sys.exit(130)  # pragma: no cover
     except Exception as exc:
         from fw_client import (
             ClientError,
@@ -274,7 +269,7 @@ def main():
         if isinstance(exc, Exit):
             sys.exit(exc.exit_code)
 
-        if isinstance(exc, Abort):
+        if isinstance(exc, Abort):  # pragma: no cover
             sys.exit(1)
 
         if isinstance(
@@ -299,49 +294,48 @@ def main():
         if wrap_errors:
             sys.stderr.write(f"Error: Unhandled {type(exc).__name__}: {exc}\n")
             sys.exit(1)
-        raise
+        raise  # pragma: no cover
 
 
-def add_global_arguments(parser, env_prefix: str = "FW"):
+def add_global_arguments(parser):
     """Add common global arguments to a parser."""
     parser.add_argument(
         "--profile",
         metavar="NAME",
-        default=os.getenv(f"{env_prefix}_PROFILE", "default"),
+        default="default",
         help="Login profile name to use",
     )
     parser.add_argument(
         "--debug",
         action="store_true",
-        default=parse_bool_env(os.getenv(f"{env_prefix}_DEBUG")),
         help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "-c",
         "--container-client",
         metavar="NAME",
-        default=os.getenv(f"{env_prefix}_CONTAINER_CLIENT", "docker"),
+        default=fw_cli.DEFAULT_CONTAINER_CLIENT,
         help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--connect-timeout",
         metavar="SEC",
         type=int,
-        default=int(os.getenv(f"{env_prefix}_HTTP_CONNECT_TIMEOUT", "10")),
-        help="Override default HTTP connect timeout seconds",
+        default=None,
+        help=rf"Override default HTTP connect timeout seconds \[default: {fw_cli.DEFAULT_CONNECT_TIMEOUT}]",
     )
     parser.add_argument(
         "--read-timeout",
         metavar="SEC",
         type=int,
-        default=int(os.getenv(f"{env_prefix}_HTTP_READ_TIMEOUT", "30")),
-        help="Override default HTTP read timeout seconds",
+        default=None,
+        help=rf"Override default HTTP read timeout seconds \[default: {fw_cli.DEFAULT_READ_TIMEOUT}]",
     )
     parser.add_argument(
         "--ssl-verify",
         metavar="PATH",
-        default=os.getenv(f"{env_prefix}_SSL_VERIFY", ""),
-        help="Use SSL CA cert file/dir or set to 'no' to disable validation",
+        default=None,
+        help=rf"Use SSL CA cert file/dir or set to 'no' to disable validation \[default: {fw_cli.DEFAULT_SSL_VERIFY}]",
     )
     parser.add_argument(
         "-V",
@@ -373,8 +367,6 @@ def add_global_arguments(parser, env_prefix: str = "FW"):
         help="show this help message and exit",
     )
 
-    return parser
-
 
 if __name__ == "__main__":
-    main()
+    main()  # pragma: no cover

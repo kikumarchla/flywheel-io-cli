@@ -37,14 +37,12 @@ from rich.table import Column, Table
 from rich.text import Text
 from rich.tree import Tree
 
-from .. import state
+from .. import state, utils
 from .. import styles as s
 from ..exceptions import Error
 from ..state import get_state
-from .. import utils
 from . import schedules, storages
 from .utils import (
-    ReportFormat,
     StorageOverride,
     format_exc,
     get_default_label,
@@ -58,6 +56,52 @@ log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 DONE = object()
+
+
+def resume_local_import(import_id: str, output, tree: bool = False):
+    """Resume a local import upload."""
+    from pathlib import Path
+
+    imp = get_import(import_id, join=["storage", "blob_session"])
+    err_prefix = "Cannot use --resume-local: import"
+
+    if is_final(imp):
+        raise Error(f"{err_prefix} already terminated ({get_status(imp)})")
+    if not (blob_session := imp.get("blob_session")):
+        raise Error(
+            f"{err_prefix} storage is not local ({imp.get('storage', {}).get('url', 'unknown')})"
+        )
+    if not (local_path := blob_session.get("local_path")):
+        raise Error(
+            f"{err_prefix} storage is not local ({imp.get('storage', {}).get('url', 'unknown')})"
+        )
+
+    # Check if the import belongs to the current user
+    if blob_session.get("origin", {}).get("id") != get_state().profile.id:
+        raise Error(f"{err_prefix} belongs to a different user")
+
+    src_dir = Path(local_path).expanduser().resolve()
+    if not src_dir.is_dir():
+        raise Error(f"{err_prefix} local path is not a directory ({src_dir})")
+
+    uploader = LocalFileUploader(imp, blob_session, src_dir)
+    uploader.start()
+
+    try:
+        get_(
+            import_id=imp["_id"],
+            tree=tree,
+            wait=True,
+            fail=True,
+            output=output,
+            local_uploader=uploader,
+        )
+    finally:
+        if uploader:
+            uploader.stop()
+            uploader.join()
+
+
 TEN_MB = 10 << 20
 
 # TODO keep in sync w/ xfer backend - consider exposing over the api
@@ -135,24 +179,6 @@ class UIDScope(enum.StrEnum):
     group = enum.auto()
     project = enum.auto()
     none = enum.auto()
-
-
-def validate_limit(value: int | None) -> int | None:
-    """Validate limit is a positive integer."""
-    if value is not None and value <= 0:
-        raise Error(
-            "Invalid value for '--limit': Positive integer expected", exit_code=2
-        )
-    return value
-
-
-def validate_fail_fast(value: str | None) -> str | None:
-    """Validate fail-fast format."""
-    if value is not None and not re.match(r"^(0|[1-9][0-9]*)%?$", value):
-        raise Error(
-            "Invalid value for '--fail-fast': Invalid number/percent", exit_code=2
-        )
-    return value
 
 
 def test(  # noqa: PLR0912, PLR0913, PLR0915
@@ -314,10 +340,6 @@ def run(  # noqa: PLR0913
         --exclude 'path=~.DS_Store' \
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
     """
-    # Validate parameters
-    limit = validate_limit(limit)
-    fail_fast = validate_fail_fast(fail_fast)
-
     # Handle None defaults for lists
     include = include or []
     exclude = exclude or []
@@ -465,7 +487,7 @@ def get_(  # noqa: PLR0913
         utils.autopager(utils.format_yaml(imp))
     else:
         utils.autopager(utils.format_json(imp))
-    if fail and imp.status2 == "failed":
+    if fail and imp.status2 == "failed":  # pragma: no cover
         raise Error("Import failed")
 
 
@@ -572,10 +594,6 @@ def create_schedule(  # noqa: PLR0913
     output: str = "text",
 ) -> None:
     """Create import schedule."""
-    # Validate parameters
-    limit = validate_limit(limit)
-    fail_fast = validate_fail_fast(fail_fast)
-
     # Handle None defaults for lists
     include = include or []
     exclude = exclude or []
@@ -816,7 +834,7 @@ def show_import_progress(  # noqa: PLR0915
     with Live(group, refresh_per_second=10, console=console) as live:
         try:
             while wait and not is_final(progress):
-                time.sleep(state.LIVE_REFRESH_INTERVAL)
+                time.sleep(state.LIVE_REFRESH_INTERVAL())
                 progress = next(progress_stream)
                 live.update(Group(*render(progress)), refresh=True)
                 if local_uploader:
@@ -829,7 +847,7 @@ def show_import_progress(  # noqa: PLR0915
                 upload_interrupt = "Received CTRL+C" if is_ctrl_c else format_exc(exc)
                 get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
                 while not is_final(progress):  # pragma: no cover
-                    time.sleep(state.LIVE_REFRESH_INTERVAL)
+                    time.sleep(state.LIVE_REFRESH_INTERVAL())
                     progress = next(progress_stream)
                     live.update(Group(*render(progress)), refresh=True)
             raise
@@ -1229,7 +1247,7 @@ class LocalFileUploader(Thread):
         """Upload files from the queue."""
         tasks = []
         try:
-            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_UPLOADS)
+            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_UPLOADS())
 
             while (file := await self.queue.get()) is not DONE:
                 await files_semaphore.acquire()
@@ -1260,7 +1278,7 @@ class LocalFileUploader(Thread):
         params = {"multipart": is_multipart}
         blob = await fw.apost("/xfer/blobs", json=payload, params=params)
         file_path = self.source_dir / file.path
-        chunk_semaphore = asyncio.Semaphore(state.CONCURRENT_CHUNK_UPLOADS)
+        chunk_semaphore = asyncio.Semaphore(state.CONCURRENT_CHUNK_UPLOADS())
         chunk_tasks = []
         chunk_index, parts = 0, None
 

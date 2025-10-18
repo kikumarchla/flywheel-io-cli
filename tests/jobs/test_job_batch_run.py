@@ -5,8 +5,8 @@ from fw_client import FWClient
 from fw_gear.config import Config
 from fw_utils import AttrDict
 
-from fw_cli.job.batch.batch_run import get_target_list
 from fw_cli.exceptions import Error
+from fw_cli.job.batch.batch_run import get_target_list
 
 EXAMPLE_GEAR = {
     "gear": {
@@ -225,7 +225,7 @@ def test_no_modify_gear_config(mocks, api, cli, mocker, populate_config):
 
 def test_missing_argument(cli):
     result = cli.run("job batch run gear_name 1.0.0 -y")
-    assert "Missing argument 'CONTAINERS...'" in result.stderr
+    assert "Missing argument 'CONTAINER...'" in result.stderr
     assert result.exit_code != 0
 
 

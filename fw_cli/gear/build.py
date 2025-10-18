@@ -11,7 +11,6 @@ from rich import print as rprint
 
 from ..containers import get_container_client
 from ..exceptions import Error, Exit
-
 from ..styles import green, red, yellow
 from .utils import extract_and_remove_param, param_in_list, validate_manifest
 
@@ -29,8 +28,7 @@ def gear_build(  # noqa: PLR0913
     pass_thru: list[str] | None,
 ) -> None:
     """Build a gear container in the specified directory."""
-    if pass_thru is None:
-        pass_thru = []
+    pass_thru = pass_thru or []
     # Validate args
     image_tag, mount_dir, manifest = validate_args(directory)
     image_tag = (

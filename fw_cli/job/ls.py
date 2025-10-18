@@ -10,9 +10,9 @@ from rich.console import Console
 from rich.table import Column, Table
 
 from .. import styles as s
+from .. import utils
 from ..exceptions import Error
 from ..state import get_state
-from .. import utils
 
 
 def render_state(state: str) -> str:  # pragma: no cover

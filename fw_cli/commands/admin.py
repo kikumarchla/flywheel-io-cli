@@ -1,5 +1,7 @@
 """Manage site configuration and resources."""
 
+from fw_cli.commands.utils import after_id_arg, filter_arg, limit_arg, sort_arg
+
 from ..parser import OUTPUT_ARG, Command, boolean_flag
 
 
@@ -26,9 +28,9 @@ def cmd_storage_create(args):
     GOOGLE_APPLICATION_CREDENTIALS  (may be a filepath)
     AZURE_ACCESS_KEY
     """
-    from ..xfer.storages import storage_create
+    from ..xfer.storages import create
 
-    storage_create(
+    create(
         url=args.url,
         provider=args.provider,
         label=args.label,
@@ -47,9 +49,9 @@ def cmd_storage_list(args):
     Examples:
     fw-beta admin storages list --filter status_check=success
     """
-    from ..xfer.storages import storage_list
+    from ..xfer.storages import list_
 
-    storage_list(
+    list_(
         filters=args.filters,
         sort=args.sort,
         after_id=args.after_id,
@@ -64,9 +66,9 @@ def cmd_storage_get(args):
     Examples:
     fw-beta admin storage get <STORAGE>.
     """
-    from ..xfer.storages import storage_get
+    from ..xfer.storages import get
 
-    storage_get(
+    get(
         storage_id=args.storage_id,
         output=args.output,
     )
@@ -80,9 +82,9 @@ def cmd_storage_update(args):
     fw-beta admin storage update <STORAGE> --config access_key=newkey
     fw-beta admin storage update <STORAGE> --mode import --scan
     """
-    from ..xfer.storages import storage_update
+    from ..xfer.storages import update
 
-    storage_update(
+    update(
         storage_id=args.storage_id,
         label=args.label,
         config_updates=args.config,
@@ -98,9 +100,9 @@ def cmd_storage_delete(args):
     Examples:
     fw-beta admin storage delete <STORAGE>
     """
-    from ..xfer.storages import storage_delete
+    from ..xfer.storages import delete
 
-    storage_delete(storage_id=args.storage_id)
+    delete(storage_id=args.storage_id)
 
 
 storage_command = Command(
@@ -163,31 +165,10 @@ storage_command.add(
     "list",
     func=cmd_storage_list,
     arguments=[
-        {
-            "names": ["--filter"],
-            "action": "append",
-            "dest": "filters",
-            "metavar": "EXPR",
-            "help": "Filter storages using expressions",
-        },
-        {
-            "names": ["--sort"],
-            "metavar": "FIELD",
-            "help": "Sort results by the given field[:order]",
-        },
-        {
-            "names": ["--after-id"],
-            "dest": "after_id",
-            "metavar": "ID",
-            "help": "Page token to show results after",
-        },
-        {
-            "names": ["--limit"],
-            "type": int,
-            "default": 25,
-            "metavar": "INT",
-            "help": "Page limit",
-        },
+        filter_arg(),
+        sort_arg(),
+        after_id_arg(),
+        limit_arg(),
         OUTPUT_ARG,
     ],
 )

@@ -12,13 +12,14 @@ import pytest
 import rich
 import yaml
 
+import fw_cli.main
 import fw_cli.state
 from fw_cli.state import get_fw_client, get_state
 
 pytest_plugins = "fw_http_testserver"
 assets = Path(__file__).parent / "assets"
 # patch retry total to avoid hanging tests
-fw_cli.state.RETRY_TOTAL = 0
+fw_cli.state.RETRY_TOTAL = lambda: 0
 
 
 def pytest_addoption(parser):
@@ -41,8 +42,8 @@ def no_wrap(mocker):
 
 @pytest.fixture
 def cli(app_dir, env, mocker):
-    mocker.patch("fw_cli.state.LIVE_REFRESH_INTERVAL", 0.1)
-    mocker.patch("fw_cli.state.DISABLE_COMPATIBILITY_CHECK", True)
+    mocker.patch("fw_cli.state.LIVE_REFRESH_INTERVAL", lambda: 0.1)
+    mocker.patch("fw_cli.state.DISABLE_COMPATIBILITY_CHECK", lambda: True)
     return FWRunner()
 
 
@@ -169,9 +170,6 @@ class FWRunner:
             sys.stdin = stdin_capture
             sys.argv = ["fw-beta"] + args
             rich.reconfigure(highlighter=None, soft_wrap=True)
-            # Import fw_cli.main AFTER redirecting stdout/stderr
-            import fw_cli.main
-
             fw_cli.main.main()
 
         except SystemExit as e:

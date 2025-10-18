@@ -7,11 +7,11 @@ from fw_gear.config import Config
 from fw_gear.manifest import Manifest
 from rich.prompt import Confirm, Prompt
 
-from ..utils import split_path
 from ..exceptions import Error
 from ..gear.utils import (
     get_gears_by_name_or_label,
 )
+from ..utils import split_path
 
 
 def populate_config(manifest: Manifest, modify: bool, yes: bool) -> Config:

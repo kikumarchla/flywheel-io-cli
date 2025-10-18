@@ -3,6 +3,7 @@ from fw_client import FWClient
 from fw_gear.config import Config
 from fw_utils import AttrDict
 
+from fw_cli.exceptions import Error
 from fw_cli.job.run import (
     build_destination,
     get_input_file,
@@ -10,7 +11,6 @@ from fw_cli.job.run import (
     resolve_destination,
     to_uid,
 )
-from fw_cli.exceptions import Error
 
 EXAMPLE_GEAR = {
     "gear": {

@@ -15,13 +15,13 @@ from rich.progress import Progress, TaskID
 
 from ..containers import get_container_client
 from ..exceptions import Error
-from ..state import get_state
-from ..styles import yellow
 from ..gear.utils import (
     attempt_to_correct_manifest,
     default_progress_bar,
     download_gear,
 )
+from ..state import get_state
+from ..styles import yellow
 
 log = logging.getLogger(__name__)
 

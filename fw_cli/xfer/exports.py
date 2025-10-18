@@ -5,7 +5,6 @@ import enum
 import gzip
 import logging
 import math
-import re
 import time
 import typing as t
 from copy import deepcopy
@@ -19,7 +18,7 @@ from threading import Thread
 import aiofiles
 import yaml
 from fw_client import ClientError, NotFound
-from fw_meta.exports import ExportLevel, ExportRule
+from fw_meta.exports import ExportRule
 from fw_storage.config import ConfigOverride as StorageConfigOverride
 from fw_utils import AttrDict, get_datetime, hrsize, hrtime
 from fw_utils import quantify as q
@@ -31,14 +30,12 @@ from rich.spinner import Spinner
 from rich.table import Column, Table
 from rich.text import Text
 
-from .. import state
+from .. import state, utils
 from .. import styles as s
 from ..exceptions import Error
 from ..state import get_state
-from .. import utils
 from . import schedules, storages
 from .utils import (
-    ReportFormat,
     StorageOverride,
     format_exc,
     get_default_label,
@@ -53,13 +50,40 @@ log = logging.getLogger(__name__)
 DONE = object()
 
 
-def validate_fail_fast(value: str | None) -> str | None:
-    """Validate fail-fast format."""
-    if value is not None and not re.match(r"^(0|[1-9][0-9]*)%?$", value):
+def resume_local_export(export_id: str, output):
+    """Resume a local export download."""
+    exp = get_export(export_id, join=["storage", "blob_session"])
+    err_prefix = "Cannot use --resume-local: export"
+
+    if not (blob_session := exp.get("blob_session")):
         raise Error(
-            "Invalid value for '--fail-fast': Invalid number/percent", exit_code=2
+            f"{err_prefix} storage is not local ({exp.get('storage', {}).get('url', 'unknown')})"
         )
-    return value
+    if not (local_path := blob_session.get("local_path")):
+        raise Error(
+            f"{err_prefix} storage is not local ({exp.get('storage', {}).get('url', 'unknown')})"
+        )
+
+    dst_dir = Path(local_path).expanduser().resolve()
+    if not dst_dir.is_dir():
+        raise Error(f"{err_prefix} local path is not a directory ({dst_dir})")
+
+    downloader = LocalFileDownloader(blob_session, dst_dir)
+    downloader.start()
+
+    try:
+        get_(
+            export_id=exp["_id"],
+            wait=True,
+            fail=True,
+            report=None,
+            output=output,
+            downloader=downloader,
+        )
+    finally:
+        if downloader:
+            downloader.stop()
+            downloader.join()
 
 
 class UnzipPath(enum.StrEnum):
@@ -141,10 +165,6 @@ def run(  # noqa: PLR0913
     include = include or []
     exclude = exclude or []
     rules = rules or []
-
-    # Validate fail_fast if provided
-    if fail_fast:
-        validate_fail_fast(fail_fast)
 
     blob_session = dst_dir = None
     if not utils.ID_RE.match(storage):
@@ -254,8 +274,7 @@ def get_(  # noqa: PLR0913
         utils.autopager(utils.format_yaml(exp))
     else:
         utils.autopager(utils.format_json(exp))
-
-    if fail and exp.status2 == "failed":
+    if fail and exp.status2 == "failed":  # pragma: no cover
         raise Error("Export failed", exit_code=1)
 
 
@@ -521,8 +540,8 @@ def get_export(export_id: str, **params) -> AttrDict:
 def show_export_progress(
     export_id: str,
     wait: bool = False,
-    console: Console = None,
-    downloader: "LocalFileDownloader" = None,
+    console: Console | None = None,
+    downloader: "LocalFileDownloader | None" = None,
 ) -> None:
     """Display and or wait progress of an export."""
     exp = get_export(export_id, join=["project", "storage"])
@@ -553,7 +572,7 @@ def show_export_progress(
         try:
             while (wait and not is_final(prg)) or getattr(downloader, "running", False):
                 update()
-                time.sleep(state.LIVE_REFRESH_INTERVAL)
+                time.sleep(state.LIVE_REFRESH_INTERVAL())
             update()
         except Exception as exc:
             if downloader:
@@ -764,7 +783,7 @@ class LocalFileDownloader(Thread):
         # monitor the blob session for new blobs until it's closed
         while (bs := await fw.aget(url)).open:  # pragma: no cover
             if (last_seq_no := bs.get("last_seq_no", 0)) == prev_seq_no:
-                await asyncio.sleep(state.LIVE_REFRESH_INTERVAL)
+                await asyncio.sleep(state.LIVE_REFRESH_INTERVAL())
                 continue
             await iter_blobs(last_seq_no)
             prev_seq_no = last_seq_no
@@ -779,7 +798,7 @@ class LocalFileDownloader(Thread):
         """Download files added to the queue."""
         tasks = []
         try:
-            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_DOWNLOADS)
+            files_semaphore = asyncio.Semaphore(state.CONCURRENT_FILE_DOWNLOADS())
             while self.scanning or not self.queue.empty():
                 await asyncio.gather(*[t for t in tasks if t.done()])
                 try:

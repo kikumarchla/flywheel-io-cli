@@ -10,11 +10,11 @@ from rich import print as rprint
 from rich.prompt import Prompt
 
 from ..exceptions import Error
-from ..state import get_state
 from ..gear.utils import (
     get_container_by_id,
     get_gear_doc_by_id,
 )
+from ..state import get_state
 from .utils import get_gear_id, lookup, populate_config
 
 

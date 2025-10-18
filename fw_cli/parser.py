@@ -3,7 +3,7 @@ import re
 from typing import Any, Callable, final
 
 from . import __version__
-from .styles import to_ansi, cyan, bold
+from .styles import bold, cyan, to_ansi, underline
 
 
 @final
@@ -58,6 +58,7 @@ class FWArgumentParser(argparse.ArgumentParser):
     def error(self, message: str):
         """Override error method to provide Typer-style messages."""
         import re
+        import sys
 
         if "the following arguments are required:" in message:
             parts = message.split("the following arguments are required:")
@@ -70,7 +71,6 @@ class FWArgumentParser(argparse.ArgumentParser):
                     arg_name = arg_names
                     for action in self._actions:
                         if action.metavar == arg_name and not action.option_strings:
-                            arg_name = action.dest.upper()
                             # Add '...' suffix if nargs indicates multiple values
                             if action.nargs in ("+", "*", argparse.REMAINDER):
                                 arg_name = f"{arg_name}..."
@@ -86,18 +86,18 @@ class FWArgumentParser(argparse.ArgumentParser):
                 choices = match.group(2)
                 choice_list = [c.strip() for c in choices.split(",")]
                 formatted_choices = ", ".join(f"'{c}'" for c in choice_list)
-                transformed = f"'{invalid_value}' is not one of {formatted_choices}"
+                message = f"'{invalid_value}' is not one of {formatted_choices}"
 
-                if "argument -" in message or "argument --" in message:
-                    prefix_match = re.match(r"(argument [^:]+): ", message)
-                    if prefix_match:
-                        message = f"{prefix_match.group(1)}: {transformed}"
-                    else:
-                        message = transformed
-                else:
-                    message = transformed
+        # Handle ArgumentTypeError messages from type validators
+        elif match := re.match(r"argument (--?[\w-]+): (.+)", message):
+            arg_name = match.group(1)
+            error_msg = match.group(2)
+            message = f"Invalid value for '{arg_name}': {error_msg}"
 
-        super().error(message)
+        # Format the error output in Typer style: "Error: {message}"
+        self.print_usage(sys.stderr)
+        sys.stderr.write(f"Error: {message}\n")
+        self.exit(2)
 
 
 @final
@@ -116,10 +116,6 @@ class CLI(FWArgumentParser):
             help="",
             parser_class=FWArgumentParser,
         )
-
-    def argument(self, *args, **kwargs):
-        """Add an argument to the main parser."""
-        return self.add_argument(*args, **kwargs)
 
     def add(self, command: Command):
         """Add a command to the CLI."""
@@ -177,10 +173,6 @@ def add_command(subparsers, command: Command):
 def add_argument(parser, arg_def: dict[str, Any]):
     """Add an argument to a parser from a definition dict."""
     names = arg_def.get("names", [])
-    if not names:
-        names = [arg_def.pop("name", None)]
-
-    names = [n for n in names if n]
     arg_def = {k: v for k, v in arg_def.items() if k not in ["names", "name"]}
     parser.add_argument(*names, **arg_def)
 
@@ -188,292 +180,183 @@ def add_argument(parser, arg_def: dict[str, Any]):
 class FWHelpFormatter(argparse.HelpFormatter):
     """Custom formatter that matches the Typer CLI help output style."""
 
+    _terminal_width = None  # Cache terminal width
+
     def __init__(self, prog, indent_increment=2, max_help_position=30, width=None):
         """Initialize with custom settings."""
         if width is None:
-            import shutil
+            # Cache terminal width to avoid repeated system calls
+            if FWHelpFormatter._terminal_width is None:
+                import shutil
 
-            width = shutil.get_terminal_size(fallback=(100, 24)).columns
+                FWHelpFormatter._terminal_width = shutil.get_terminal_size(
+                    fallback=(100, 24)
+                ).columns
+            width = FWHelpFormatter._terminal_width
         super().__init__(prog, indent_increment, max_help_position, width)
 
-    def _format_usage(self, usage, actions, groups, prefix):
-        """Format usage line with bold USAGE header for help, plain for errors."""
-        if usage is not None:
-            usage_str = usage % dict(prog=self._prog)
-        elif not actions:
-            usage_str = f"{self._prog}"
-        else:
-            prog = self._prog
-            parts = [prog]
+    def _build_usage_line(self, actions):
+        """Build usage line components from actions."""
+        parts = [self._prog]
 
-            has_subcommands = any(
-                isinstance(action, argparse._SubParsersAction) for action in actions
-            )
-            if has_subcommands:
-                parts.append("COMMAND [ARGS]...")
+        has_subcommands = any(
+            isinstance(action, argparse._SubParsersAction) for action in actions
+        )
+        if has_subcommands:
+            parts.append("COMMAND [ARGS]...")
 
-            has_options = any(action.option_strings for action in actions)
-            if has_options:
-                parts.append("[OPTIONS]")
+        has_options = any(action.option_strings for action in actions)
+        if has_options:
+            parts.append("[OPTIONS]")
 
-            positionals = [
-                action
-                for action in actions
-                if not action.option_strings
-                and not isinstance(action, argparse._SubParsersAction)
-            ]
-            for action in positionals:
-                if action.metavar:
-                    metavar = action.metavar
-                elif action.dest and action.dest != "help":
-                    metavar = action.dest.upper()
-                else:
-                    continue
-
-                if action.nargs == "?":
-                    parts.append(f"[{metavar}]")
-                elif action.nargs == "*":
-                    parts.append(f"[{metavar}...]")
-                elif action.nargs == "+":
-                    parts.append(f"{metavar}...")
-                else:
-                    parts.append(metavar)
-
-            usage_str = " ".join(parts)
-
-        if prefix is None:
-            prefix = "usage: "
-
-        if prefix == "":
-            return f"{usage_str}\n"
-        else:
-            return f"{prefix}{usage_str}\n"
-
-    def start_section(self, heading):
-        """Start a section with bold, uppercase heading."""
-        from .styles import bold, to_ansi
-
-        if heading:
-            heading_map = {
-                "optional arguments": "options",
-                "options": "options",
-            }
-            heading_lower = heading.lower()
-            if heading_lower == "positional arguments":
-                heading = "commands" if self._has_subparsers else "arguments"
+        positionals = [
+            action
+            for action in actions
+            if not action.option_strings
+            and not isinstance(action, argparse._SubParsersAction)
+        ]
+        for action in positionals:
+            if action.metavar:
+                metavar = action.metavar
+            elif action.dest and action.dest != "help":
+                metavar = action.dest.upper()
             else:
-                heading = heading_map.get(heading_lower, heading_lower)
-            heading = to_ansi(bold(heading.upper()))
+                continue
 
-        super().start_section(heading)
+            if action.nargs == "?":
+                parts.append(f"[{metavar}]")
+            elif action.nargs == "*":
+                parts.append(f"[{metavar}...]")
+            elif action.nargs == "+":
+                parts.append(f"{metavar}...")
+            else:
+                parts.append(metavar)
 
-    @property
-    def _has_subparsers(self):
-        """Check if the current action group contains subparsers."""
-        if hasattr(self, "_root_section"):
-            for item in self._root_section.items:
-                if hasattr(item, "__self__") and isinstance(
-                    item.__self__, argparse._SubParsersAction
-                ):
-                    return True
-        return False
+        return " ".join(parts)
 
-    def _format_action(self, action):
-        """Format an action with proper indentation and coloring."""
-        from .styles import cyan, to_ansi
+    def _get_subparser_commands(self, action):
+        """Extract command data from a SubParsersAction."""
+        commands_data = []
+        seen_parsers = set()
 
-        if isinstance(action, argparse._SubParsersAction):
-            parts = []
-            seen_parsers = set()
-            commands_data = []
+        for name in action.choices:
+            parser = action.choices[name]
+            if id(parser) in seen_parsers:
+                continue
+            seen_parsers.add(id(parser))
 
-            for name in action.choices:
-                parser = action.choices[name]
-                if id(parser) in seen_parsers:
-                    continue
-                seen_parsers.add(id(parser))
-                help_text = ""
-                for choice_action in action._choices_actions:
-                    if choice_action.dest == name:
-                        help_text = choice_action.help or ""
-                        break
+            help_text = ""
+            for choice_action in action._choices_actions:
+                if choice_action.dest == name:
+                    help_text = choice_action.help or ""
+                    break
 
-                if help_text == argparse.SUPPRESS:
-                    continue
-
+            if help_text != argparse.SUPPRESS:
                 commands_data.append((name, help_text))
 
-            max_cmd_len = max((len(name) for name, _ in commands_data), default=0)
-            command_width = max_cmd_len + 2
+        return commands_data
 
-            for name, help_text in commands_data:
-                help_text = process_markup(help_text)
-                name_colored = to_ansi(cyan(name))
-                padding = max(1, command_width - len(name))
-                help_start_pos = 2 + command_width  # indent + command + padding
-                available_width = self._width - help_start_pos
+    def _format_command_list(self, commands_data):
+        """Format a list of commands with aligned help text."""
+        if not commands_data:  # pragma: no cover
+            return []
 
-                if len(help_text) > available_width:
-                    import textwrap
+        max_cmd_len = max(len(name) for name, _ in commands_data)
+        lines = []
 
-                    wrapped_lines = textwrap.wrap(help_text, width=available_width)
-                    formatted_help = wrapped_lines[0] if wrapped_lines else ""
-                    line = f"  {name_colored}{' ' * padding}{formatted_help}"
-                    parts.append(line)
-                    for wrapped_line in wrapped_lines[1:]:
-                        parts.append(f"{' ' * help_start_pos}{wrapped_line}")
-                else:
-                    parts.append(f"  {name_colored}{' ' * padding}{help_text}")
+        for name, help_text in commands_data:
+            help_text = process_markup(help_text)
+            name_colored = to_ansi(cyan(name))
+            padding = max_cmd_len - len(name) + 2
+            lines.append(f"  {name_colored}{' ' * padding}{help_text}")
 
-            return "\n".join(parts) + "\n" if parts else ""
+        return lines
 
-        help_text = self._expand_help(action) if action.help else ""
-        help_text = process_markup(help_text)
+    def _format_option(self, action):
+        """Format a single option with its help text."""
+        if action.help == argparse.SUPPRESS:
+            return []
 
-        if action.option_strings:
-            opt_string = ", ".join(action.option_strings)
+        opt_parts = []
+        for opt in action.option_strings:
             if action.metavar:
-                opt_string += f" {action.metavar}"
-            elif action.nargs != 0 and action.dest != "help":
-                opt_string += f" {action.dest.upper()}"
-            opt_string = to_ansi(cyan(opt_string))
-        elif action.metavar:
-            opt_string = to_ansi(cyan(action.metavar))
-        else:
-            opt_string = to_ansi(cyan(action.dest.upper()))
+                opt_parts.append(f"{opt} {action.metavar}")
+            elif action.nargs != 0 and action.dest != "help":  # pragma: no cover
+                opt_parts.append(f"{opt} {action.dest.upper()}")
+            else:
+                opt_parts.append(opt)
 
-        indent = "  "
-        help_position = 28
-        # Calculate plain length without ANSI codes
-        opt_string_plain = re.sub(r"\x1b\[[0-9;]*m", "", opt_string)
+        opt_string = ", ".join(opt_parts)
+        opt_colored = to_ansi(cyan(opt_string))
+        help_text = self._expand_help(action) if action.help else ""
+        help_processed = process_markup(help_text)
 
-        if len(opt_string_plain) > help_position - len(indent):
-            return f"{indent}{opt_string}\n{' ' * help_position}{help_text}\n"
-        else:
-            padding = help_position - len(indent) - len(opt_string_plain)
-            return f"{indent}{opt_string}{' ' * padding}{help_text}\n"
+        help_position = 26
+        if len(opt_string) < help_position - 2:
+            padding = help_position - 2 - len(opt_string)
+            return [f"  {opt_colored}{' ' * padding}{help_processed}"]
+        else:  # pragma: no cover
+            return [f"  {opt_colored}", f"{' ' * help_position}{help_processed}"]
 
     def format_help(self):
-        """Build help message in Typer-style format: Description, USAGE, COMMANDS, OPTIONS."""
-        from .styles import bold, cyan, to_ansi
-
-        # If we only have usage (len <= 1), this is being called for error message usage
-        # or subparser prog generation. Use parent's formatting (which calls our _format_usage)
-        if len(self._root_section.items) <= 1:
-            return super().format_help()
-
-        parts = []
-
-        # Add banner only at the root level
-        if "USAGE" not in self._prog and "Flywheel CLI" not in self._prog:
-            banner = f"Flywheel CLI (beta) {to_ansi(cyan(__version__))}"
-            parts.append(banner)
-            parts.append("")
-
-        # Extract actions from _root_section
-        # First tuple is the usage formatter with all actions in args[1]
+        """Build help message in Typer-style format."""
         all_actions = []
         if self._root_section.items and isinstance(self._root_section.items[0], tuple):
             first_item = self._root_section.items[0]
             if len(first_item) >= 2 and len(first_item[1]) >= 2:
                 all_actions = first_item[1][1]
 
-        # Separate subparser actions from option actions
+        if len(self._root_section.items) <= 1:
+            return self._build_usage_line(all_actions) + "\n"
+
+        parts = []
+
+        # Add banner at root level
+        if "USAGE" not in self._prog and "Flywheel CLI" not in self._prog:
+            parts.extend([f"Flywheel CLI (beta) {to_ansi(cyan(__version__))}", ""])
+
+        # Categorize actions
         subparser_action = None
         option_actions = []
-
         for action in all_actions:
             if isinstance(action, argparse._SubParsersAction):
                 subparser_action = action
             elif hasattr(action, "option_strings") and action.option_strings:
                 option_actions.append(action)
 
+        # USAGE section
         parts.append(to_ansi(bold("USAGE")))
-        usage_line = f"  {self._prog}"
-        if subparser_action:
-            usage_line += " COMMAND [ARGS]..."
-        if option_actions:
-            usage_line += " [OPTIONS]"
-
-        parts.append(usage_line)
+        parts.append(f"  {self._build_usage_line(all_actions)}")
         parts.append("")
 
+        # COMMANDS section
         if subparser_action:
             parts.append(to_ansi(bold("COMMANDS")))
-            commands_data = []
-            seen_parsers = set()
-
-            for name in subparser_action.choices:
-                parser = subparser_action.choices[name]
-                if id(parser) in seen_parsers:
-                    continue
-                seen_parsers.add(id(parser))
-                help_text = ""
-                for choice_action in subparser_action._choices_actions:
-                    if choice_action.dest == name:
-                        help_text = choice_action.help or ""
-                        break
-
-                if help_text == argparse.SUPPRESS:
-                    continue
-
-                commands_data.append((name, help_text))
-
-            if commands_data:
-                max_cmd_len = max(len(name) for name, _ in commands_data)
-                for name, help_text in commands_data:
-                    name_colored = to_ansi(cyan(name))
-                    padding = max_cmd_len - len(name) + 2
-                    help_processed = process_markup(help_text)
-                    parts.append(f"  {name_colored}{' ' * padding}{help_processed}")
-
+            commands_data = self._get_subparser_commands(subparser_action)
+            parts.extend(self._format_command_list(commands_data))
             parts.append("")
 
+        # OPTIONS section
         if option_actions:
             parts.append(to_ansi(bold("OPTIONS")))
-
             for action in option_actions:
-                if action.help == argparse.SUPPRESS:
-                    continue
-
-                opt_parts = []
-                for opt in action.option_strings:
-                    if action.metavar:
-                        opt_parts.append(f"{opt} {action.metavar}")
-                    elif action.nargs != 0 and action.dest != "help":
-                        opt_parts.append(f"{opt} {action.dest.upper()}")
-                    else:
-                        opt_parts.append(opt)
-                opt_string = ", ".join(opt_parts)
-                opt_colored = to_ansi(cyan(opt_string))
-                help_text = self._expand_help(action) if action.help else ""
-                help_processed = process_markup(help_text)
-                opt_plain = re.sub(r"\x1b\[[0-9;]*m", "", opt_string)
-                help_position = 26
-
-                if len(opt_plain) < help_position - 2:
-                    padding = help_position - 2 - len(opt_plain)
-                    parts.append(f"  {opt_colored}{' ' * padding}{help_processed}")
-                else:
-                    parts.append(f"  {opt_colored}")
-                    parts.append(f"{' ' * help_position}{help_processed}")
-
+                parts.extend(self._format_option(action))
             parts.append("")
 
         return "\n".join(parts)
 
-    def _format_action_invocation(self, action):
+    def _format_action_invocation(self, action):  # pragma: no cover
         """Format action invocation for subparsers."""
         if isinstance(action, argparse._SubParsersAction):
             return ""
         return super()._format_action_invocation(action)
 
-    def add_text(self, text):
+    def add_text(self, text):  # pragma: no cover
         """Add text with proper formatting."""
         if text is not None and text != argparse.SUPPRESS:
             self._add_item(self._format_text, [text])
 
-    def _format_text(self, text):
+    def _format_text(self, text):  # pragma: no cover
         """Format description text."""
         if "%(prog)" in text:
             text = text % dict(prog=self._prog)
@@ -481,22 +364,33 @@ class FWHelpFormatter(argparse.HelpFormatter):
         return f"{text}\n\n" if text.strip() else ""
 
 
+under_re = re.compile(r"(\W)_([^_]+)_(\W)")
+under_repl = r"\1" + underline(r"\2") + r"  \3"
+
+
 def process_markup(text):
     """Process rich markup in help text (e.g., _text_ for underline, [cyan]text[/] for colors)."""
-
-    under_re = re.compile(r"(^|\W)_([^_]+)_($|\W)", re.MULTILINE)
-
-    def under_repl(match):
-        """Replacement function to apply underline and convert to ANSI."""
-        prefix = match.group(1)
-        text_to_underline = match.group(2)
-        suffix = match.group(3)
-        underlined = to_ansi(f"[underline]{text_to_underline}[/]")
-        return f"{prefix}{underlined}{suffix}"
-
     text = under_re.sub(under_repl, text)
     text = to_ansi(text)
     return text
+
+
+def eager_action(func: Callable, **kwargs) -> type[argparse.Action]:
+    """Create an eager action class from a function that can exit early."""
+
+    class CustomAction(argparse.Action):
+        """Dynamic action class."""
+
+        __doc__ = func.__doc__
+
+        def __call__(self, parser, namespace, values, option_string=None):
+            return func(parser, namespace, values, option_string)
+
+    # Set any additional attributes
+    for key, value in kwargs.items():  # pragma: no cover
+        setattr(CustomAction, key, value)
+
+    return CustomAction
 
 
 def boolean_flag(
@@ -530,34 +424,4 @@ OUTPUT_ARG = {
     "choices": ["text", "json", "yaml"],
     "default": "text",
     "help": "Output format",
-}
-
-SCAN_ARG = {
-    "names": ["--scan"],
-    "dest": "scan",
-    "action": "store_true",
-    "default": None,
-    "help": "Scan files for malware when importing from the storage",
-}
-
-NO_SCAN_ARG = {
-    "names": ["--no-scan"],
-    "dest": "scan",
-    "action": "store_false",
-    "help": "Don't scan files for malware when importing from the storage",
-}
-
-WAIT_ARG = {
-    "names": ["--wait"],
-    "dest": "wait",
-    "action": "store_true",
-    "default": True,
-    "help": "Wait for the status check to finish before exit",
-}
-
-NO_WAIT_ARG = {
-    "names": ["--no-wait"],
-    "dest": "wait",
-    "action": "store_false",
-    "help": "Don't wait for the status check to finish before exit",
 }

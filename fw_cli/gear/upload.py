@@ -1,7 +1,6 @@
 """Gear Upload module."""
 
 import logging
-import typing as t
 from pathlib import Path
 from typing import cast
 

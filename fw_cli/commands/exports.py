@@ -1,63 +1,44 @@
 # ruff: noqa: PLC0415
 """Export data from FW to a storage."""
 
-import argparse
 import logging
 
 from .. import styles as s
-from ..parser import OUTPUT_ARG, Command, boolean_flag
+from ..parser import OUTPUT_ARG, Command, boolean_flag, eager_action
+from .utils import (
+    after_id_arg,
+    cron_arg,
+    description_arg,
+    end_arg,
+    exclude_arg,
+    fail_fast_arg,
+    filter_arg,
+    include_arg,
+    label_arg,
+    level_arg,
+    limit_arg,
+    page_limit_arg,
+    project_arg,
+    rules_file_arg,
+    schedule_id_arg,
+    snapshot_arg,
+    start_arg,
+    storage_arg,
+    storage_override_arg,
+)
 
 log = logging.getLogger(__name__)
 
 
-class ResumeLocalExportAction(argparse.Action):
-    """Eager action to handle --resume-local before other argument validation."""
+def handle_resume_local(parser, namespace, values, option_string=None):
+    """Handle --resume-local to resume a previously interrupted local download."""
+    from .. import utils
+    from ..xfer.exports import resume_local_export
 
-    def __call__(self, parser, namespace, values, option_string=None):
-        from pathlib import Path
-        from ..exceptions import Error
-        from ..xfer.exports import get_export, LocalFileDownloader
-        from .. import utils
-
-        export_id = values
-        exp = get_export(export_id, join=["storage", "blob_session"])
-        err_prefix = "Cannot use --resume-local: export"
-
-        if not (blob_session := exp.get("blob_session")):
-            raise Error(
-                f"{err_prefix} storage is not local ({exp.get('storage', {}).get('url', 'unknown')})"
-            )
-        if not (local_path := blob_session.get("local_path")):
-            raise Error(
-                f"{err_prefix} storage is not local ({exp.get('storage', {}).get('url', 'unknown')})"
-            )
-
-        dst_dir = Path(local_path).expanduser().resolve()
-        if not dst_dir.is_dir():
-            raise Error(f"{err_prefix} local path is not a directory ({dst_dir})")
-
-        downloader = LocalFileDownloader(blob_session, dst_dir)
-        downloader.start()
-
-        try:
-            from ..xfer.exports import get_ as get_export_impl
-
-            # Get output format from namespace if already set, otherwise use default
-            output = getattr(namespace, "output", utils.OutputFormat.text)
-            get_export_impl(
-                export_id=exp["_id"],
-                wait=True,
-                fail=True,
-                report=None,
-                output=output,
-                downloader=downloader,
-            )
-        finally:
-            if downloader:
-                downloader.stop()
-                downloader.join()
-
-        parser.exit(0)
+    export_id = values
+    output = getattr(namespace, "output", utils.OutputFormat.text)
+    resume_local_export(export_id, output)
+    parser.exit(0)
 
 
 def cmd_export_run(args):
@@ -254,56 +235,18 @@ export_command.add(
     arguments=[
         {
             "names": ["--resume-local"],
-            "action": ResumeLocalExportAction,
+            "action": eager_action(handle_resume_local),
             "metavar": "EXPORT",
             "help": "Resume a previously interrupted local download",
         },
-        {
-            "names": ["-p", "--project"],
-            "required": True,
-            "metavar": "PRJ",
-            "help": "Flywheel project to export files from",
-        },
-        {
-            "names": ["-s", "--storage"],
-            "required": True,
-            "metavar": "ID",
-            "help": "Destination storage to export files to",
-        },
-        {
-            "names": ["--snapshot"],
-            "metavar": "SNAPSHOT",
-            "help": "Use a specific snapshot instead of creating one",
-        },
-        {
-            "names": ["--label"],
-            "metavar": "TXT",
-            "help": r"Label to assign to the export  [default: generated]",
-        },
-        {
-            "names": ["--description"],
-            "metavar": "TXT",
-            "help": r"Description to assign to the export",
-        },
-        {
-            "names": ["-l", "--level"],
-            "metavar": "LVL",
-            "help": "Flywheel container hierarchy level to export files from",
-        },
-        {
-            "names": ["-i", "--include"],
-            "action": "append",
-            "dest": "include",
-            "metavar": "FILT",
-            "help": rf"Include only files matching filter {s.cyan('FILT')}  \[multi allowed]",
-        },
-        {
-            "names": ["-e", "--exclude"],
-            "action": "append",
-            "dest": "exclude",
-            "metavar": "FILT",
-            "help": rf"Exclude any files matching filter {s.cyan('FILT')}  \[multi allowed]",
-        },
+        project_arg(help_suffix=" to export files from"),
+        storage_arg(help_suffix=" to export files to"),
+        snapshot_arg(),
+        label_arg(),
+        description_arg(),
+        level_arg(help_suffix=" to export files from"),
+        include_arg(help_suffix="  \\[multi allowed]"),
+        exclude_arg(help_suffix="  \\[multi allowed]"),
         {
             "names": ["--path"],
             "metavar": "TPL",
@@ -321,11 +264,7 @@ export_command.add(
         *boolean_flag(
             "metadata", help_on="Export .metadata.json files alongside the data"
         ),
-        {
-            "names": ["--rules-file"],
-            "metavar": "FILE",
-            "help": "Load export rules from a YAML file",
-        },
+        rules_file_arg(operation="export rules"),
         {
             "names": ["-r", "--rule"],
             "action": "append",
@@ -349,27 +288,13 @@ export_command.add(
             "dry_run",
             help_on="Process files without actually transferring them",
         ),
-        {
-            "names": ["--limit"],
-            "type": int,
-            "metavar": "N",
-            "help": f"Process max {s.cyan('N')} files and skip the rest",
-        },
-        {
-            "names": ["--fail-fast"],
-            "metavar": "N[%]",
-            "help": "Stop processing after reaching a failure threshold",
-        },
+        limit_arg(),
+        fail_fast_arg(),
         *boolean_flag(
             "ignore_conflicts",
             help_on="Enable multiple exports on overlapping storages",
         ),
-        {
-            "names": ["--storage-config"],
-            "dest": "storage_override",
-            "metavar": "CFG",
-            "help": r"Override default storage config \[inline YAML]",
-        },
+        storage_override_arg(),
         *boolean_flag(
             "wait",
             default=True,
@@ -405,25 +330,9 @@ export_command.add(
     "list",
     func=cmd_export_list,
     arguments=[
-        {
-            "names": ["--filter"],
-            "action": "append",
-            "dest": "filters",
-            "metavar": "EXPR",
-            "help": "Filter exports using expressions",
-        },
-        {
-            "names": ["--after-id"],
-            "metavar": "ID",
-            "help": "Page token to show results after",
-        },
-        {
-            "names": ["--limit"],
-            "type": int,
-            "default": 25,
-            "metavar": "INT",
-            "help": r"Page limit",
-        },
+        filter_arg(),
+        after_id_arg(),
+        page_limit_arg(),
         *boolean_flag("all", help_on="Display previous runs of scheduled exports"),
         OUTPUT_ARG,
     ],
@@ -477,52 +386,14 @@ schedule_command.add(
     "create",
     func=cmd_export_create_schedule,
     arguments=[
-        {
-            "names": ["-p", "--project"],
-            "required": True,
-            "metavar": "PRJ",
-            "help": "Flywheel project to export files from",
-        },
-        {
-            "names": ["-s", "--storage"],
-            "required": True,
-            "metavar": "ID",
-            "help": "Destination storage to export files to",
-        },
-        {
-            "names": ["--snapshot"],
-            "metavar": "SNAPSHOT",
-            "help": "Use a specific snapshot instead of creating one",
-        },
-        {
-            "names": ["--label"],
-            "metavar": "TXT",
-            "help": r"Label to assign to the export  [default: generated]",
-        },
-        {
-            "names": ["--description"],
-            "metavar": "TXT",
-            "help": r"Description to assign to the export",
-        },
-        {
-            "names": ["-l", "--level"],
-            "metavar": "LVL",
-            "help": "Flywheel container hierarchy level to export files from",
-        },
-        {
-            "names": ["-i", "--include"],
-            "action": "append",
-            "dest": "include",
-            "metavar": "FILT",
-            "help": rf"Include only files matching filter {s.cyan('FILT')}  \[multi allowed]",
-        },
-        {
-            "names": ["-e", "--exclude"],
-            "action": "append",
-            "dest": "exclude",
-            "metavar": "FILT",
-            "help": rf"Exclude any files matching filter {s.cyan('FILT')}  \[multi allowed]",
-        },
+        project_arg(help_suffix=" to export files from"),
+        storage_arg(help_suffix=" to export files to"),
+        snapshot_arg(),
+        label_arg(),
+        description_arg(),
+        level_arg(help_suffix=" to export files from"),
+        include_arg(help_suffix="  \\[multi allowed]"),
+        exclude_arg(help_suffix="  \\[multi allowed]"),
         {
             "names": ["--path"],
             "metavar": "TPL",
@@ -540,11 +411,7 @@ schedule_command.add(
         *boolean_flag(
             "metadata", help_on="Export .metadata.json files alongside the data"
         ),
-        {
-            "names": ["--rules-file"],
-            "metavar": "FILE",
-            "help": "Load export rules from a YAML file",
-        },
+        rules_file_arg(operation="export rules"),
         {
             "names": ["-r", "--rule"],
             "action": "append",
@@ -568,42 +435,16 @@ schedule_command.add(
             "dry_run",
             help_on="Process files without actually transferring them",
         ),
-        {
-            "names": ["--limit"],
-            "type": int,
-            "metavar": "N",
-            "help": f"Process max {s.cyan('N')} files and skip the rest",
-        },
-        {
-            "names": ["--fail-fast"],
-            "metavar": "N[%]",
-            "help": "Stop processing after reaching a failure threshold",
-        },
+        limit_arg(),
+        fail_fast_arg(),
         *boolean_flag(
             "ignore_conflicts",
             help_on="Enable multiple exports on overlapping storages",
         ),
-        {
-            "names": ["--storage-config"],
-            "dest": "storage_override",
-            "metavar": "CFG",
-            "help": r"Override default storage config \[inline YAML]",
-        },
-        {
-            "names": ["--cron"],
-            "metavar": "EXPR",
-            "help": "Cron expression for the schedule",
-        },
-        {
-            "names": ["--start"],
-            "metavar": "DATE",
-            "help": "Start date for the schedule",
-        },
-        {
-            "names": ["--end"],
-            "metavar": "DATE",
-            "help": "End date for the schedule",
-        },
+        storage_override_arg(),
+        cron_arg(),
+        start_arg(),
+        end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -612,11 +453,7 @@ schedule_command.add(
     "get",
     func=cmd_export_get_schedule,
     arguments=[
-        {
-            "names": ["schedule_id"],
-            "metavar": "SCHEDULE",
-            "help": "Schedule ID to show the details for",
-        },
+        schedule_id_arg(" to show details for"),
         OUTPUT_ARG,
     ],
 )
@@ -625,25 +462,9 @@ schedule_command.add(
     "list",
     func=cmd_export_list_schedules,
     arguments=[
-        {
-            "names": ["--filter"],
-            "action": "append",
-            "dest": "filters",
-            "metavar": "EXPR",
-            "help": "Filter schedules using expressions",
-        },
-        {
-            "names": ["--after-id"],
-            "metavar": "ID",
-            "help": "Page token to show results after",
-        },
-        {
-            "names": ["--limit"],
-            "type": int,
-            "default": 25,
-            "metavar": "INT",
-            "help": r"Page limit",
-        },
+        filter_arg(),
+        after_id_arg(),
+        page_limit_arg(),
         *boolean_flag("all", help_on="Display previous runs of scheduled exports"),
         OUTPUT_ARG,
     ],
@@ -653,26 +474,10 @@ schedule_command.add(
     "update",
     func=cmd_export_update_schedule,
     arguments=[
-        {
-            "names": ["schedule_id"],
-            "metavar": "SCHEDULE",
-            "help": "Schedule ID to update",
-        },
-        {
-            "names": ["--cron"],
-            "metavar": "EXPR",
-            "help": "Cron expression for the schedule",
-        },
-        {
-            "names": ["--start"],
-            "metavar": "DATE",
-            "help": "Start date for the schedule",
-        },
-        {
-            "names": ["--end"],
-            "metavar": "DATE",
-            "help": "End date for the schedule",
-        },
+        schedule_id_arg(" to update"),
+        cron_arg(),
+        start_arg(),
+        end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -681,11 +486,7 @@ schedule_command.add(
     "cancel",
     func=cmd_export_cancel_schedule,
     arguments=[
-        {
-            "names": ["schedule_id"],
-            "metavar": "SCHEDULE",
-            "help": "Schedule ID to cancel",
-        },
+        schedule_id_arg(" to cancel"),
         OUTPUT_ARG,
     ],
 )

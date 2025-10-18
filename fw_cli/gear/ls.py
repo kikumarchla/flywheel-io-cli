@@ -2,9 +2,9 @@
 
 from rich import print as rprint
 
+from .. import utils
 from ..state import get_state
 from ..styles import yellow
-from .. import utils
 from .utils import gear_table, get_gears_by_filter
 
 

@@ -4,7 +4,6 @@
 import logging
 from pathlib import Path
 
-from .. import styles as s
 from ..parser import OUTPUT_ARG, Command, boolean_flag
 
 log = logging.getLogger(__name__)
@@ -43,7 +42,7 @@ def cmd_gear_options(args):
 
         gear_disable_impl(args.disable)
         return True
-    return False
+    return False  # pragma: no cover
 
 
 def cmd_gear_ls(args):
@@ -285,27 +284,6 @@ def cmd_gear_version(args):
         version=args.version,
         directory=args.directory,
     )
-
-
-def cmd_gear_enable(args):
-    """Enable gears by ID or name and version."""
-    from ..gear.common import gear_enable_impl
-
-    gear_enable_impl(args.gear)
-
-
-def cmd_gear_disable(args):
-    """Disable gears by ID or name and version."""
-    from ..gear.common import gear_disable_impl
-
-    gear_disable_impl(args.gear)
-
-
-def cmd_gear_validate(args):
-    """Validate gear manifest."""
-    from ..gear.common import gear_validate_impl
-
-    gear_validate_impl(args.path)
 
 
 gear_command = Command(
@@ -729,45 +707,6 @@ gear_command.add(
             "default": Path.cwd(),
             "metavar": "DIR",
             "help": "Directory containing gear (optional)",
-        },
-    ],
-)
-
-gear_command.add(
-    "enable",
-    func=cmd_gear_enable,
-    arguments=[
-        {
-            "names": ["gear"],
-            "metavar": "GEAR",
-            "help": "Enable gears by ID or name and version",
-        },
-    ],
-)
-
-gear_command.add(
-    "disable",
-    func=cmd_gear_disable,
-    arguments=[
-        {
-            "names": ["gear"],
-            "metavar": "GEAR",
-            "help": "Disable gears by ID or name and version",
-        },
-    ],
-)
-
-gear_command.add(
-    "validate",
-    func=cmd_gear_validate,
-    arguments=[
-        {
-            "names": ["path"],
-            "nargs": "?",
-            "type": Path,
-            "default": Path.cwd(),
-            "metavar": "PATH",
-            "help": "Validate gear manifest at path",
         },
     ],
 )

@@ -5,8 +5,8 @@ import pytest
 from fw_gear.config import Config
 from fw_gear.manifest import Manifest
 
-from fw_cli.job.utils import get_gear_id, lookup, populate_config
 from fw_cli.exceptions import Error
+from fw_cli.job.utils import get_gear_id, lookup, populate_config
 
 
 @pytest.fixture

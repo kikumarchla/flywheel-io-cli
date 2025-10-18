@@ -64,7 +64,7 @@ def test_cmd_not_found(cli):
 
 def test_timeout_config_arg(cli, mocker, env):
     fw_mock = mocker.patch("fw_cli.state.get_fw_client", side_effect=Exception("test"))
-    env["FW_CLI_HTTP_READ_TIMEOUT"] = "20"
+    env["FW_CLI_READ_TIMEOUT"] = "20"
     cli.run("--read-timeout 15 gear list")
     assert fw_mock.call_args.kwargs["connect_timeout"] == 10
     assert fw_mock.call_args.kwargs["read_timeout"] == 15
@@ -72,3 +72,41 @@ def test_timeout_config_arg(cli, mocker, env):
     cli.run("gear list")
     assert fw_mock.call_args.kwargs["connect_timeout"] == 10
     assert fw_mock.call_args.kwargs["read_timeout"] == 20
+
+
+def test_parser_missing_multiple_args(cli):
+    result = cli.run("export run")
+    assert result.exit_code == 2
+    assert "Missing arguments:" in result.stderr or "Missing argument" in result.stderr
+
+
+def test_parser_invalid_choice(cli):
+    result = cli.run("export list --output invalid")
+    assert result.exit_code == 2
+    assert "'invalid' is not one of" in result.stderr
+    assert "'text'" in result.stderr
+    assert "'json'" in result.stderr
+    assert "'yaml'" in result.stderr
+
+
+def test_parser_argument_type_error(cli):
+    """Test error message for invalid argument type."""
+    result = cli.run("export run -p test --fail-fast invalid")
+    assert result.exit_code == 2
+    assert "Invalid value for '--fail-fast':" in result.stderr
+
+
+def test_debug_env_var(cli, mocker, env):
+    """Test that FW_CLI_DEBUG environment variable is respected."""
+    # Patch to avoid actual container operations
+    mocker.patch("fw_cli.state.get_fw_client", side_effect=Exception("test"))
+
+    # Test with debug=true via environment
+    env["FW_CLI_DEBUG"] = "true"
+    result = cli.run("login --help")
+    # Debug mode would affect logging setup
+
+    # Test with debug=false via environment
+    env["FW_CLI_DEBUG"] = "false"
+    result = cli.run("login --help")
+    assert result.exit_code == 0

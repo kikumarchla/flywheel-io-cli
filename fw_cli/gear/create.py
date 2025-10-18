@@ -15,7 +15,7 @@ from rich import print as rprint
 from rich.prompt import Prompt
 
 from ..exceptions import Error
-from ..styles import bold, cyan, green, magenta, yellow
+from ..styles import bold, green, magenta, yellow
 from .utils import GearCategory, StrEnum, run_cmd
 
 log = logging.getLogger(__name__)

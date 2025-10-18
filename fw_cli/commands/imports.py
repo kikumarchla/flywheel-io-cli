@@ -1,77 +1,45 @@
 # ruff: noqa: PLC0415
 """Import data from a storage to FW."""
 
-import argparse
 import logging
 
 from .. import styles as s
-from ..parser import OUTPUT_ARG, Command, boolean_flag
+from ..parser import OUTPUT_ARG, Command, boolean_flag, eager_action
+from .utils import (
+    after_id_arg,
+    cron_arg,
+    description_arg,
+    end_arg,
+    exclude_arg,
+    fail_fast_arg,
+    filter_arg,
+    include_arg,
+    label_arg,
+    level_arg,
+    limit_arg,
+    page_limit_arg,
+    project_arg,
+    rules_file_arg,
+    schedule_id_arg,
+    start_arg,
+    storage_arg,
+    storage_override_arg,
+)
 
 log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
-class ResumeLocalImportAction(argparse.Action):
-    """Eager action to handle --resume-local before other argument validation."""
+def handle_resume_local(parser, namespace, values, option_string=None):
+    """Handle --resume-local to resume a previously interrupted local upload."""
+    from .. import utils
+    from ..xfer.imports import resume_local_import
 
-    def __call__(self, parser, namespace, values, option_string=None):
-        from pathlib import Path
-        from ..exceptions import Error
-        from ..xfer.imports import (
-            get_import,
-            is_final,
-            get_status,
-            LocalFileUploader,
-            get_ as get_import_impl,
-        )
-        from .. import utils
-
-        import_id = values
-        imp = get_import(import_id, join=["storage", "blob_session"])
-        err_prefix = "Cannot use --resume-local: import"
-
-        if is_final(imp):
-            raise Error(f"{err_prefix} already terminated ({get_status(imp)})")
-        if not (blob_session := imp.get("blob_session")):
-            raise Error(
-                f"{err_prefix} storage is not local ({imp.get('storage', {}).get('url', 'unknown')})"
-            )
-        if not (local_path := blob_session.get("local_path")):
-            raise Error(
-                f"{err_prefix} storage is not local ({imp.get('storage', {}).get('url', 'unknown')})"
-            )
-
-        # Check if the import belongs to the current user
-        from ..state import get_state
-
-        if blob_session.get("origin", {}).get("id") != get_state().profile.id:
-            raise Error(f"{err_prefix} belongs to a different user")
-
-        src_dir = Path(local_path).expanduser().resolve()
-        if not src_dir.is_dir():
-            raise Error(f"{err_prefix} local path is not a directory ({src_dir})")
-
-        uploader = LocalFileUploader(imp, blob_session, src_dir)
-        uploader.start()
-
-        try:
-            # Get output format and tree flag from namespace if already set
-            output = getattr(namespace, "output", utils.OutputFormat.text)
-            tree = getattr(namespace, "tree", False)
-            get_import_impl(
-                import_id=imp["_id"],
-                tree=tree,
-                wait=True,
-                fail=True,
-                output=output,
-                local_uploader=uploader,
-            )
-        finally:
-            if uploader:
-                uploader.stop()
-                uploader.join()
-
-        parser.exit(0)
+    import_id = values
+    output = getattr(namespace, "output", utils.OutputFormat.text)
+    tree = getattr(namespace, "tree", False)
+    resume_local_import(import_id, output, tree)
+    parser.exit(0)
 
 
 def cmd_import_test(args):
@@ -350,11 +318,7 @@ import_command.add(
             "metavar": "DST=VAL",
             "help": r"Metadata manual overrides  \[multi allowed]",
         },
-        {
-            "names": ["--rules-file"],
-            "metavar": "FILE",
-            "help": "Load import rules from a YAML file",
-        },
+        rules_file_arg(operation="import rules"),
         {
             "names": ["-r", "--rule"],
             "action": "append",
@@ -378,51 +342,17 @@ import_command.add(
     arguments=[
         {
             "names": ["--resume-local"],
-            "action": ResumeLocalImportAction,
+            "action": eager_action(handle_resume_local),
             "metavar": "IMPORT",
             "help": "Resume a previously interrupted local upload",
         },
-        {
-            "names": ["-p", "--project"],
-            "required": True,
-            "metavar": "PRJ",
-            "help": "Flywheel project to import files to",
-        },
-        {
-            "names": ["-s", "--storage"],
-            "required": True,
-            "metavar": "ID",
-            "help": "Storage to import files from",
-        },
-        {
-            "names": ["--label"],
-            "metavar": "TXT",
-            "help": r"Label to assign to the import  [default: generated]",
-        },
-        {
-            "names": ["--description"],
-            "metavar": "TXT",
-            "help": r"Description to assign to the import",
-        },
-        {
-            "names": ["-l", "--level"],
-            "metavar": "LVL",
-            "help": "Flywheel container hierarchy level to import files to",
-        },
-        {
-            "names": ["-i", "--include"],
-            "action": "append",
-            "dest": "include",
-            "metavar": "FILT",
-            "help": f"Include only {filt_str}",
-        },
-        {
-            "names": ["-e", "--exclude"],
-            "action": "append",
-            "dest": "exclude",
-            "metavar": "FILT",
-            "help": f"Exclude any {filt_str}",
-        },
+        project_arg(help_suffix=" to import files to"),
+        storage_arg(help_suffix=" to import files from"),
+        label_arg(),
+        description_arg(),
+        level_arg(help_suffix=" to import files to"),
+        include_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
+        exclude_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
         {
             "names": ["-t", "--type"],
             "metavar": "TYPE",
@@ -493,17 +423,8 @@ import_command.add(
         *boolean_flag(
             "dry_run", help_on="Process files without actually transferring them"
         ),
-        {
-            "names": ["--limit"],
-            "type": int,
-            "metavar": "N",
-            "help": "Stop processing after reaching a given file limit",
-        },
-        {
-            "names": ["--fail-fast"],
-            "metavar": "N[%]",
-            "help": "Stop processing after reaching a failure threshold",
-        },
+        limit_arg(help_text="Stop processing after reaching a given file limit"),
+        fail_fast_arg(),
         {
             "names": ["--missing-meta"],
             "metavar": "MODE",
@@ -511,12 +432,7 @@ import_command.add(
             "choices": ["fail", "skip"],
             "help": f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
         },
-        {
-            "names": ["--storage-config"],
-            "dest": "storage_override",
-            "metavar": "CFG",
-            "help": r"Override default storage config \[inline YAML]",
-        },
+        storage_override_arg(),
         {
             "names": ["--uid-scope"],
             "metavar": "SCOPE",
@@ -567,25 +483,9 @@ import_command.add(
     "list",
     func=cmd_import_list,
     arguments=[
-        {
-            "names": ["--filter"],
-            "action": "append",
-            "dest": "filters",
-            "metavar": "EXPR",
-            "help": "Filter imports using expressions",
-        },
-        {
-            "names": ["--after-id"],
-            "metavar": "ID",
-            "help": "Page token to show results after",
-        },
-        {
-            "names": ["--limit"],
-            "type": int,
-            "default": 25,
-            "metavar": "INT",
-            "help": r"Page limit",
-        },
+        filter_arg(),
+        after_id_arg(),
+        page_limit_arg(),
         *boolean_flag("all", help_on="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
@@ -639,47 +539,13 @@ schedule_command.add(
     "create",
     func=cmd_import_create_schedule,
     arguments=[
-        {
-            "names": ["-p", "--project"],
-            "required": True,
-            "metavar": "PRJ",
-            "help": "Flywheel project to import files to",
-        },
-        {
-            "names": ["-s", "--storage"],
-            "required": True,
-            "metavar": "ID",
-            "help": "Storage to import files from",
-        },
-        {
-            "names": ["--label"],
-            "metavar": "TXT",
-            "help": r"Label to assign to the import  [default: generated]",
-        },
-        {
-            "names": ["--description"],
-            "metavar": "TXT",
-            "help": r"Description to assign to the import",
-        },
-        {
-            "names": ["-l", "--level"],
-            "metavar": "LVL",
-            "help": "Flywheel container hierarchy level to import files to",
-        },
-        {
-            "names": ["-i", "--include"],
-            "action": "append",
-            "dest": "include",
-            "metavar": "FILT",
-            "help": f"Include only {filt_str}",
-        },
-        {
-            "names": ["-e", "--exclude"],
-            "action": "append",
-            "dest": "exclude",
-            "metavar": "FILT",
-            "help": f"Exclude any {filt_str}",
-        },
+        project_arg(help_suffix=" to import files to"),
+        storage_arg(help_suffix=" to import files from"),
+        label_arg(),
+        description_arg(),
+        level_arg(help_suffix=" to import files to"),
+        include_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
+        exclude_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
         {
             "names": ["-t", "--type"],
             "metavar": "TYPE",
@@ -728,17 +594,8 @@ schedule_command.add(
         *boolean_flag(
             "dry_run", help_on="Process files without actually transferring them"
         ),
-        {
-            "names": ["--limit"],
-            "type": int,
-            "metavar": "N",
-            "help": "Stop processing after reaching a given file limit",
-        },
-        {
-            "names": ["--fail-fast"],
-            "metavar": "N[%]",
-            "help": "Stop processing after reaching a failure threshold",
-        },
+        limit_arg(help_text="Stop processing after reaching a given file limit"),
+        fail_fast_arg(),
         {
             "names": ["--missing-meta"],
             "metavar": "MODE",
@@ -746,12 +603,7 @@ schedule_command.add(
             "choices": ["fail", "skip"],
             "help": f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
         },
-        {
-            "names": ["--storage-config"],
-            "dest": "storage_override",
-            "metavar": "CFG",
-            "help": r"Override default storage config \[inline YAML]",
-        },
+        storage_override_arg(),
         {
             "names": ["--uid-scope"],
             "metavar": "SCOPE",
@@ -759,21 +611,9 @@ schedule_command.add(
             "help": r"Scope of UID uniqueness \[site|group|project|none]",
         },
         *boolean_flag("malware_scan", help_on="Scan files for malware when importing"),
-        {
-            "names": ["--cron"],
-            "metavar": "EXPR",
-            "help": "Cron expression for the schedule",
-        },
-        {
-            "names": ["--start"],
-            "metavar": "DATE",
-            "help": "Start date for the schedule",
-        },
-        {
-            "names": ["--end"],
-            "metavar": "DATE",
-            "help": "End date for the schedule",
-        },
+        cron_arg(),
+        start_arg(),
+        end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -782,11 +622,7 @@ schedule_command.add(
     "get",
     func=cmd_import_get_schedule,
     arguments=[
-        {
-            "names": ["schedule_id"],
-            "metavar": "SCHEDULE",
-            "help": "Schedule ID to show the details for",
-        },
+        schedule_id_arg(" to show the details for"),
         OUTPUT_ARG,
     ],
 )
@@ -795,25 +631,9 @@ schedule_command.add(
     "list",
     func=cmd_import_list_schedules,
     arguments=[
-        {
-            "names": ["--filter"],
-            "action": "append",
-            "dest": "filters",
-            "metavar": "EXPR",
-            "help": "Filter schedules using expressions",
-        },
-        {
-            "names": ["--after-id"],
-            "metavar": "ID",
-            "help": "Page token to show results after",
-        },
-        {
-            "names": ["--limit"],
-            "type": int,
-            "default": 25,
-            "metavar": "INT",
-            "help": r"Page limit",
-        },
+        filter_arg(),
+        after_id_arg(),
+        page_limit_arg(),
         *boolean_flag("all", help_on="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
@@ -823,26 +643,10 @@ schedule_command.add(
     "update",
     func=cmd_import_update_schedule,
     arguments=[
-        {
-            "names": ["schedule_id"],
-            "metavar": "SCHEDULE",
-            "help": "Schedule ID to update",
-        },
-        {
-            "names": ["--cron"],
-            "metavar": "EXPR",
-            "help": "Cron expression for the schedule",
-        },
-        {
-            "names": ["--start"],
-            "metavar": "DATE",
-            "help": "Start date for the schedule",
-        },
-        {
-            "names": ["--end"],
-            "metavar": "DATE",
-            "help": "End date for the schedule",
-        },
+        schedule_id_arg(" to update"),
+        cron_arg(),
+        start_arg(),
+        end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -851,11 +655,7 @@ schedule_command.add(
     "cancel",
     func=cmd_import_cancel_schedule,
     arguments=[
-        {
-            "names": ["schedule_id"],
-            "metavar": "SCHEDULE",
-            "help": "Schedule ID to cancel",
-        },
+        schedule_id_arg(" to cancel"),
         OUTPUT_ARG,
     ],
 )

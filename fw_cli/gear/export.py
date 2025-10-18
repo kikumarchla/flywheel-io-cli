@@ -10,6 +10,7 @@ from fw_utils import quantify as q
 from rich import print as rprint
 from rich.console import Console
 from rich.prompt import Prompt
+
 from fw_cli.containers import get_container_client
 
 from ..exceptions import Error, Exit

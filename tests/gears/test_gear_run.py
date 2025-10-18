@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from fw_cli.containers import ContainerException
 from fw_cli.exceptions import Exit
 from fw_cli.utils import collapse_path
-from fw_cli.containers import ContainerException
 
 
 @pytest.fixture(scope="function")

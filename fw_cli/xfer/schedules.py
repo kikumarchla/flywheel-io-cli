@@ -11,9 +11,9 @@ from rich.table import Column, Table
 from rich.text import Text
 
 from .. import styles as s
+from .. import utils
 from ..exceptions import Error
 from ..state import get_state
-from .. import utils
 
 DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
