@@ -8,8 +8,8 @@ import sys
 import typing as t
 from contextlib import suppress
 from datetime import datetime, timedelta
-from pathlib import Path
 from functools import partial
+from pathlib import Path
 
 import yaml
 from fw_client import FWClient
@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from rich import print as rprint
 
 import fw_cli
+
 from . import ENV_PREFIX, __version__
 from . import styles as s
 from .exceptions import Error

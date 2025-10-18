@@ -1,7 +1,9 @@
 """Common helpers for the commands."""
 
-import re
 import argparse
+import re
+
+from .. import styles as s
 
 
 def validate_fail_fast(value: str) -> str:
@@ -82,8 +84,6 @@ def level_arg(help_suffix: str = "") -> dict:
 
 def include_arg(help_suffix: str = "") -> dict:
     """Include filter argument definition."""
-    from .. import styles as s
-
     return {
         "names": ["-i", "--include"],
         "action": "append",
@@ -95,8 +95,6 @@ def include_arg(help_suffix: str = "") -> dict:
 
 def exclude_arg(help_suffix: str = "") -> dict:
     """Exclude filter argument definition."""
-    from .. import styles as s
-
     return {
         "names": ["-e", "--exclude"],
         "action": "append",
@@ -127,8 +125,6 @@ def fail_fast_arg() -> dict:
 
 def limit_arg(help_text: str = None) -> dict:
     """Limit argument definition."""
-    from .. import styles as s
-
     default_help = f"Process max {s.cyan('N')} files and skip the rest"
     return {
         "names": ["--limit"],

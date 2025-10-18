@@ -1,3 +1,4 @@
+# ruff: noqa: PLC0415
 """Main CLI entrypoint for the top-level fw command."""
 
 import argparse
@@ -11,9 +12,11 @@ from functools import partial
 from pathlib import Path
 
 import argcomplete
+from rich import print as rprint
 
 import fw_cli
-from . import ENV_PREFIX, __version__
+
+from . import __version__
 from .commands.admin import admin_command
 from .commands.exports import export_command
 from .commands.gear import gear_command
@@ -22,8 +25,9 @@ from .commands.job import job_command
 from .commands.login import login_command, logout_command
 from .commands.ls import ls_command
 from .commands.update import update_command
+from .exceptions import Abort, Error, Exit
 from .parser import CLI
-from .styles import cyan
+from .styles import cyan, red, yellow
 
 log = logging.getLogger(__name__)
 wrap_errors = True
@@ -64,8 +68,6 @@ def setup_global_state(args):
 
     log.info(f"Flywheel CLI {__version__} on {platform.platform()}")
     try:
-        from .exceptions import Error
-
         log.info(f"Logged in to {state.profile.format(no_colors=True)}")
     except Error:
         pass
@@ -77,8 +79,7 @@ class VersionAction(argparse.Action):
     """Custom action for --version flag."""
 
     def __call__(self, parser, namespace, values, option_string=None):
-        from rich import print as rprint
-
+        """Print the version and exit."""
         rprint(f"Flywheel CLI (beta) {cyan(__version__)}")
         parser.exit()
 
@@ -87,8 +88,7 @@ class CollectLogsAction(argparse.Action):  # pragma: no cover
     """Custom action for --collect-logs."""
 
     def __call__(self, parser, namespace, values, option_string=None):
-        from rich import print as rprint
-
+        """Collect logs to the specified directory."""
         from .state import get_state
 
         dst_dir = Path(values).resolve().absolute()
@@ -103,7 +103,7 @@ class CollectLogsAction(argparse.Action):  # pragma: no cover
         parser.exit()
 
 
-def show_completion():  # pragma: no cover
+def show_completion():  # pragma: no cover # noqa: PLR0912
     """Generate and print completion script for the current shell."""
     import os
 
@@ -123,7 +123,7 @@ def show_completion():  # pragma: no cover
 
             shell_name, _ = shellingham.detect_shell()
             shell = shell_name
-        except:
+        except Exception:
             pass
 
     try:
@@ -141,13 +141,8 @@ def show_completion():  # pragma: no cover
                 print("bashcompinit")
                 print(result.stdout)
             else:
-                # Fallback
-                print("autoload -U bashcompinit")
-                print("bashcompinit")
-                print('eval "$(register-python-argcomplete fw-beta)"')
+                raise Error("Failed to generate zsh completion")
         elif shell == "bash":
-            import subprocess
-
             result = subprocess.run(
                 ["register-python-argcomplete", "fw-beta"],
                 check=False,
@@ -157,11 +152,8 @@ def show_completion():  # pragma: no cover
             if result.returncode == 0:
                 print(result.stdout)
             else:
-                print("""# bash completion for fw-beta
-eval "$(register-python-argcomplete fw-beta)\"""")
+                raise Error("Failed to generate bash completion")
         elif shell == "fish":
-            import subprocess
-
             result = subprocess.run(
                 ["register-python-argcomplete", "--shell", "fish", "fw-beta"],
                 check=False,
@@ -171,27 +163,18 @@ eval "$(register-python-argcomplete fw-beta)\"""")
             if result.returncode == 0:
                 print(result.stdout)
             else:
-                print("# fish completion for fw-beta")
-                print(
-                    "# Install with: fw-beta --completion > ~/.config/fish/completions/fw-beta.fish"
-                )
+                raise Error("Failed to generate fish completion")
         else:
-            from rich import print as rprint
-
-            rprint("[yellow]Could not detect your shell.[/yellow]")
+            rprint(yellow("Could not detect your shell."))
             rprint("\nFor bash, run:")
-            rprint("  [cyan]fw-beta --completion >> ~/.bashrc[/cyan]")
+            rprint("  fw-beta --completion >> ~/.bashrc")
             rprint("\nFor zsh, run:")
-            rprint("  [cyan]fw-beta --completion >> ~/.zshrc[/cyan]")
+            rprint("  fw-beta --completion >> ~/.zshrc")
             rprint("\nFor fish, run:")
-            rprint(
-                "  [cyan]fw-beta --completion > ~/.config/fish/completions/fw-beta.fish[/cyan]"
-            )
+            rprint("  fw-beta --completion > ~/.config/fish/completions/fw-beta.fish")
 
     except ImportError:
-        from rich import print as rprint
-
-        rprint("[red]argcomplete is not installed.[/red]")
+        rprint(red("argcomplete is not installed."))
         rprint("Completion functionality is not available.")
 
 
@@ -200,19 +183,19 @@ def create_parser():
     cli = CLI(prog="fw-beta")
     add_global_arguments(cli)
     cli.add(login_command)
-    cli.add(logout_command)
-    cli.add(ls_command)
-    cli.add(admin_command)
-    cli.add(gear_command)
-    cli.add(job_command)
-    cli.add(update_command)
     cli.add(import_command)
     cli.add(export_command)
+    cli.add(gear_command)
+    cli.add(job_command)
+    cli.add(admin_command)
+    cli.add(update_command)
+    cli.add(logout_command)
+    cli.add(ls_command)
     argcomplete.autocomplete(cli)
     return cli
 
 
-def main():
+def main():  # noqa: PLR0912, PLR0915
     """Main entry point."""
     try:
         if "--completion" in sys.argv:  # pragma: no cover
@@ -223,8 +206,6 @@ def main():
             import subprocess
             import webbrowser
             from functools import partial
-
-            from rich import print as rprint
 
             # Build command path from sys.argv
             cmd_parts = ["fw-beta"]
@@ -263,8 +244,6 @@ def main():
             TimeoutException,
             ValidationError,
         )
-
-        from .exceptions import Abort, Error, Exit
 
         if isinstance(exc, Exit):
             sys.exit(exc.exit_code)

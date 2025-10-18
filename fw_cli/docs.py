@@ -18,6 +18,8 @@ import rich
 from fw_utils import inflate_dotdict
 from jinja2 import FileSystemLoader, Template
 
+from fw_cli.main import create_parser
+
 DIR = Path("docs")
 
 
@@ -50,7 +52,6 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
             usages = {}
 
             # Import argparse main to get parser
-            from fw_cli.main import create_parser
 
             parser = create_parser()
 

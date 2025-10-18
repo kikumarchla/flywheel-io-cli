@@ -6,7 +6,7 @@ import argparse
 from ..parser import Command
 
 
-def cmd_ls(args):
+def ls(args):  # noqa: PLR0915
     """List files and containers in FW.
 
     Examples:
@@ -196,7 +196,7 @@ def cmd_ls(args):
 
 ls_command = Command(
     name="ls",
-    func=cmd_ls,
+    func=ls,
     help_text=argparse.SUPPRESS,
     arguments=[
         {

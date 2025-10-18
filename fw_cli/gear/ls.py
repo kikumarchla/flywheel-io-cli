@@ -8,7 +8,7 @@ from ..styles import yellow
 from .utils import gear_table, get_gears_by_filter
 
 
-def list_gears(
+def list_gears(  # noqa: PLR0913
     simple_filter: str,
     f_filter: str,
     limit: int,

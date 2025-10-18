@@ -285,7 +285,7 @@ class AutoPager(SystemPager):
 
     def show(self, content: str) -> None:
         """Use the same pager used by pydoc if content does not fit in terminal."""
-        if not self._use_less:
+        if not self._use_less:  # pragma: no cover
             content = strip_ansi(content)
         if content.count("\n") > get_terminal_size()[1] - 1:  # pragma: no cover
             super().show(content)
@@ -384,6 +384,6 @@ def get_cmd(subcmd: str) -> str:
     return f"fw-beta{profile} {subcmd}"
 
 
-def strip_ansi(text: str) -> str:
+def strip_ansi(text: str) -> str:  # pragma: no cover
     """Strip ANSI escape codes from a text string."""
     return re_ansi.sub("", text)

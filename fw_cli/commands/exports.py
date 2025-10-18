@@ -233,12 +233,6 @@ export_command.add(
     "run",
     func=cmd_export_run,
     arguments=[
-        {
-            "names": ["--resume-local"],
-            "action": eager_action(handle_resume_local),
-            "metavar": "EXPORT",
-            "help": "Resume a previously interrupted local download",
-        },
         project_arg(help_suffix=" to export files from"),
         storage_arg(help_suffix=" to export files to"),
         snapshot_arg(),
@@ -295,6 +289,12 @@ export_command.add(
             help_on="Enable multiple exports on overlapping storages",
         ),
         storage_override_arg(),
+        {
+            "names": ["--resume-local"],
+            "action": eager_action(handle_resume_local),
+            "metavar": "EXPORT",
+            "help": "Resume a previously interrupted local download",
+        },
         *boolean_flag(
             "wait",
             default=True,

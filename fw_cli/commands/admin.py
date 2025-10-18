@@ -1,3 +1,4 @@
+# ruff: noqa: PLC0415
 """Manage site configuration and resources."""
 
 from fw_cli.commands.utils import after_id_arg, filter_arg, limit_arg, sort_arg
@@ -16,9 +17,9 @@ def cmd_storage_create(args):
 
     URLs:
     _Type_  _Format_               _Params_
-    Amazon  s3://bkt[/pfx]         access_key_id, secret_access_key
-    Google  gs://bkt[/pfx]         application_credentials
-    Azure   az://acct/cont[/pfx]   access_key
+    Amazon  s3://bkt\[/pfx]         access_key_id, secret_access_key
+    Google  gs://bkt\[/pfx]         application_credentials
+    Azure   az://acct/cont\[/pfx]   access_key
 
     Creds:
     Credentials may be provided explicitly with query-params as in the examples

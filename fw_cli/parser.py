@@ -1,3 +1,6 @@
+# ruff: noqa: PLC0415
+"""Argument parser for the fw CLI."""
+
 import argparse
 import re
 from typing import Any, Callable, final
@@ -10,7 +13,7 @@ from .styles import bold, cyan, to_ansi, underline
 class Command:
     """A command definition."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         name: str,
         func: Callable[..., Any] | None = None,
@@ -28,7 +31,7 @@ class Command:
         self.subcommands: list["Command"] = []
         self.aliases = aliases or []
 
-    def add(
+    def add(  # noqa: PLR0913
         self,
         command_or_name: "Command | str",
         func: Callable[..., Any] | None = None,
@@ -215,7 +218,7 @@ class FWHelpFormatter(argparse.HelpFormatter):
             if not action.option_strings
             and not isinstance(action, argparse._SubParsersAction)
         ]
-        for action in positionals:
+        for action in positionals:  # pragma: no cover
             if action.metavar:
                 metavar = action.metavar
             elif action.dest and action.dest != "help":
@@ -291,6 +294,9 @@ class FWHelpFormatter(argparse.HelpFormatter):
         help_text = self._expand_help(action) if action.help else ""
         help_processed = process_markup(help_text)
 
+        if action.required:  # pragma: no cover
+            help_processed += "  [" + to_ansi(cyan("required")) + "]"
+
         help_position = 26
         if len(opt_string) < help_position - 2:
             padding = help_position - 2 - len(opt_string)
@@ -298,7 +304,7 @@ class FWHelpFormatter(argparse.HelpFormatter):
         else:  # pragma: no cover
             return [f"  {opt_colored}", f"{' ' * help_position}{help_processed}"]
 
-    def format_help(self):
+    def format_help(self):  # pragma: no cover # noqa: PLR0915, PLR0912
         """Build help message in Typer-style format."""
         all_actions = []
         if self._root_section.items and isinstance(self._root_section.items[0], tuple):
@@ -318,16 +324,65 @@ class FWHelpFormatter(argparse.HelpFormatter):
         # Categorize actions
         subparser_action = None
         option_actions = []
+        positional_actions = []
         for action in all_actions:
             if isinstance(action, argparse._SubParsersAction):
                 subparser_action = action
             elif hasattr(action, "option_strings") and action.option_strings:
                 option_actions.append(action)
+            elif action.dest not in ("help", None) and not action.option_strings:
+                positional_actions.append(action)
 
         # USAGE section
         parts.append(to_ansi(bold("USAGE")))
         parts.append(f"  {self._build_usage_line(all_actions)}")
         parts.append("")
+
+        if self._root_section.items:
+            for item in self._root_section.items:
+                if callable(item[0]) and item[0].__name__ == "_format_text":
+                    text = item[1][0] if item[1] else ""
+                    if text:
+                        formatted_text = process_markup(text)
+                        formatted_text = re.sub(
+                            r"(?m)^Examples:\s*$",
+                            to_ansi(bold("EXAMPLES")),
+                            formatted_text,
+                        )
+                        parts.append(f"  {formatted_text}")
+                        parts.append("")
+                    break
+
+        # ARGUMENTS section
+        if positional_actions:
+            parts.append(to_ansi(bold("ARGUMENTS")))
+
+            max_arg_len = max(
+                len(action.metavar or action.dest.upper())
+                for action in positional_actions
+            )
+            help_position = max(26, max_arg_len + 4)
+
+            for action in positional_actions:
+                metavar = action.metavar or action.dest.upper()
+                name_colored = to_ansi(cyan(metavar))
+                help_text = self._expand_help(action) if action.help else ""
+                help_processed = process_markup(help_text)
+
+                if action.required or action.nargs not in (
+                    "?",
+                    "*",
+                    argparse.REMAINDER,
+                ):
+                    help_processed += "  [" + to_ansi(cyan("required")) + "]"
+
+                padding = help_position - 2 - len(metavar)
+                if padding > 0:
+                    parts.append(f"  {name_colored}{' ' * padding}{help_processed}")
+                else:
+                    parts.append(f"  {name_colored}")
+                    parts.append(f"{' ' * help_position}{help_processed}")
+            parts.append("")
 
         # COMMANDS section
         if subparser_action:

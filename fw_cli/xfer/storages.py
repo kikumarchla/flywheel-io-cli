@@ -13,11 +13,10 @@ from rich.live import Live
 from rich.table import Table
 from rich.text import Text
 
-from .. import state
+from .. import state, utils
 from ..exceptions import Error, Exit
 from ..state import get_state
 from ..styles import cyan, status
-from .. import utils
 from ..utils import OutputFormat, autopager, format_json, format_yaml
 
 

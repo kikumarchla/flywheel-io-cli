@@ -340,12 +340,6 @@ import_command.add(
     "run",
     func=cmd_import_run,
     arguments=[
-        {
-            "names": ["--resume-local"],
-            "action": eager_action(handle_resume_local),
-            "metavar": "IMPORT",
-            "help": "Resume a previously interrupted local upload",
-        },
         project_arg(help_suffix=" to import files to"),
         storage_arg(help_suffix=" to import files from"),
         label_arg(),
@@ -441,6 +435,12 @@ import_command.add(
         },
         *boolean_flag("malware_scan", help_on="Scan files for malware when importing"),
         *boolean_flag("tree", help_on="Display last import items in a hierarchy"),
+        {
+            "names": ["--resume-local"],
+            "action": eager_action(handle_resume_local),
+            "metavar": "IMPORT",
+            "help": "Resume a previously interrupted local upload",
+        },
         *boolean_flag(
             "wait",
             default=True,

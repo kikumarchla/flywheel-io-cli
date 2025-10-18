@@ -28,9 +28,6 @@ def pytest_addoption(parser):
 
 @pytest.fixture(scope="session", autouse=True)
 def no_wrap_session(request):
-    # NOTE alters behavior for tests relying on the broad exc handler in main
-    import fw_cli.main
-
     fw_cli.main.wrap_errors = not request.config.getoption("--no-wrap")
 
 

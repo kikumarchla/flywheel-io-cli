@@ -60,8 +60,6 @@ DONE = object()
 
 def resume_local_import(import_id: str, output, tree: bool = False):
     """Resume a local import upload."""
-    from pathlib import Path
-
     imp = get_import(import_id, join=["storage", "blob_session"])
     err_prefix = "Cannot use --resume-local: import"
 
