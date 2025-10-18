@@ -49,10 +49,6 @@ def test_show_no_manifest(tmp_path, cli):
 def test_show(tmp_path, cli):
     shutil.copy(assets / "dcm2niix.json", tmp_path / "manifest.json")
     res = cli.run(f"gear config --show {tmp_path}")
-    if res.exit_code != 0:
-        print(f"Exit code: {res.exit_code}")
-        print(f"STDERR: {res.stderr}")
-        print(f"STDOUT: {res.stdout}")
     assert res.exit_code == 0
     assert "Available options" in res.stdout
 

@@ -2,11 +2,9 @@
 
 import argparse
 import base64
-import io
 import json
 import multiprocessing
 import re
-import sys
 from functools import partial
 from pathlib import Path
 from sys import platform
@@ -31,13 +29,6 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
         self.usages = {}
         self.template_loader = FileSystemLoader(f"{DIR}/templates")
 
-    def on_serve(self, server, config, builder):
-        """Watch CLI source dir to enable live reload on code changes."""
-        # TODO can remove this once new mkdocs released where it can be
-        # configured from config file
-        server.watch(f"{DIR.parent}/fw_cli", builder)
-        return server
-
     def on_pre_build(self, config) -> None:
         """Generate base MD files and collect usage help texts."""
         if platform == "darwin":
@@ -49,12 +40,9 @@ class FWCliPlugin(mkdocs.plugins.BasePlugin):
             rich.reconfigure(highlighter=None, soft_wrap=True, force_terminal=True)
             nav_dict = {}
             usages = {}
-
-            # Import argparse main to get parser
-
             parser = create_parser()
 
-            for cmd in walk_commands_argparse(parser):
+            for cmd in walk_commands(parser):
                 # create base markdown file for command if not exists
                 md_path = cmd["md_path"]
                 md_path.parent.mkdir(exist_ok=True)
@@ -114,18 +102,12 @@ def get_usage(help_text: str) -> str:
     return usage
 
 
-def walk_commands_argparse(
+def walk_commands(
     parser: argparse.ArgumentParser, prefix: str = "", hidden: bool = False
 ) -> list[dict]:
-    """Walk through argparse commands and subparsers.
-
-    This replaces the Typer/Click-based walk_commands function.
-    """
-    # Get the command name
+    """Walk through argparse commands and subparsers."""
     cmd_name = parser.prog
     full_cmd_name = cmd_name if not prefix else f"{prefix} {cmd_name.split()[-1]}"
-
-    # Determine if this is a group (has subparsers) or a command
     has_subparsers = False
     subparsers_action = None
 
@@ -135,7 +117,6 @@ def walk_commands_argparse(
             subparsers_action = action
             break
 
-    # Build path for markdown file
     path = Path(DIR)
     if has_subparsers:
         # For groups (commands with subcommands), create subdir with index.md
@@ -148,9 +129,7 @@ def walk_commands_argparse(
             path = path / Path(*prefix.split())
         md_path = path / f"{cmd_name.split()[-1]}.md"
 
-    # Get help text
-    help_text = get_parser_help(parser)
-
+    help_text = parser.format_help()
     yield {
         "type": "group" if has_subparsers else "command",
         "name": cmd_name.split()[-1],
@@ -164,34 +143,13 @@ def walk_commands_argparse(
     if has_subparsers and subparsers_action:
         for sub_cmd_name, sub_parser in subparsers_action.choices.items():
             # Check if command is hidden
-            is_hidden = False
+            hidden = False
             for choice_action in subparsers_action._choices_actions:
                 if choice_action.dest == sub_cmd_name:
                     if choice_action.help == argparse.SUPPRESS:
-                        is_hidden = True
+                        hidden = True
                     break
-
-            yield from walk_commands_argparse(
-                sub_parser, prefix=full_cmd_name, hidden=hidden or is_hidden
-            )
-
-
-def get_parser_help(parser: argparse.ArgumentParser) -> str:
-    """Get formatted help text from an argparse parser.
-
-    This captures the help output including colors/formatting.
-    """
-    # Capture help output
-    old_stdout = sys.stdout
-    sys.stdout = io.StringIO()
-
-    try:
-        parser.print_help()
-        help_text = sys.stdout.getvalue()
-    finally:
-        sys.stdout = old_stdout
-
-    return help_text
+            yield from walk_commands(sub_parser, prefix=full_cmd_name, hidden=hidden)
 
 
 def asciinema(path, poster="npt:0:0.1", theme="fw", rows="25", base_url=""):

@@ -282,8 +282,6 @@ def test_gear_private_install_upload_err(cli, get_exc, get_file, new_gear, mocke
     m = mocker.patch("fw_cli.gear.install.DockerClient")
     m.return_value.pull.return_value = None
     u = mocker.patch("fw_cli.gear.install.upload_gear")
-
-    # Create proper mock request and response for ClientError
     mock_request = MagicMock()
     mock_response = MagicMock()
     u.side_effect = ClientError("Error", request=mock_request, response=mock_response)

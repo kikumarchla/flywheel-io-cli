@@ -4,6 +4,7 @@ import os
 import shlex
 import shutil
 import sys
+from dataclasses import dataclass
 from functools import partial
 from io import StringIO
 from pathlib import Path
@@ -111,14 +112,13 @@ def default_gear(tmp_path):
     return gen
 
 
+@dataclass(frozen=True)
 class CLIResult:
-    """Result object compatible with Typer's CliRunner result."""
+    """CLI test runner result."""
 
-    def __init__(self, exit_code=0, stdout="", stderr="", exception=None):
-        self.exit_code = exit_code
-        self.stdout = stdout
-        self.stderr = stderr
-        self.exception = exception
+    exit_code: int
+    stdout: str
+    stderr: str
 
 
 class FWRunner:
@@ -147,38 +147,24 @@ class FWRunner:
         if env:
             os.environ.update(env)
 
-        old_stdout = sys.stdout
-        old_stderr = sys.stderr
-        old_stdin = sys.stdin
-        old_argv = sys.argv
-
-        stdout_capture = StringIO()
-        stderr_capture = StringIO()
-
+        old_stdout, old_stderr = sys.stdout, sys.stderr
+        old_stdin, old_argv = sys.stdin, sys.argv
+        stdout_capture, stderr_capture = StringIO(), StringIO()
         # Handle input parameter for stdin mocking
         # Default to "\n" to auto-accept default values in prompts
         input_data = kwargs.get("input", "\n")
         stdin_capture = StringIO(input_data)
         exit_code = 0
-        exception = None
         try:
-            sys.stdout = stdout_capture
-            sys.stderr = stderr_capture
-            sys.stdin = stdin_capture
-            sys.argv = ["fw-beta"] + args
+            sys.stdout, sys.stderr = stdout_capture, stderr_capture
+            sys.stdin, sys.argv = stdin_capture, ["fw-beta"] + args
             rich.reconfigure(highlighter=None, soft_wrap=True)
             fw_cli.main.main()
-
         except SystemExit as e:
             exit_code = e.code if e.code is not None else 0
         finally:
-            # Restore original state
-            sys.stdout = old_stdout
-            sys.stderr = old_stderr
-            sys.stdin = old_stdin
-            sys.argv = old_argv
-
-            # Restore environment
+            sys.stdout, sys.stderr = old_stdout, old_stderr
+            sys.stdin, sys.argv = old_stdin, old_argv
             if env:
                 os.environ.clear()
                 os.environ.update(old_env)
@@ -190,5 +176,4 @@ class FWRunner:
             exit_code=exit_code,
             stdout=stdout_value,
             stderr=stderr_value,
-            exception=exception,
         )

@@ -5,7 +5,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any, Dict, Optional, cast
+from typing import Any, cast
 
 from fw_client import ClientError, FWClient, ServerError
 from fw_gear.manifest import Manifest
@@ -26,12 +26,8 @@ from ..styles import yellow
 log = logging.getLogger(__name__)
 
 
-def job_pull(
-    job_id: str,
-    output_dir: Path,
-    image: bool,
-):
-    """Implementation for job pull command."""
+def job_pull(job_id: str, output_dir: Path, image: bool):
+    """Pull job assets and generate docker command to run job locally."""
     state = get_state()
     rprint(f"Getting job {job_id}")
     # Get the job
@@ -107,11 +103,11 @@ def pull_config(client: FWClient, job: Any, root_dir: Path) -> Manifest:
 
 def pull_input(
     client: FWClient,
-    i_file: Dict[str, Any],
+    i_file: dict[str, Any],
     dest: Path,
     progress: Progress,
     task_id: TaskID,
-) -> Optional[str]:
+) -> str | None:
     """Pull input file from Flywheel."""
     filename = i_file["location"]["name"]
     parent_id = i_file["hierarchy"]["id"]

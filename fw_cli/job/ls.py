@@ -116,9 +116,9 @@ def job_ls(  # noqa: PLR0913
                     "sort": f"created:{'asc' if ascending else 'desc'}",
                 },
             )
-        if output == "text":
+        if output == utils.OutputFormat.text:
             utils.autopager(job_table(jobs, DEFAULT_FIELDS))
-        elif output == "yaml":
+        elif output == utils.OutputFormat.yaml:
             utils.autopager(utils.format_yaml(jobs))
         else:
             utils.autopager(utils.format_json(jobs))

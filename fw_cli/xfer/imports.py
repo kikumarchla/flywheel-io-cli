@@ -38,7 +38,7 @@ from rich.tree import Tree
 
 from .. import state, utils
 from .. import styles as s
-from ..exceptions import Error
+from ..exceptions import Error, Exit
 from ..state import get_state
 from . import schedules, storages
 from .utils import (
@@ -57,30 +57,21 @@ filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 DONE = object()
 
 
-def resume_local_import(import_id: str, output, tree: bool = False):
+def resume_local_import(import_id: str, output: str = "text", tree: bool = False):
     """Resume a local import upload."""
     imp = get_import(import_id, join=["storage", "blob_session"])
     err_prefix = "Cannot use --resume-local: import"
-
     if is_final(imp):
         raise Error(f"{err_prefix} already terminated ({get_status(imp)})")
     if not (blob_session := imp.get("blob_session")):
-        raise Error(
-            f"{err_prefix} storage is not local ({imp.get('storage', {}).get('url', 'unknown')})"
-        )
+        raise Error(f"{err_prefix} storage is not local ({imp.storage.url})")
     if not (local_path := blob_session.get("local_path")):
-        raise Error(
-            f"{err_prefix} storage is not local ({imp.get('storage', {}).get('url', 'unknown')})"
-        )
-
-    # Check if the import belongs to the current user
-    if blob_session.get("origin", {}).get("id") != get_state().profile.id:
+        raise Error(f"{err_prefix} storage is not local ({imp.storage.url})")
+    if blob_session.origin.id != get_state().profile.id:
         raise Error(f"{err_prefix} belongs to a different user")
-
     src_dir = Path(local_path).expanduser().resolve()
     if not src_dir.is_dir():
         raise Error(f"{err_prefix} local path is not a directory ({src_dir})")
-
     uploader = LocalFileUploader(imp, blob_session, src_dir)
     uploader.start()
 
@@ -345,10 +336,6 @@ def run(  # noqa: PLR0913
     overrides = overrides or []
     dicom_group_by = dicom_group_by or []
     rules = rules or []
-
-    # Convert output string to OutputFormat enum
-    output = utils.OutputFormat(output)
-
     blob_session = src_dir = None
     if Path(storage).is_dir():
         src_dir = Path(storage).expanduser().resolve()
@@ -431,9 +418,6 @@ def get(  # noqa PLR0913
     Examples:
     fw-beta import get <IMPORT>
     """
-    # Convert output string to OutputFormat enum
-    output_format = utils.OutputFormat(output)
-
     fw = get_state().fw
     imp = get_import(import_id)
     if (report or conflict_report) and not is_final(imp):
@@ -453,19 +437,18 @@ def get(  # noqa PLR0913
             for line in resp.iter_lines():
                 print(line)
         return
-    get_(import_id, wait, fail, tree, output_format)
+    get_(import_id, wait, fail, tree, output)
 
 
 def get_(  # noqa: PLR0913
-    import_id,
+    import_id: str,
     wait: bool = False,
     fail: bool = False,
     tree: bool = False,
-    output: utils.OutputFormat = utils.OutputFormat.text,
-    local_uploader=None,
+    output: str = utils.OutputFormat.text,
+    local_uploader: "LocalFileUploader | None" = None,
 ):
     """Low level get import by ID function shared between multiple commands."""
-    wait = False if wait is None else wait  # default no-wait on get
     show = partial(
         show_import_progress,
         import_id,
@@ -484,8 +467,7 @@ def get_(  # noqa: PLR0913
         utils.autopager(utils.format_yaml(imp))
     else:
         utils.autopager(utils.format_json(imp))
-    if fail and imp.status2 == "failed":  # pragma: no cover
-        raise Error("Import failed")
+    raise Exit(code=1 if fail and imp.status2 == "failed" else 0)
 
 
 def list_(
@@ -500,9 +482,6 @@ def list_(
     Examples:
     fw-beta imports list --filter status=running
     """
-    # Convert output string to OutputFormat enum
-    output_format = utils.OutputFormat(output)
-
     # TODO how to display after_id in text mode
     params: dict = {"limit": limit, "join": ["project", "storage", "blob_session"]}
     if filters:  # pragma: no cover
@@ -512,9 +491,9 @@ def list_(
     if all_:  # pragma: no cover
         params["all"] = True
     imports = get_state().fw.get("/xfer/imports", params=params)
-    if output_format == utils.OutputFormat.text:
+    if output == utils.OutputFormat.text:
         rprint(format_page(imports))
-    elif output_format == utils.OutputFormat.yaml:  # pragma: no cover
+    elif output == utils.OutputFormat.yaml:  # pragma: no cover
         utils.autopager(utils.format_yaml(imports))
     else:  # pragma: no cover
         utils.autopager(utils.format_json(imports))
@@ -522,7 +501,7 @@ def list_(
 
 def cancel(
     import_id: str,
-    wait: bool = None,
+    wait: bool = True,
     output: str = "text",
 ) -> None:
     """Cancel an import by ID.
@@ -530,7 +509,6 @@ def cancel(
     Examples:
     fw-beta import cancel <ID>
     """
-    wait = True if wait is None else wait  # default wait on cancel
     try:
         get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
     except ClientError as exc:  # pragma: no cover
@@ -543,7 +521,7 @@ def cancel(
 
 def rerun(
     import_id: str,
-    wait: bool = None,
+    wait: bool = True,
     output: str = "text",
 ) -> None:
     """Re-run an import by ID.
@@ -551,7 +529,6 @@ def rerun(
     Examples:
     fw-beta import rerun <ID>
     """
-    wait = True if wait is None else wait  # default wait on rerun
     try:
         imp = get_state().fw.post(f"/xfer/imports/{import_id}/rerun")
     except ClientError as exc:  # pragma: no cover
@@ -599,9 +576,6 @@ def create_schedule(  # noqa: PLR0913
     overrides = overrides or []
     rules = rules or []
 
-    # Convert output string to OutputFormat enum
-    output_format = utils.OutputFormat(output)
-
     if not label:
         label = "Scheduled import - created via CLI"
     operation = get_import_payload(
@@ -630,10 +604,10 @@ def create_schedule(  # noqa: PLR0913
     )
     operation["type"] = "import"
     try:
-        schedules.create_schedule(cron, start, end, operation, output_format)
+        schedules.create_schedule(cron, start, end, operation, output)
     except ClientError as exc:
         operation = rules_backward_compat(exc, operation)
-        schedules.create_schedule(cron, start, end, operation, output_format)
+        schedules.create_schedule(cron, start, end, operation, output)
 
 
 def get_schedule(
@@ -641,8 +615,7 @@ def get_schedule(
     output: str = "text",
 ) -> None:
     """Get import schedule."""
-    output_format = utils.OutputFormat(output)
-    schedules.get_schedule(schedule_id, "import", output_format)
+    schedules.get_schedule(schedule_id, "import", output)
 
 
 def list_schedules(
@@ -653,7 +626,6 @@ def list_schedules(
     output: str = "text",
 ) -> None:
     """List import schedules."""
-    output_format = utils.OutputFormat(output)
     filters = filters or []
     filters.append("operation.type==import")
     if not all_:
@@ -661,7 +633,7 @@ def list_schedules(
     params = {"filter": ",".join(filters), "limit": limit}
     if after_id:  # pragma: no cover
         params["after_id"] = after_id
-    schedules.list_schedules(params, output_format)
+    schedules.list_schedules(params, output)
 
 
 def update_schedule(
@@ -672,12 +644,11 @@ def update_schedule(
     output: str = "text",
 ):
     """Update a scheduled import by ID."""
-    output_format = utils.OutputFormat(output)
     fw = get_state().fw
     schedule = fw.get(f"/xfer/schedules/{schedule_id}")
     if (op_type := schedule.operation.type) != "import":
         raise Error(f"Unexpected schedule operation type: {op_type}")
-    schedules.update_schedule(schedule_id, cron, start, end, output_format)
+    schedules.update_schedule(schedule_id, cron, start, end, output)
 
 
 def cancel_schedule(
@@ -685,12 +656,11 @@ def cancel_schedule(
     output: str = "text",
 ):
     """Cancel a scheduled import by ID."""
-    output_format = utils.OutputFormat(output)
     fw = get_state().fw
     schedule = fw.get(f"/xfer/schedules/{schedule_id}")
     if (op_type := schedule.operation.type) != "import":
         raise Error(f"Unexpected schedule operation type: {op_type}")
-    schedules.cancel_schedule(schedule_id, output_format)
+    schedules.cancel_schedule(schedule_id, output)
 
 
 # MODELS

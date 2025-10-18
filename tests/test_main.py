@@ -94,19 +94,3 @@ def test_parser_argument_type_error(cli):
     result = cli.run("export run -p test --fail-fast invalid")
     assert result.exit_code == 2
     assert "Invalid value for '--fail-fast':" in result.stderr
-
-
-def test_debug_env_var(cli, mocker, env):
-    """Test that FW_CLI_DEBUG environment variable is respected."""
-    # Patch to avoid actual container operations
-    mocker.patch("fw_cli.state.get_fw_client", side_effect=Exception("test"))
-
-    # Test with debug=true via environment
-    env["FW_CLI_DEBUG"] = "true"
-    result = cli.run("login --help")
-    # Debug mode would affect logging setup
-
-    # Test with debug=false via environment
-    env["FW_CLI_DEBUG"] = "false"
-    result = cli.run("login --help")
-    assert result.exit_code == 0

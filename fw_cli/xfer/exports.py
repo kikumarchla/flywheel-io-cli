@@ -1,7 +1,6 @@
 """Export data from FW to a storage."""
 
 import asyncio
-import enum
 import gzip
 import logging
 import math
@@ -13,6 +12,7 @@ from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from threading import Thread
+from typing import Literal
 
 import aiofiles
 import yaml
@@ -31,7 +31,7 @@ from rich.text import Text
 
 from .. import state, utils
 from .. import styles as s
-from ..exceptions import Error
+from ..exceptions import Error, Exit
 from ..state import get_state
 from . import schedules, storages
 from .utils import (
@@ -53,20 +53,13 @@ def resume_local_export(export_id: str, output):
     """Resume a local export download."""
     exp = get_export(export_id, join=["storage", "blob_session"])
     err_prefix = "Cannot use --resume-local: export"
-
     if not (blob_session := exp.get("blob_session")):
-        raise Error(
-            f"{err_prefix} storage is not local ({exp.get('storage', {}).get('url', 'unknown')})"
-        )
+        raise Error(f"{err_prefix} storage is not local ({exp.storage.url})")
     if not (local_path := blob_session.get("local_path")):
-        raise Error(
-            f"{err_prefix} storage is not local ({exp.get('storage', {}).get('url', 'unknown')})"
-        )
-
+        raise Error(f"{err_prefix} storage is not local ({exp.storage.url})")
     dst_dir = Path(local_path).expanduser().resolve()
     if not dst_dir.is_dir():
         raise Error(f"{err_prefix} local path is not a directory ({dst_dir})")
-
     downloader = LocalFileDownloader(blob_session, dst_dir)
     downloader.start()
 
@@ -85,22 +78,6 @@ def resume_local_export(export_id: str, output):
             downloader.join()
 
 
-class UnzipPath(enum.StrEnum):
-    """Unzip member naming strategies."""
-
-    basename = "basename"
-    underscore = "underscore"
-    original = "original"
-
-
-class Overwrite(enum.StrEnum):
-    """Existing file overwrite strategies."""
-
-    never = "never"
-    auto = "auto"
-    always = "always"
-
-
 class Refs(BaseModel):
     """Export references."""
 
@@ -117,7 +94,7 @@ class ExportCreate(BaseModel):
     description: str | None = None
     refs: Refs
     rules: list[ExportRule]
-    overwrite_existing: Overwrite
+    overwrite_existing: Literal["never", "auto", "always"]
     delete_extra: bool = False
     dry_run: bool = False
     limit: int | None = None
@@ -273,8 +250,7 @@ def get_(  # noqa: PLR0913
         utils.autopager(utils.format_yaml(exp))
     else:
         utils.autopager(utils.format_json(exp))
-    if fail and exp.status2 == "failed":  # pragma: no cover
-        raise Error("Export failed", exit_code=1)
+    raise Exit(code=1 if fail and exp.status2 == "failed" else 0)
 
 
 def list_(
