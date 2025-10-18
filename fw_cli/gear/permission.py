@@ -2,7 +2,6 @@
 
 import logging
 import re
-import typing as t
 from http import HTTPStatus
 
 from fw_client import ClientError, FWClient, ServerError
@@ -24,8 +23,8 @@ class GearPermissions(BaseModel):
     """Gear permissions model."""
 
     default: bool = False
-    projects: t.List[str] = []
-    users: t.List[str] = []
+    projects: list[str] = []
+    users: list[str] = []
 
     def __init__(self, perm_dict):
         """Set default to True if no permissions set."""
@@ -138,7 +137,7 @@ def render_gear_permissions(name: str, perms: GearPermissions, fw: FWClient) -> 
 
 def modify_permissions(
     gear_name: str,
-    permissions: t.Optional[GearPermissions],
+    permissions: GearPermissions | None,
     is_restricted: bool,
     fw: FWClient,
 ) -> GearPermissions:

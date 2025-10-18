@@ -7,7 +7,6 @@ import json
 import multiprocessing
 import re
 import sys
-import typing as t
 from functools import partial
 from pathlib import Path
 from sys import platform
@@ -117,7 +116,7 @@ def get_usage(help_text: str) -> str:
 
 def walk_commands_argparse(
     parser: argparse.ArgumentParser, prefix: str = "", hidden: bool = False
-) -> t.Iterable[dict]:
+) -> list[dict]:
     """Walk through argparse commands and subparsers.
 
     This replaces the Typer/Click-based walk_commands function.

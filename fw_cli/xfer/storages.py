@@ -2,7 +2,6 @@
 
 import enum
 import time
-import typing as t
 from datetime import datetime
 
 from fw_client import errors as client_errors
@@ -262,7 +261,7 @@ def format_storage(storage: dict) -> Table:
     return table
 
 
-def format_page(page: dict) -> t.Union[Text, Table]:
+def format_page(page: dict) -> Text | Table:
     """Format storages page as text."""
     if not page["results"]:
         return Text("Nothing to show")

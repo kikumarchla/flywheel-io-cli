@@ -1,7 +1,6 @@
 """Job Pull module."""
 
 import logging
-import typing as t
 from http import HTTPStatus
 
 from fw_client import ClientError, ServerError
@@ -75,7 +74,7 @@ def file_ref_from_obj(file_: dict) -> dict:
     }
 
 
-def find_parent_for_analysis(file_: dict) -> t.Optional[dict]:
+def find_parent_for_analysis(file_: dict) -> dict | None:
     """Return container ref of parent for an analysis."""
     # Find first non-None id
     parents = file_.get("parents", {})

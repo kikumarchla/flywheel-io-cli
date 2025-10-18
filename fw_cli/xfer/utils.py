@@ -4,8 +4,8 @@ import asyncio
 import enum
 import re
 import traceback
-import typing as t
 from functools import partial
+from typing import Any
 
 from fw_utils import get_datetime
 from pydantic import Field
@@ -13,7 +13,7 @@ from pydantic import Field
 FINALS = {"success", "completed", "skipped", "failed", "canceled", "cancelled"}
 COMPAT = {"canceling": "cancelling", "canceled": "cancelled"}
 
-PartialField: t.Any = partial(partial, Field)
+PartialField: Any = partial(partial, Field)
 StorageOverride = PartialField(discriminator="type")
 
 

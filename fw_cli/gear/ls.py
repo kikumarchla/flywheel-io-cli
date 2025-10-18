@@ -16,7 +16,7 @@ def list_gears(  # noqa: PLR0913
     disabled: bool,
     output: str,
 ):
-    """Implementation for list gears command."""
+    """List installed gears with a simple or full filter."""
     state = get_state()
     filter_ = ""
     if simple_filter:
@@ -34,9 +34,9 @@ def list_gears(  # noqa: PLR0913
         all_versions=all_versions,
         include_invalid=disabled,
     )
-    if output == "text":
+    if output == utils.OutputFormat.text:
         utils.autopager(gear_table(dict(enumerate(gears))))
-    elif output == "yaml":
+    elif output == utils.OutputFormat.yaml:
         utils.autopager(utils.format_yaml(gears))
     else:
         utils.autopager(utils.format_json(gears))

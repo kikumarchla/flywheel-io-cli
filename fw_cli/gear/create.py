@@ -7,8 +7,8 @@ import re
 import shutil
 import subprocess as sp
 import textwrap
-import typing as t
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from rich import print as rprint
@@ -135,7 +135,7 @@ def gear_create(  # noqa: PLR0912, PLR0913
             f"Unknown category {category}, choose one of {list(GearCategory.keys())}"
         )
     rprint(green(f"Using docker image '{image}' with template '{template}'"))
-    manifest: dict[str, t.Any] = {
+    manifest: dict[str, Any] = {
         "author": author,
         "cite": cite,
         "command": "./run.py",
@@ -224,7 +224,7 @@ def git_template(
     directory: Path,
     manifest: dict,
     image: str,
-    branch: t.Optional[str] = None,
+    branch: str | None = None,
 ):
     """Handler for flywheel_poetry template."""
     if not shutil.which("git"):

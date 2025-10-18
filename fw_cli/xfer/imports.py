@@ -8,7 +8,6 @@ import logging
 import math
 import re
 import time
-import typing as t
 from collections import defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
@@ -877,7 +876,7 @@ def format_status(
 ) -> Group:
     """Format status and source/destination lines."""
     id_line = Text.assemble(("ID", "bold"), (f" {import_id}", "cyan"))
-    cols: t.Any = [id_line]
+    cols: list = [id_line]
     # show spinner if status is not final
     if wait and not is_final(progress):  # pragma: no cover
         cols.append(Spinner("dots"))
@@ -902,7 +901,7 @@ def format_progress(
     progress: "Progress2",
     show_pbar: bool = False,
     local_uploader: "LocalFileUploader | None" = None,
-) -> t.Iterable[Table]:
+) -> list[Table]:
     """Format progress information."""
     totals: dict[str, int] = defaultdict(int)
     totals.update(progress.get("totals", {}))
@@ -964,7 +963,7 @@ def format_progress(
 
 def format_lines(
     progress: "Progress2", lines: int = 20
-) -> t.Iterable[Table]:  # pragma: no cover
+) -> list[Table]:  # pragma: no cover
     """Format import event tail as a table of src/dst items."""
     files: dict = {}
     for item in reversed(progress.get("items", [])):
@@ -996,7 +995,7 @@ def format_lines(
 
 def format_tree(
     proj: str, progress: "Progress2", lines: int = 20
-) -> t.Iterable[Tree]:  # pragma: no cover
+) -> list[Tree]:  # pragma: no cover
     """Format import event tail in the fw tree hierarchy."""
     root = Node(name=proj)
     for item in reversed(progress.get("items", [])):
@@ -1018,7 +1017,7 @@ def format_tree(
         yield root.tree()
 
 
-def format_page(page: dict) -> t.Union[Text, Table]:
+def format_page(page: dict) -> Text | Table:
     """Format list of imports page as text."""
     if not page["results"]:
         return Text("Nothing to show")
@@ -1324,7 +1323,7 @@ class LocalFileUploader(Thread):
 
     def render(self):
         """Return a progress bar for the upload."""
-        cols: t.Any = [s.bold("Upload")]
+        cols: list = [s.bold("Upload")]
         if not self.scanning and not self.totals.total_files:
             return
         pbar = utils.MultiColorProgressBar(

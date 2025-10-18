@@ -5,8 +5,8 @@ import logging
 import shutil
 import tempfile
 import textwrap
-import typing as t
 from pathlib import Path
+from typing import Any
 
 from fw_client import ClientError, FWClient, ServerError
 from fw_gear.config import Config
@@ -211,7 +211,7 @@ def add_fw_input(client: FWClient, val: str) -> tuple[Path, dict]:
     return dst_file, info
 
 
-def format_val(name: str, val: t.Dict[str, str]) -> str:
+def format_val(name: str, val: dict[str, str]) -> str:
     """Helper function pretty format manifest input/config options."""
     title = f"* Name: {name}\n"
     if "base" in val:
@@ -258,7 +258,7 @@ def save_backup(conf):
     return None
 
 
-def handle_config_def(name: str, val_str: str, definition: dict) -> t.Any:
+def handle_config_def(name: str, val_str: str, definition: dict) -> Any:
     """Helper to handle definition of config option in the manifest.
 
     Tries to check whether value is allowed, and return properly typed value
@@ -273,7 +273,7 @@ def handle_config_def(name: str, val_str: str, definition: dict) -> t.Any:
     # decouple checking validity and type checking... - Nate
     type_def = definition.get("type")
     enum_def = definition.get("enum")
-    val: t.Any = val_str
+    val: Any = val_str
 
     # Check if given value is allowed in enum options.
     def _check_enum(x):

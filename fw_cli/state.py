@@ -5,11 +5,11 @@ import logging
 import os
 import re
 import sys
-import typing as t
 from contextlib import suppress
 from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import yaml
 from fw_client import FWClient
@@ -96,7 +96,7 @@ class Profile(BaseModel):
 class Config(BaseModel):
     """Config model."""
 
-    profiles: t.List[Profile] = []
+    profiles: list[Profile] = []
 
 
 def get_config(config_file: Path) -> Config:
@@ -198,7 +198,7 @@ class State:
         self.secure_config()
         self.truncate_logs()
 
-    def __setattr__(self, name: str, value: t.Any) -> None:
+    def __setattr__(self, name: str, value: Any) -> None:
         """Set an attribute value by name on the instance."""
         if name == "ssl_verify":
             value = validate_ssl_verify(value)

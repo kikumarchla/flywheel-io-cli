@@ -1,6 +1,5 @@
 """Job list module."""
 
-import typing as t
 from datetime import timedelta
 
 from dateutil import parser
@@ -36,7 +35,7 @@ def render_date(date: str) -> str:
     return parsed.strftime("%b %d, %Y %H:%M:%S")
 
 
-def render_origin(origin: t.Optional[str]) -> str:  # pragma: no cover
+def render_origin(origin: str | None) -> str:  # pragma: no cover
     """Render origin column values."""
     if origin:
         return origin
@@ -174,9 +173,9 @@ def build_filter(
     return ",".join([c for c in components if c])
 
 
-def component(key: str, val: t.List[str]) -> t.Optional[str]:
+def component(key: str, val: list[str]) -> str | None:
     """Build component of filter."""
-    c: t.Optional[str] = None
+    c: str | None = None
     if len(val) > 1:
         c = f"{key}=|["  # type: ignore
         c += ",".join(val)

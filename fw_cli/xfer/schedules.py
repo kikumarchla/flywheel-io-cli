@@ -1,7 +1,5 @@
 """Xfer schedule models and helpers."""
 
-import typing as t
-
 from croniter import croniter
 from fw_client import NotFound
 from fw_utils import AttrDict, get_datetime
@@ -18,7 +16,7 @@ from ..state import get_state
 DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
-def validate_cron(cls, value: t.Optional[str]) -> t.Optional[str]:
+def validate_cron(cls, value: str | None) -> str | None:
     """Validate cron expression."""
     if value:
         assert croniter.is_valid(value), "invalid cron expression"
@@ -28,9 +26,9 @@ def validate_cron(cls, value: t.Optional[str]) -> t.Optional[str]:
 class ScheduleCreate(BaseModel):
     """Schedule POST payload schema."""
 
-    start: t.Optional[utils.DateTime] = None
-    end: t.Optional[utils.DateTime] = None
-    cron: t.Optional[str] = None
+    start: utils.DateTime | None = None
+    end: utils.DateTime | None = None
+    cron: str | None = None
     operation: dict
 
     validate_cron = field_validator("cron")(validate_cron)
@@ -39,17 +37,17 @@ class ScheduleCreate(BaseModel):
 class ScheduleUpdate(BaseModel):
     """Schedule PATCH payload schema."""
 
-    start: t.Optional[utils.DateTime] = None
-    end: t.Optional[utils.DateTime] = None
-    cron: t.Optional[str] = None
+    start: utils.DateTime | None = None
+    end: utils.DateTime | None = None
+    cron: str | None = None
 
     validate_cron = field_validator("cron")(validate_cron)
 
 
 def create_schedule(
-    cron: t.Optional[str],
-    start: t.Optional[str],
-    end: t.Optional[str],
+    cron: str | None,
+    start: str | None,
+    end: str | None,
     operation: dict,
     output: utils.OutputFormat,
 ) -> None:
@@ -102,9 +100,9 @@ def list_schedules(params: dict, output: utils.OutputFormat) -> None:
 
 def update_schedule(
     schedule_id: str,
-    cron: t.Optional[str],
-    start: t.Optional[str],
-    end: t.Optional[str],
+    cron: str | None,
+    start: str | None,
+    end: str | None,
     output: utils.OutputFormat,
 ) -> None:
     """Update a schedule by id."""
@@ -154,7 +152,7 @@ def print_schedule(schedule: AttrDict) -> None:
     rprint(Text.assemble(("Storage", "bold"), f" {schedule.storage.url}"))
 
 
-def format_schedule_page(page: dict) -> t.Union[Text, Table]:
+def format_schedule_page(page: dict) -> Text | Table:
     """Format list of schedules page as text."""
     if not page["results"]:
         return Text("Nothing to show")

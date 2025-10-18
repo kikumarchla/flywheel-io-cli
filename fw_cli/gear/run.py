@@ -4,7 +4,6 @@ import json
 import logging
 import shutil
 import tempfile
-import typing as t
 from pathlib import Path
 
 from fw_gear.config import Config
@@ -96,9 +95,7 @@ def run_gear(  # noqa: PLR0913
     write_run_sh(" ".join(res.args), gear_dir, image)
 
 
-def populate_target(
-    wdir: Path, target: t.Optional[Path]
-) -> t.Tuple[Config, Manifest, Path]:
+def populate_target(wdir: Path, target: Path | None) -> tuple[Config, Manifest, Path]:
     """Populate target directory with gear structure."""
     workdir = Path(wdir).resolve()
     # Require valid manifest

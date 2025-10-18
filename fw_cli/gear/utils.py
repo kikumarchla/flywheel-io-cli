@@ -6,9 +6,10 @@ import re
 import shutil
 import subprocess as sp
 import textwrap
-import typing as t
+from collections.abc import Iterable
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 from fw_client import ClientError, FWClient, ServerError
 from fw_gear.config import Config, ConfigValidationError
@@ -40,7 +41,7 @@ class StrEnum(enum.StrEnum):
     """Class of helpers for enumerated strings."""
 
     @classmethod
-    def keys(cls: t.Type["StrEnum"]) -> t.KeysView[str]:
+    def keys(cls: type["StrEnum"]) -> Iterable[str]:
         """Return class keys."""
         return cls.__members__.keys()
 
@@ -55,7 +56,7 @@ class GearCategory(StrEnum):
     qa = "qa"
 
 
-def get_manifest(path: Path) -> t.Optional[Manifest]:
+def get_manifest(path: Path) -> Manifest | None:
     """Get manifest at file ignoring validation."""
     manifest = None
     if path.exists() and path.is_file():
@@ -64,7 +65,7 @@ def get_manifest(path: Path) -> t.Optional[Manifest]:
 
 
 # Ignore coverage for now
-def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
+def validate_manifest(workdir: Path, err: bool = True) -> Manifest | None:
     """Validate manifest.json return manifest object if successful, fail otherwise."""
     manifest_path = Path(workdir) / "manifest.json"
     manifest = get_manifest(manifest_path)
@@ -82,7 +83,7 @@ def validate_manifest(workdir: Path, err: bool = True) -> t.Optional[Manifest]:
 
 def validate_config(
     workdir: Path, err: bool = True
-) -> t.Optional[Config]:  # pragma: no cover
+) -> Config | None:  # pragma: no cover
     """Validate config.json return config object if successful, fail otherwise."""
     config_path = Path(workdir) / "config.json"
     if not config_path.is_file():
@@ -99,7 +100,7 @@ def validate_config(
     return conf
 
 
-def attempt_to_correct_manifest(gear: t.Dict):
+def attempt_to_correct_manifest(gear: dict):
     """Take in a manifest and attempt to correct.
 
     Uses default manifest types from jsonschema to correct null values.
@@ -121,7 +122,7 @@ def attempt_to_correct_manifest(gear: t.Dict):
                 gear[k] = ""
 
 
-def mount_dirs(directory: Path) -> t.List[str]:
+def mount_dirs(directory: Path) -> list[str]:
     """Return list of default directories to mount in docker format."""
     dirs = []
     dirs_to_mount = [
@@ -142,8 +143,8 @@ def mount_dirs(directory: Path) -> t.List[str]:
 def download_gear(
     fw: FWClient,
     client: ContainerClient,
-    gear: t.Dict,
-) -> t.Dict:
+    gear: dict,
+) -> dict:
     """Download gear from a FW site.
 
     Args:
@@ -189,7 +190,7 @@ def upload_gear(
     fw: FWClient,
     client: ContainerClient,
     src_image: str,
-    gear_doc: t.Dict,
+    gear_doc: dict,
 ):
     """Upload a gear to a FW site.
 
@@ -197,7 +198,7 @@ def upload_gear(
         fw: FW API Client
         client: Container Client
         src_image: Local gear image name
-        gear_doc (t.Dict): Gear document.
+        gear_doc (dict): Gear document.
     """
     domain = fw.base_url.netloc.decode()
     gear_name = gear_doc["gear"]["name"]
@@ -285,8 +286,8 @@ def get_container_by_id(container_id: str, fw: FWClient) -> dict:
 
 
 def parse_gear_name_or_id(
-    names_or_ids: t.List[str],
-) -> t.Tuple[t.List[str], t.List[str]]:
+    names_or_ids: list[str],
+) -> tuple[list[str], list[str]]:
     """Parse names or ids from a list of possibly both by regex.."""
     names = []
     ids = []
@@ -300,8 +301,8 @@ def parse_gear_name_or_id(
 
 
 def gear_dict_from_names_or_ids(
-    names_or_ids: t.List[str], fw: FWClient, **kwargs
-) -> t.Dict:
+    names_or_ids: list[str], fw: FWClient, **kwargs
+) -> dict:
     """Helper to get gear dictionary from names or ids."""
     names, ids = parse_gear_name_or_id(names_or_ids)
     try:
@@ -313,7 +314,7 @@ def gear_dict_from_names_or_ids(
 
 def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
     """Get all gears matching a filter."""
-    params: t.Dict[str, t.Any] = {
+    params: dict[str, Any] = {
         "all_versions": True,
         "include_invalid": True,
     }
@@ -338,7 +339,7 @@ def get_gears_by_filter(filter_: str, fw: FWClient, **kwargs):
 
 def get_gears_by_name_or_label(
     name_or_label: str, remaining_filter_: str, fw: FWClient, **kwargs
-) -> t.Optional[t.Dict]:
+) -> dict | None:
     """Retrieve gears by name/label. Search with "gear.name" first, fall back to "gear.label"."""
     name_filter_ = f"gear.name={name_or_label}," + remaining_filter_
     name = get_gears_by_filter(name_filter_, fw, **kwargs)
@@ -371,7 +372,7 @@ def get_gear_doc_by_id(id_: str, fw: FWClient):
     return dict(res)
 
 
-def gears_dict(names: t.List[str], ids: t.List[str], fw: FWClient, **kwargs) -> t.Dict:
+def gears_dict(names: list[str], ids: list[str], fw: FWClient, **kwargs) -> dict:
     """Create a list of gear dictionaries from names or ids.
 
     Returns:
@@ -382,7 +383,7 @@ def gears_dict(names: t.List[str], ids: t.List[str], fw: FWClient, **kwargs) -> 
         references when an item is poped.
     """
     idx = 0
-    gear_dict: t.Dict = {}
+    gear_dict: dict = {}
     for name in names:
         if ":" in name:
             n, v = name.split(":")
@@ -398,7 +399,7 @@ def gears_dict(names: t.List[str], ids: t.List[str], fw: FWClient, **kwargs) -> 
     return gear_dict
 
 
-def split_gear_dict(gear_dict: dict) -> t.Tuple[list, list]:
+def split_gear_dict(gear_dict: dict) -> tuple[list, list]:
     """Split gear dictionary into unique gears and duplicates.
 
     Duplicates need to be rendered as a table for the user to choose, and
@@ -430,7 +431,7 @@ def split_gear_dict(gear_dict: dict) -> t.Tuple[list, list]:
     return unique, duplicate
 
 
-def gear_table(gear_dict: t.Dict) -> Table:  # pragma: no cover
+def gear_table(gear_dict: dict) -> Table:  # pragma: no cover
     """Get table of gears."""
     table = Table("", "id", "name", "label", "version", "enabled")
     for idx, g in gear_dict.items():
@@ -452,7 +453,7 @@ class ProgressWithHeader(Progress):  # pragma: no cover
         """Remove all tasks from self."""
         self._tasks = {}
 
-    def make_tasks_table(self, tasks: t.Iterable[Task]) -> Table:
+    def make_tasks_table(self, tasks: Iterable[Task]) -> Table:
         """Get a table to render the Progress display."""
         table_columns = (
             (
@@ -510,7 +511,7 @@ def run_cmd(cmd, **kwargs) -> sp.CompletedProcess:
     sp.run(cmd, **kwargs)  # noqa: PLW1510
 
 
-def param_in_list(params: t.List[str], param: str) -> bool:
+def param_in_list(params: list[str], param: str) -> bool:
     """Check if a parameter is in a list of parameters.
 
     This function searches for the specified parameter in the list with the same
@@ -526,7 +527,7 @@ def param_in_list(params: t.List[str], param: str) -> bool:
     return param in params or any(f"{param}=" in s for s in params)
 
 
-def extract_and_remove_param(params: t.List[str], param: str) -> t.Optional[str]:
+def extract_and_remove_param(params: list[str], param: str) -> str | None:
     """Extract and remove the first instance of a parameter and its value from a list.
 
     This function searches for the specified parameter in the list. If the parameter

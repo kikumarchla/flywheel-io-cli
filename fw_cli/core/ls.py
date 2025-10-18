@@ -2,8 +2,8 @@
 
 import datetime
 import re
-import typing as t
 from functools import cache
+from typing import Callable
 
 from fw_utils import hrsize
 from pydantic import BaseModel
@@ -52,10 +52,10 @@ class Node(BaseModel):
     name: str
     modified: datetime.datetime
     perms: Permissions
-    size: t.Optional[int]
+    size: int | None
 
     @property
-    def sort_key(self) -> t.Tuple[int, str]:
+    def sort_key(self) -> tuple[int, str]:
         """Return node sort key."""
         return TYPES.index(self.type), self.name.lower()
 
@@ -64,7 +64,7 @@ class Node(BaseModel):
         return self.sort_key < other.sort_key
 
 
-def resolve(path: t.List[str], exhaustive: bool = False) -> t.List[Node]:
+def resolve(path: list[str], exhaustive: bool = False) -> list[Node]:
     """Return list of nodes from the resolve response."""
     state = get_state()
     user_id = state.profile.id
@@ -116,13 +116,13 @@ def get_rwd_perms(child, perm) -> Permissions:
 
 
 @cache
-def get_actions(role_id: str) -> t.Set[str]:
+def get_actions(role_id: str) -> set[str]:
     """Return the set of actions for the given role."""
     return set(get_state().fw.get(f"/api/roles/{role_id}").actions)
 
 
 SPACER = "-"
-STYLES: t.Dict[str, t.Callable] = {
+STYLES: dict[str, Callable] = {
     "perm_t": styles.ansi_fn("bold blue"),
     "perm_t_alt": styles.bold,
     "perm_r": styles.ansi_fn("bold green"),
@@ -135,9 +135,9 @@ STYLES: t.Dict[str, t.Callable] = {
 }
 
 
-def format_table(nodes: t.List[Node]) -> Table:
+def format_table(nodes: list[Node]) -> Table:
     """Return a list of nodes formatted as a table."""
-    header: t.List[t.Union[str, Column]] = [
+    header: list[str | Column] = [
         "Perms",
         Column("Size", justify="right"),
         "Modified",
@@ -149,7 +149,7 @@ def format_table(nodes: t.List[Node]) -> Table:
     return table
 
 
-def format_node(node: Node) -> t.List[str]:
+def format_node(node: Node) -> list[str]:
     """Return the formatted columns for a node."""
     return [
         format_perms(node),

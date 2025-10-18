@@ -4,7 +4,6 @@ import enum
 import json
 import os
 import re
-import typing as t
 from collections import defaultdict
 from datetime import datetime
 from difflib import get_close_matches
@@ -13,6 +12,7 @@ from http import HTTPStatus
 from itertools import chain, islice
 from pathlib import Path
 from shutil import get_terminal_size, which
+from typing import Annotated, TypeVar, cast
 
 import fw_storage.config
 import yaml
@@ -36,11 +36,12 @@ from .styles import PULSE_SIZE, status, to_ansi
 
 # TODO consolidate redundancy with ls
 TYPES = ["group", "project", "subject", "session", "acquisition", "analysis", "file"]
-NAME_KEY: t.Dict[str, str] = defaultdict(lambda: "label", group="_id", file="name")
+NAME_KEY: dict[str, str] = defaultdict(lambda: "label", group="_id", file="name")
 ID_RE = re.compile(r"[0-9a-f]{24}")
-FWPath = t.TypeVar("FWPath", str, t.List[str])
-ModelType = t.TypeVar("ModelType", bound=BaseModel)
-DateTime = t.Annotated[
+
+FWPath = TypeVar("FWPath", str, list[str])
+ModelType = TypeVar("ModelType", bound=BaseModel)
+DateTime = Annotated[
     datetime,
     BeforeValidator(get_datetime),
     PlainSerializer(format_datetime),
@@ -55,7 +56,7 @@ class OutputFormat(enum.StrEnum):
     yaml = "yaml"
 
 
-def format_json(data: dict) -> t.Union[Text, Syntax]:
+def format_json(data: dict) -> Text | Syntax:
     """Format dict as json string with colors if terminal."""
     text = json.dumps(data, indent=4)
     console = get_console()
@@ -64,7 +65,7 @@ def format_json(data: dict) -> t.Union[Text, Syntax]:
     return Text(text)
 
 
-def format_yaml(data: dict) -> t.Union[Text, Syntax]:
+def format_yaml(data: dict) -> Text | Syntax:
     """Format dict as yaml string with colors if terminal."""
     text = yaml.safe_dump(data)
     console = get_console()
@@ -73,7 +74,7 @@ def format_yaml(data: dict) -> t.Union[Text, Syntax]:
     return Text(text)
 
 
-def load_model(cls: t.Type[ModelType], data: str) -> dict:
+def load_model(cls: type[ModelType], data: str) -> dict:
     """Return pydantic model dict loaded from an inline YAML string."""
     keys = cls.model_fields.keys()
     data = re.sub(r"^\s*\{?\s*", "{", data)
@@ -103,7 +104,7 @@ class Node:
         self.name = node[NAME_KEY[self.type]]
 
     @property
-    def sort_key(self) -> t.Tuple[int, str]:  # pragma: no cover
+    def sort_key(self) -> tuple[int, str]:  # pragma: no cover
         """Return node sort key."""
         # TODO natsort
         return TYPES.index(self.type), self.name.lower()
@@ -151,7 +152,7 @@ def lookup_project_id(proj: str) -> str:
 
 # TODO diskcache memoization
 # TODO request timeout - maybe globally in state?
-def lookup(path: FWPath) -> t.Optional[Node]:
+def lookup(path: FWPath) -> Node | None:
     """Return nodes resolved for the given path."""
     path = split_path(path) if isinstance(path, str) else path  # type: ignore
     try:
@@ -163,24 +164,24 @@ def lookup(path: FWPath) -> t.Optional[Node]:
     return Node(response)
 
 
-def resolve(path: t.List[str]) -> t.List[Node]:  # pragma: no cover
+def resolve(path: list[str]) -> list[Node]:  # pragma: no cover
     """Return list of (child) nodes resolved for the given path."""
     # TODO handle 404 as []?
     response = get_state().fw.post("/api/resolve", json={"path": path})
     return sorted(Node(child) for child in response.children)
 
 
-def split_path(path: str) -> t.List[str]:
+def split_path(path: str) -> list[str]:
     """Return fw-path splitted to a list of strings."""
     return path.replace("fw://", "").split("/")
 
 
-def join_path(path: t.List[str]) -> str:  # pragma: no cover
+def join_path(path: list[str]) -> str:  # pragma: no cover
     """Return fw-path joined from a list of strings."""
     return f"fw://{'/'.join(path)}"
 
 
-def complete_path(fwpath: str, max_len: int = 6) -> t.List[str]:  # pragma: no cover
+def complete_path(fwpath: str, max_len: int = 6) -> list[str]:  # pragma: no cover
     """Return possible fw-path completions for the given fragment."""
     if "fw://".startswith(fwpath):
         fwpath = "fw://"
@@ -189,7 +190,7 @@ def complete_path(fwpath: str, max_len: int = 6) -> t.List[str]:  # pragma: no c
         return []
     parents = path[:-1]
     hint = path[-1] if path else ""
-    path_: t.List[str] = []
+    path_: list[str] = []
     for name in parents:
         matches = get_matches(name, resolve(path_))
         path_.append(matches[0].name)
@@ -203,9 +204,7 @@ def complete_path(fwpath: str, max_len: int = 6) -> t.List[str]:  # pragma: no c
     return paths
 
 
-def get_matches(
-    name: str, candidates: t.List[Node]
-) -> t.List[Node]:  # pragma: no cover
+def get_matches(name: str, candidates: list[Node]) -> list[Node]:  # pragma: no cover
     """Return nodes matching the given name fragment."""
     name = name.lower()
     candidate_map = {c.name.lower(): c for c in candidates}
@@ -219,7 +218,7 @@ def get_matches(
 
 
 def autopager(
-    text: t.Union[str, t.Iterable[str], RenderableType],
+    text: str | list[str] | RenderableType,
 ) -> None:  # pragma: no cover
     """Automatically use pager based on the terminal height."""
     console = get_console()
@@ -230,7 +229,7 @@ def autopager(
         return
     if isinstance(text, str):
         text = map(lambda line: f"{line}\n", text.splitlines())
-    text = t.cast(t.Iterable[str], text)
+    text = cast(list[str], text)
     term_height = get_terminal_size()[1]
     head = list(islice(text, term_height))
     if len(head) < term_height - 1:
@@ -312,10 +311,10 @@ class MultiColorProgressBar(ProgressBar):
         color_system: str,
         no_color: bool,
         ascii: bool = False,
-    ) -> t.List[Segment]:  # pragma: no cover
+    ) -> list[Segment]:  # pragma: no cover
         """Get a list of segments to render a pulse animation."""
         bar = "-" if ascii else "━"
-        segments: t.List[Segment] = []
+        segments: list[Segment] = []
         segments += [Segment(bar, fore_style)]
         segments += [Segment(bar, back_style)] * ((self.width or PULSE_SIZE) - 1)
         return segments

@@ -1,7 +1,6 @@
 """Common gear option commands."""
 
 import logging
-import typing as t
 from pathlib import Path
 
 from fw_client import ClientError, ServerError
@@ -86,9 +85,9 @@ def _change_availability(name_or_id: str, enable) -> None:  # noqa: PLR0912
         rprint(gear_table(gear_dict))
 
 
-def parse_to_handle(to_handle: str) -> t.List[int]:
+def parse_to_handle(to_handle: str) -> list[int]:
     """Parse input of gears to handle."""
-    to_return: t.List[int] = []
+    to_return: list[int] = []
     sections = [to_handle]
     try:
         if "," in to_handle:

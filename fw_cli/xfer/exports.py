@@ -6,7 +6,6 @@ import gzip
 import logging
 import math
 import time
-import typing as t
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -115,16 +114,16 @@ class ExportCreate(BaseModel):
     """Export create / POST payload schema."""
 
     label: str = Field(default_factory=partial(get_default_label, "Export"))
-    description: t.Optional[str] = None
+    description: str | None = None
     refs: Refs
-    rules: t.List[ExportRule]
+    rules: list[ExportRule]
     overwrite_existing: Overwrite
     delete_extra: bool = False
     dry_run: bool = False
-    limit: t.Optional[int] = None
-    fail_fast: t.Optional[str] = None
+    limit: int | None = None
+    fail_fast: str | None = None
     ignore_conflicts: bool = False
-    storage_override: t.Optional[StorageConfigOverride] = StorageOverride(None)
+    storage_override: StorageConfigOverride | None = StorageOverride(None)
 
 
 def run(  # noqa: PLR0913
@@ -243,7 +242,7 @@ def get_(  # noqa: PLR0913
     fail: bool = False,
     report: str | None = None,
     output: utils.OutputFormat = utils.OutputFormat.text,
-    downloader: t.Optional["LocalFileDownloader"] = None,
+    downloader: "LocalFileDownloader | None" = None,
 ):
     """Low level get export by ID function shared between multiple commands."""
     fw = get_state().fw
@@ -489,7 +488,7 @@ def get_export_payload(**kwargs) -> dict:
                 new_msg = msg.replace(to_replace, "exports_manage")
                 raise Error(new_msg) from None
             raise
-    override_dict: t.Optional[dict] = None
+    override_dict: dict | None = None
     if storage_override := kwargs.pop("storage_override", None):
         override_dict = utils.load_storage_override(storage_type, storage_override)
     rule_0 = {
@@ -600,7 +599,7 @@ def format_status(
 ) -> Group:
     """Format status and source/destination lines."""
     id_line = Text.assemble(("ID", "bold"), (f" {export_id}", "cyan"))
-    cols: t.Any = [id_line]
+    cols: list = [id_line]
     # show spinner if status is not final
     if wait and not is_final(progress):  # pragma: no cover
         cols.append(Spinner("dots"))
@@ -624,11 +623,11 @@ def format_status(
 def format_progress(
     progress: AttrDict,
     show_pbar: bool = False,
-    downloader: t.Optional["LocalFileDownloader"] = None,
-) -> t.Iterable[Table]:
+    downloader: "LocalFileDownloader | None" = None,
+) -> list[Table]:
     """Format line with progress bar."""
     totals = progress.get("totals", {})
-    cols: t.Any = []
+    cols: list = []
     df, db = totals.get("discovered_files") or 0, totals.get("discovered_bytes") or 0
     ff, fb = totals.get("failed_files") or 0, totals.get("failed_bytes") or 0
     sf, sb = totals.get("skipped_files") or 0, totals.get("skipped_bytes") or 0
@@ -685,7 +684,7 @@ def format_progress(
         yield grid
 
 
-def format_page(page: dict) -> t.Union[Text, Table]:
+def format_page(page: dict) -> Text | Table:
     """Format list of exports page as text."""
     if not page["results"]:
         return Text("Nothing to show")
@@ -843,7 +842,7 @@ class LocalFileDownloader(Thread):
 
     def render(self):
         """Return a progress bar for the download."""
-        cols: t.Any = [s.bold("Download")]
+        cols: list = [s.bold("Download")]
         if not (self.scanning or self.totals.total_files):
             return  # pragma: no cover
         pbar = utils.MultiColorProgressBar(
@@ -884,7 +883,7 @@ class LocalFileDownloader(Thread):
         for task in asyncio.all_tasks(self.loop):  # pragma: no cover
             task.cancel()
 
-    def join(self, timeout: t.Optional[float] = None):
+    def join(self, timeout: float | None = None):
         """Wait until the thread terminates."""
         super().join(timeout)
 
@@ -929,7 +928,7 @@ class DownloadTotals:
     completed_files: int = 0
     completed_bytes: int = 0
 
-    _prev: t.Optional["DownloadTotals"] = None
+    _prev: "DownloadTotals | None" = None
 
     @property
     def remaining_files(self) -> int:  # pragma: no cover
@@ -951,7 +950,7 @@ class DownloadTotals:
             setattr(self, k, getattr(self, k) + v)
 
     @property
-    def current_speed(self) -> t.Optional[DownloadSpeed]:
+    def current_speed(self) -> DownloadSpeed | None:
         """Return the current download speed."""
         if not self._prev:  # pragma: no cover
             return None

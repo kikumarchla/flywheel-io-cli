@@ -3,7 +3,6 @@
 import json
 import logging
 import re
-import typing as t
 from pathlib import Path
 
 from fw_gear.manifest import Manifest
@@ -81,7 +80,7 @@ def gear_build(  # noqa: PLR0913
         )
 
 
-def validate_args(directory: Path) -> t.Tuple[str, Path, Manifest]:
+def validate_args(directory: Path) -> tuple[str, Path, Manifest]:
     """Helper function to validate arguments."""
     # Manifest must exist
     manifest = validate_manifest(directory)
@@ -98,7 +97,7 @@ def validate_args(directory: Path) -> t.Tuple[str, Path, Manifest]:
     return image_tag, directory, manifest  # type: ignore
 
 
-def handle_ignore(block: t.List[str]) -> t.Set[str]:
+def handle_ignore(block: list[str]) -> set[str]:
     """Validate arguments."""
     ignorelist = IGNORE.copy()
     for item in block:
@@ -126,7 +125,7 @@ def handle_env(
     out: bytes,
     manifest: Manifest,
     manifest_file: Path,
-    ignorelist: t.Set[str],
+    ignorelist: set[str],
     dry_run: bool,
 ) -> None:
     """Handle environment variables."""

@@ -68,23 +68,13 @@ def gear_install(
                     upload_gear(state.fw, client, image, manifest)
                     rprint(f"Upload of {gear_name}:{gear_version} succeeded.")
                 except (ClientError, ServerError) as e:
-                    error_msg = getattr(
-                        e, "message", str(e.args[0]) if e.args else "Unknown error"
-                    )
-                    raise Error(
-                        f"{error_msg}\nUpload of {gear_name}:{gear_version} failed."
-                    )
+                    raise Error(f"{e}\nUpload of {gear_name}:{gear_version} failed.")
             else:
                 try:
                     state.fw.post(f"/api/gears/{gear_name}", json=manifest)
                     rprint(f"Upload of {gear_name}:{gear_version} succeeded.")
                 except (ClientError, ServerError) as e:
-                    error_msg = getattr(
-                        e, "message", str(e.args[0]) if e.args else "Unknown error"
-                    )
-                    raise Error(
-                        f"{error_msg}\nUpload of {gear_name}:{gear_version} failed."
-                    )
+                    raise Error(f"{e}\nUpload of {gear_name}:{gear_version} failed.")
 
         else:
             raise Error("Abandoned gear upload to site. Exiting.")
