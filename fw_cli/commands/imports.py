@@ -30,16 +30,14 @@ log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
-def handle_resume_local(parser, namespace, values, option_string=None):
+def handle_resume_local(namespace, import_id):
     """Handle --resume-local to resume a previously interrupted local upload."""
     from .. import utils
     from ..xfer.imports import resume_local_import
 
-    import_id = values
     output = getattr(namespace, "output", utils.OutputFormat.text)
     tree = getattr(namespace, "tree", False)
     resume_local_import(import_id, output, tree)
-    parser.exit(0)
 
 
 def cmd_import_test(args):

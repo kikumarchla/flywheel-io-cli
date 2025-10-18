@@ -1,3 +1,5 @@
+"""List FW hierarchy."""
+
 import datetime
 import re
 import typing as t

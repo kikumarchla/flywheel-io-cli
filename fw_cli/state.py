@@ -259,9 +259,12 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
                 release_minor = minor(core_v.get("flywheel_release", ""))
                 compat_vers = cli_v.get(release_minor)
         if release_minor and compat_vers:
-            compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
-            compat_vers.reverse()
-            latest_ver = compat_vers[0]
+            if "stable" in compat_vers:
+                latest_ver = "stable"
+            else:
+                compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
+                compat_vers.reverse()
+                latest_ver = compat_vers[0]
             profile.compat = Compat(
                 release_minor=release_minor,
                 compat_minors=compat_vers,

@@ -26,7 +26,7 @@ from .commands.login import login_command, logout_command
 from .commands.ls import ls_command
 from .commands.update import update_command
 from .exceptions import Abort, Error, Exit
-from .parser import CLI
+from .parser import CLI, eager_action
 from .styles import cyan, red, yellow
 
 log = logging.getLogger(__name__)
@@ -75,32 +75,24 @@ def setup_global_state(args):
     log.info(f"Using container client {state.container_client}")
 
 
-class VersionAction(argparse.Action):
-    """Custom action for --version flag."""
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        """Print the version and exit."""
-        rprint(f"Flywheel CLI (beta) {cyan(__version__)}")
-        parser.exit()
+def show_version():
+    """Print the version and exit."""
+    rprint(f"Flywheel CLI (beta) {cyan(__version__)}")
 
 
-class CollectLogsAction(argparse.Action):  # pragma: no cover
-    """Custom action for --collect-logs."""
+def collect_logs(path: str | None):  # pragma: no cover
+    """Collect logs to the specified directory."""
+    from .state import get_state
 
-    def __call__(self, parser, namespace, values, option_string=None):
-        """Collect logs to the specified directory."""
-        from .state import get_state
+    dst_dir = Path(path or "").resolve().absolute()
+    if not dst_dir.is_dir():
+        raise Error(f"Path {dst_dir} is not a directory")
 
-        dst_dir = Path(values).resolve().absolute()
-        if not dst_dir.is_dir():
-            parser.error(f"Path {dst_dir} is not a directory")
-
-        path = dst_dir / f"fw-cli-logs-{time.time()}.tar.gz"
-        rprint(f"Collecting logs to {path}")
-        logs_dir = get_state().app_dir / "logs"
-        with tarfile.open(path, "w:gz") as tar:
-            tar.add(logs_dir, arcname=logs_dir.name)
-        parser.exit()
+    dst_file = dst_dir / f"fw-cli-logs-{time.time()}.tar.gz"
+    rprint(f"Collecting logs to {dst_file}")
+    logs_dir = get_state().app_dir / "logs"
+    with tarfile.open(dst_file, "w:gz") as tar:
+        tar.add(logs_dir, arcname=logs_dir.name)
 
 
 def show_completion():  # pragma: no cover # noqa: PLR0912
@@ -319,7 +311,7 @@ def add_global_arguments(parser):
     parser.add_argument(
         "-V",
         "--version",
-        action=VersionAction,
+        action=eager_action(show_version),
         nargs=0,
         help="Show the CLI version and exit",
     )
@@ -331,7 +323,8 @@ def add_global_arguments(parser):
     parser.add_argument(
         "--collect-logs",
         metavar="DIR",
-        action=CollectLogsAction,
+        nargs="?",
+        action=eager_action(collect_logs),
         help="Collect logs to a tarball to help diagnose issues [default: pwd]",
     )
     parser.add_argument(

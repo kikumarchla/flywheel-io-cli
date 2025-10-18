@@ -30,15 +30,13 @@ from .utils import (
 log = logging.getLogger(__name__)
 
 
-def handle_resume_local(parser, namespace, values, option_string=None):
+def handle_resume_local(namespace, export_id):
     """Handle --resume-local to resume a previously interrupted local download."""
     from .. import utils
     from ..xfer.exports import resume_local_export
 
-    export_id = values
     output = getattr(namespace, "output", utils.OutputFormat.text)
     resume_local_export(export_id, output)
-    parser.exit(0)
 
 
 def cmd_export_run(args):

@@ -430,7 +430,7 @@ def process_markup(text):
     return text
 
 
-def eager_action(func: Callable, **kwargs) -> type[argparse.Action]:
+def eager_action(func: Callable) -> type[argparse.Action]:
     """Create an eager action class from a function that can exit early."""
 
     class CustomAction(argparse.Action):
@@ -438,12 +438,17 @@ def eager_action(func: Callable, **kwargs) -> type[argparse.Action]:
 
         __doc__ = func.__doc__
 
-        def __call__(self, parser, namespace, values, option_string=None):
-            return func(parser, namespace, values, option_string)
+        def __call__(self, parser, namespace, value, option_string=None):
+            import inspect
 
-    # Set any additional attributes
-    for key, value in kwargs.items():  # pragma: no cover
-        setattr(CustomAction, key, value)
+            # TODO potentially make this smarter
+            if (arg_num := len(inspect.signature(func).parameters)) == 1:
+                func(value)  # pragma: no cover
+            elif arg_num == 2:
+                func(namespace, value)
+            else:
+                func()
+            parser.exit()
 
     return CustomAction
 
