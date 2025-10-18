@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 
 from .. import styles as s
-from ..parser import OUTPUT_ARG, Command, boolean_flag
+from ..parser import OUTPUT_ARG, Command, bool_flag
 
 log = logging.getLogger(__name__)
 
@@ -229,7 +229,7 @@ job_command.add(
             "type": Path,
             "help": "Output directory path",
         },
-        *boolean_flag(
+        *bool_flag(
             "image",
             default=True,
             help_on="Pull gear image if not present",

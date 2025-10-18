@@ -182,13 +182,7 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
     rules: list[str] | None = None,
     missing_meta: str = "fail",
 ) -> None:
-    r"""Test import rules on a given file path.
-
-    Example:
-    fw-beta import test patient_0/study_172/series_1/000001.DCM \
-        --exclude 'path=~.DS_Store' \
-        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
-    """
+    """Test import rules on a given file path."""
     if not Path(path).is_file():
         raise Error(f"No such file: {path}")
     rprint(f"Testing import for path:\n  {path}")
@@ -319,15 +313,7 @@ def run(  # noqa: PLR0913
     wait: bool = None,
     output: str = "text",
 ) -> None:
-    r"""Import data from a storage to a project via the connector service.
-
-    Example:
-    fw-beta import run \
-        --project fw://group/Project \
-        --storage d34db33fd34db33fd34db33f \
-        --exclude 'path=~.DS_Store' \
-        --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
-    """
+    """Import data from a storage to a project via the connector service."""
     # Handle None defaults for lists
     include = include or []
     exclude = exclude or []
@@ -413,11 +399,7 @@ def get(  # noqa PLR0913
     conflict_report: str | None = None,
     output: str = "text",
 ) -> None:
-    """Get import by ID.
-
-    Examples:
-    fw-beta import get <IMPORT>
-    """
+    """Get import by ID."""
     fw = get_state().fw
     imp = get_import(import_id)
     if (report or conflict_report) and not is_final(imp):
@@ -477,11 +459,7 @@ def list_(
     all_: bool = False,
     output: str = "text",
 ) -> None:
-    """List imports.
-
-    Examples:
-    fw-beta imports list --filter status=running
-    """
+    """List imports."""
     # TODO how to display after_id in text mode
     params: dict = {"limit": limit, "join": ["project", "storage", "blob_session"]}
     if filters:  # pragma: no cover
@@ -504,11 +482,7 @@ def cancel(
     wait: bool = True,
     output: str = "text",
 ) -> None:
-    """Cancel an import by ID.
-
-    Examples:
-    fw-beta import cancel <ID>
-    """
+    """Cancel an import by ID."""
     try:
         get_state().fw.post(f"/xfer/imports/{import_id}/cancel")
     except ClientError as exc:  # pragma: no cover
@@ -524,11 +498,7 @@ def rerun(
     wait: bool = True,
     output: str = "text",
 ) -> None:
-    """Re-run an import by ID.
-
-    Examples:
-    fw-beta import rerun <ID>
-    """
+    """Re-run an import by ID."""
     try:
         imp = get_state().fw.post(f"/xfer/imports/{import_id}/rerun")
     except ClientError as exc:  # pragma: no cover

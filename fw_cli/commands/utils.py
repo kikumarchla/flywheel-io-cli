@@ -82,25 +82,25 @@ def level_arg(help_suffix: str = "") -> dict:
     }
 
 
-def include_arg(help_suffix: str = "") -> dict:
+def include_arg() -> dict:
     """Include filter argument definition."""
     return {
         "names": ["-i", "--include"],
         "action": "append",
         "dest": "include",
         "metavar": "FILT",
-        "help": rf"Include only files matching filter {s.cyan('FILT')}{help_suffix}",
+        "help": rf"Include only files matching filter {s.cyan('FILT')} \[multi allowed]",
     }
 
 
-def exclude_arg(help_suffix: str = "") -> dict:
+def exclude_arg() -> dict:
     """Exclude filter argument definition."""
     return {
         "names": ["-e", "--exclude"],
         "action": "append",
         "dest": "exclude",
         "metavar": "FILT",
-        "help": rf"Exclude any files matching filter {s.cyan('FILT')}{help_suffix}",
+        "help": rf"Exclude any files matching filter {s.cyan('FILT')} \[multi allowed]",
     }
 
 

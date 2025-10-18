@@ -4,7 +4,7 @@
 import logging
 from pathlib import Path
 
-from ..parser import OUTPUT_ARG, Command, boolean_flag
+from ..parser import OUTPUT_ARG, Command, bool_flag
 
 log = logging.getLogger(__name__)
 
@@ -369,7 +369,7 @@ gear_command.add(
             "metavar": "DIR",
             "help": "Directory to mount (optional, default=$PWD)",
         },
-        *boolean_flag(
+        *bool_flag(
             "update_env",
             dest="update_env",
             default=True,

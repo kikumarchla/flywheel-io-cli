@@ -38,28 +38,7 @@ def create(  # noqa: PLR0912,PLR0913
     scan: bool | None = None,
     wait: bool = True,
 ) -> None:
-    r"""Register a storage for imports and exports.
-
-    Examples:
-    fw-beta admin storage create \
-        --url "s3://bucket?access_key_id=...&secret_access_key=..."
-    fw-beta admin storage create --url "gs://bucket?application_credentials=..."
-    fw-beta admin storage create --url "az://account/container?access_key=..."
-
-    URLs:
-    _Type_  _Format_               _Params_
-    Amazon  s3://bkt\[/pfx]         access_key_id, secret_access_key
-    Google  gs://bkt\[/pfx]         application_credentials
-    Azure   az://acct/cont\[/pfx]   access_key
-
-    Creds:
-    Credentials may be provided explicitly with query-params as in the examples
-    above or can be inferred from environment variables listed below.
-
-    AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
-    GOOGLE_APPLICATION_CREDENTIALS  (may be a filepath)
-    AZURE_ACCESS_KEY
-    """
+    """Register a storage for imports and exports."""
     if url and provider:
         raise Error("Cannot specify both --url and --provider")
     if not (url or provider):
@@ -129,11 +108,7 @@ def list_(
     limit: int = 25,
     output: OutputFormat = OutputFormat.text,
 ) -> None:
-    """List storages.
-
-    Examples:
-    fw-beta admin storages list --filter status_check=success
-    """
+    """List storages."""
     fw = get_state().fw
     params: dict = {"limit": limit}
     if filters:
@@ -155,11 +130,7 @@ def get(
     storage_id: str,
     output: OutputFormat = OutputFormat.text,
 ) -> None:
-    """Get storage by ID.
-
-    Examples:
-    fw-beta admin storage get <STORAGE>
-    """
+    """Get storage by ID."""
     storage = get_storage(storage_id)
     if output == OutputFormat.text:
         rprint(format_storage(storage))

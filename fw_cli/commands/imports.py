@@ -4,7 +4,7 @@
 import logging
 
 from .. import styles as s
-from ..parser import OUTPUT_ARG, Command, boolean_flag, eager_action
+from ..parser import OUTPUT_ARG, Command, bool_flag, eager_action
 from .utils import (
     after_id_arg,
     cron_arg,
@@ -27,7 +27,6 @@ from .utils import (
 )
 
 log = logging.getLogger(__name__)
-filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 
 def handle_resume_local(namespace, import_id):
@@ -43,7 +42,7 @@ def handle_resume_local(namespace, import_id):
 def cmd_import_test(args):
     r"""Test import rules on a given file path.
 
-    Example:
+    Examples:
     fw-beta import test patient_0/study_172/series_1/000001.DCM \
         --exclude 'path=~.DS_Store' \
         --mapping 'path={subject.label}/{session.label}/{acquisition.label}/*'
@@ -68,7 +67,7 @@ def cmd_import_test(args):
 def cmd_import_run(args):
     r"""Import data from a storage to a project via the connector service.
 
-    Example:
+    Examples:
     fw-beta import run \
         --project fw://group/Project \
         --storage d34db33fd34db33fd34db33f \
@@ -256,6 +255,90 @@ def cmd_import_cancel_schedule(args):
     )
 
 
+TYPE_ARG = {
+    "names": ["-t", "--type"],
+    "metavar": "TYPE",
+    "help": "Data type to import matching files as",
+}
+
+MAPPING_ARG = {
+    "names": ["-m", "--mapping"],
+    "action": "append",
+    "dest": "mappings",
+    "metavar": "SRC=DST",
+    "help": r"Metadata mapping patterns  \[multi allowed]",
+}
+
+DEFAULT_ARG = {
+    "names": ["--default"],
+    "action": "append",
+    "dest": "defaults",
+    "metavar": "DST=VAL",
+    "help": r"Metadata fallback defaults  \[multi allowed]",
+}
+
+OVERRIDE_ARG = {
+    "names": ["--override"],
+    "action": "append",
+    "dest": "overrides",
+    "metavar": "DST=VAL",
+    "help": r"Metadata manual overrides  \[multi allowed]",
+}
+
+RULE_ARG = {
+    "names": ["-r", "--rule"],
+    "action": "append",
+    "dest": "rules",
+    "metavar": "RULE",
+    "help": r"Additional import rules  \[inline YAML, multi allowed]",
+}
+
+CONFLICT_STRATEGY_ARG = {
+    "names": ["--conflict-strategy"],
+    "metavar": "S",
+    "choices": ["skip", "update", "review"],
+    "help": f"Conflict strategy  [{s.cyan('skip')}|update|review]",
+}
+
+MISSING_META_ARG = {
+    "names": ["--missing-meta"],
+    "metavar": "MODE",
+    "default": "fail",
+    "choices": ["fail", "skip"],
+    "help": f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
+}
+
+UID_SCOPE_ARG = {
+    "names": ["--uid-scope"],
+    "metavar": "SCOPE",
+    "choices": ["site", "group", "project", "none"],
+    "help": r"Scope of UID uniqueness \[site|group|project|none]",
+}
+
+DICOM_NAME_ARG = {
+    "names": ["--dicom-instance-name"],
+    "metavar": "TPL",
+    "help": "Single DICOM instance file name to use",
+}
+
+DICOM_GROUP_BY_ARG = {
+    "names": ["--dicom-group-by"],
+    "action": "append",
+    "dest": "dicom_group_by",
+    "metavar": "TAG",
+    "help": r"DICOM tags to group by  \[multi allowed]",
+}
+
+
+def import_id(help_suffix: str = "") -> dict:
+    """Import ID argument definition."""
+    return {
+        "names": ["import_id"],
+        "metavar": "IMPORT",
+        "help": f"Import ID{help_suffix}",
+    }
+
+
 import_command = Command(
     name="import",
     aliases=["imports"],
@@ -271,66 +354,16 @@ import_command.add(
             "metavar": "PATH",
             "help": "File path to test the import rules on",
         },
-        {
-            "names": ["-l", "--level"],
-            "metavar": "LVL",
-            "help": "Flywheel container hierarchy level to import files to",
-        },
-        {
-            "names": ["-i", "--include"],
-            "action": "append",
-            "dest": "include",
-            "metavar": "FILT",
-            "help": f"Include only {filt_str}",
-        },
-        {
-            "names": ["-e", "--exclude"],
-            "action": "append",
-            "dest": "exclude",
-            "metavar": "FILT",
-            "help": f"Exclude any {filt_str}",
-        },
-        {
-            "names": ["-t", "--type"],
-            "metavar": "TYPE",
-            "help": "Data type to import matching files as",
-        },
-        {
-            "names": ["-m", "--mapping"],
-            "action": "append",
-            "dest": "mappings",
-            "metavar": "SRC=DST",
-            "help": r"Metadata mapping patterns  \[multi allowed]",
-        },
-        {
-            "names": ["--default"],
-            "action": "append",
-            "dest": "defaults",
-            "metavar": "DST=VAL",
-            "help": r"Metadata fallback defaults  \[multi allowed]",
-        },
-        {
-            "names": ["--override"],
-            "action": "append",
-            "dest": "overrides",
-            "metavar": "DST=VAL",
-            "help": r"Metadata manual overrides  \[multi allowed]",
-        },
+        level_arg(help_suffix=" to import files to"),
+        include_arg(),
+        exclude_arg(),
+        TYPE_ARG,
+        MAPPING_ARG,
+        DEFAULT_ARG,
+        OVERRIDE_ARG,
         rules_file_arg(operation="import rules"),
-        {
-            "names": ["-r", "--rule"],
-            "action": "append",
-            "dest": "rules",
-            "metavar": "RULE",
-            "help": r"Additional import rules  \[inline YAML, multi allowed]",
-        },
-        {
-            "names": ["--missing-meta"],
-            "metavar": "MODE",
-            "default": "fail",
-            "choices": ["fail", "skip"],
-            "help": f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
-        },
+        RULE_ARG,
+        MISSING_META_ARG,
     ],
 )
 
@@ -343,103 +376,45 @@ import_command.add(
         label_arg(),
         description_arg(),
         level_arg(help_suffix=" to import files to"),
-        include_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
-        exclude_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
-        {
-            "names": ["-t", "--type"],
-            "metavar": "TYPE",
-            "help": "Data type to import matching files as",
-        },
-        *boolean_flag("zip", help_on="Import multiple grouped files zipped together"),
-        *boolean_flag(
+        include_arg(),
+        exclude_arg(),
+        TYPE_ARG,
+        *bool_flag("zip", help_on="Import multiple grouped files zipped together"),
+        *bool_flag(
             "zip_single",
             help_on="Create zip archive even if only a single file is matched",
             help_off="Don't create zip archive if only a single file is matched",
         ),
-        {
-            "names": ["-m", "--mapping"],
-            "action": "append",
-            "dest": "mappings",
-            "metavar": "SRC=DST",
-            "help": r"Metadata mapping patterns  \[multi allowed]",
-        },
-        {
-            "names": ["--default"],
-            "action": "append",
-            "dest": "defaults",
-            "metavar": "DST=VAL",
-            "help": r"Metadata fallback defaults  \[multi allowed]",
-        },
-        {
-            "names": ["--override"],
-            "action": "append",
-            "dest": "overrides",
-            "metavar": "DST=VAL",
-            "help": r"Metadata manual overrides  \[multi allowed]",
-        },
-        {
-            "names": ["--dicom-instance-name"],
-            "metavar": "TPL",
-            "help": "Single DICOM instance file name to use",
-        },
-        {
-            "names": ["--dicom-group-by"],
-            "action": "append",
-            "dest": "dicom_group_by",
-            "metavar": "TAG",
-            "help": r"DICOM tags to group by  \[multi allowed]",
-        },
-        *boolean_flag(
+        MAPPING_ARG,
+        DEFAULT_ARG,
+        OVERRIDE_ARG,
+        DICOM_NAME_ARG,
+        DICOM_GROUP_BY_ARG,
+        *bool_flag(
             "dicom_split_localizer",
             help_on="Split embedded localizer DICOM images into separate archive",
             help_off="Don't split embedded localizer DICOM images",
         ),
-        {
-            "names": ["--rules-file"],
-            "metavar": "FILE",
-            "help": "Load import rules from a YAML file",
-        },
-        {
-            "names": ["-r", "--rule"],
-            "action": "append",
-            "dest": "rules",
-            "metavar": "RULE",
-            "help": r"Additional import rules  \[inline YAML, multi allowed]",
-        },
-        {
-            "names": ["--conflict-strategy"],
-            "metavar": "S",
-            "choices": ["skip", "update", "review", "force_update"],
-            "help": f"Conflict strategy  [{s.cyan('skip')}|update|review]",
-        },
-        *boolean_flag(
+        rules_file_arg(operation="import rules"),
+        RULE_ARG,
+        CONFLICT_STRATEGY_ARG,
+        *bool_flag(
             "dry_run", help_on="Process files without actually transferring them"
         ),
         limit_arg(help_text="Stop processing after reaching a given file limit"),
         fail_fast_arg(),
-        {
-            "names": ["--missing-meta"],
-            "metavar": "MODE",
-            "default": "fail",
-            "choices": ["fail", "skip"],
-            "help": f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
-        },
+        MISSING_META_ARG,
         storage_override_arg(),
-        {
-            "names": ["--uid-scope"],
-            "metavar": "SCOPE",
-            "choices": ["site", "group", "project", "none"],
-            "help": r"Scope of UID uniqueness \[site|group|project|none]",
-        },
-        *boolean_flag("malware_scan", help_on="Scan files for malware when importing"),
-        *boolean_flag("tree", help_on="Display last import items in a hierarchy"),
+        UID_SCOPE_ARG,
+        *bool_flag("malware_scan", help_on="Scan files for malware when importing"),
+        *bool_flag("tree", help_on="Display last import items in a hierarchy"),
         {
             "names": ["--resume-local"],
             "action": eager_action(handle_resume_local),
             "metavar": "IMPORT",
             "help": "Resume a previously interrupted local upload",
         },
-        *boolean_flag(
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the import to finish before exit",
@@ -453,14 +428,10 @@ import_command.add(
     "get",
     func=cmd_import_get,
     arguments=[
-        {
-            "names": ["import_id"],
-            "metavar": "IMPORT",
-            "help": "Import ID to show the details for",
-        },
-        *boolean_flag("wait", help_on="Wait for the import to finish before exit"),
-        *boolean_flag("fail", help_on="Exit with status code 1 if the import failed"),
-        *boolean_flag("tree", help_on="Display last import items in a hierarchy"),
+        import_id(" to show details for"),
+        *bool_flag("wait", help_on="Wait for the import to finish before exit"),
+        *bool_flag("fail", help_on="Exit with status code 1 if the import failed"),
+        *bool_flag("tree", help_on="Display last import items in a hierarchy"),
         {
             "names": ["--report"],
             "metavar": "FMT",
@@ -484,7 +455,7 @@ import_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *boolean_flag("all", help_on="Display previous runs of scheduled imports"),
+        *bool_flag("all", help_on="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
 )
@@ -493,12 +464,8 @@ import_command.add(
     "cancel",
     func=cmd_import_cancel,
     arguments=[
-        {
-            "names": ["import_id"],
-            "metavar": "IMPORT",
-            "help": "Import ID to cancel",
-        },
-        *boolean_flag(
+        import_id(" to cancel"),
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the import to finish before exit",
@@ -512,12 +479,8 @@ import_command.add(
     "rerun",
     func=cmd_import_rerun,
     arguments=[
-        {
-            "names": ["import_id"],
-            "metavar": "IMPORT",
-            "help": "Import ID to re-run",
-        },
-        *boolean_flag(
+        import_id(" to rerun"),
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the import to finish before exit",
@@ -542,73 +505,27 @@ schedule_command.add(
         label_arg(),
         description_arg(),
         level_arg(help_suffix=" to import files to"),
-        include_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
-        exclude_arg(help_suffix=f" {filt_str}".replace("files matching filter ", "")),
-        {
-            "names": ["-t", "--type"],
-            "metavar": "TYPE",
-            "help": "Data type to import matching files as",
-        },
-        *boolean_flag("zip", help_on="Import multiple grouped files zipped together"),
-        {
-            "names": ["-m", "--mapping"],
-            "action": "append",
-            "dest": "mappings",
-            "metavar": "SRC=DST",
-            "help": r"Metadata mapping patterns  \[multi allowed]",
-        },
-        {
-            "names": ["--default"],
-            "action": "append",
-            "dest": "defaults",
-            "metavar": "DST=VAL",
-            "help": r"Metadata fallback defaults  \[multi allowed]",
-        },
-        {
-            "names": ["--override"],
-            "action": "append",
-            "dest": "overrides",
-            "metavar": "DST=VAL",
-            "help": r"Metadata manual overrides  \[multi allowed]",
-        },
-        {
-            "names": ["--rules-file"],
-            "metavar": "FILE",
-            "help": "Load import rules from a YAML file",
-        },
-        {
-            "names": ["-r", "--rule"],
-            "action": "append",
-            "dest": "rules",
-            "metavar": "RULE",
-            "help": r"Additional import rules  \[inline YAML, multi allowed]",
-        },
-        {
-            "names": ["--conflict-strategy"],
-            "metavar": "S",
-            "choices": ["skip", "update", "review"],
-            "help": f"Conflict strategy  [{s.cyan('skip')}|update|review]",
-        },
-        *boolean_flag(
+        include_arg(),
+        exclude_arg(),
+        TYPE_ARG,
+        *bool_flag("zip", help_on="Import multiple grouped files zipped together"),
+        MAPPING_ARG,
+        DEFAULT_ARG,
+        OVERRIDE_ARG,
+        DICOM_NAME_ARG,
+        DICOM_GROUP_BY_ARG,
+        rules_file_arg(operation="import rules"),
+        RULE_ARG,
+        CONFLICT_STRATEGY_ARG,
+        *bool_flag(
             "dry_run", help_on="Process files without actually transferring them"
         ),
         limit_arg(help_text="Stop processing after reaching a given file limit"),
         fail_fast_arg(),
-        {
-            "names": ["--missing-meta"],
-            "metavar": "MODE",
-            "default": "fail",
-            "choices": ["fail", "skip"],
-            "help": f"Fail or skip items with missing metadata [{s.cyan('fail')}|skip]",
-        },
+        MISSING_META_ARG,
         storage_override_arg(),
-        {
-            "names": ["--uid-scope"],
-            "metavar": "SCOPE",
-            "choices": ["site", "group", "project", "none"],
-            "help": r"Scope of UID uniqueness \[site|group|project|none]",
-        },
-        *boolean_flag("malware_scan", help_on="Scan files for malware when importing"),
+        UID_SCOPE_ARG,
+        *bool_flag("malware_scan", help_on="Scan files for malware when importing"),
         cron_arg(),
         start_arg(),
         end_arg(),
@@ -632,7 +549,7 @@ schedule_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *boolean_flag("all", help_on="Display previous runs of scheduled imports"),
+        *bool_flag("all", help_on="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
 )

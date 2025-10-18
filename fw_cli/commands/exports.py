@@ -4,7 +4,7 @@
 import logging
 
 from .. import styles as s
-from ..parser import OUTPUT_ARG, Command, boolean_flag, eager_action
+from ..parser import OUTPUT_ARG, Command, bool_flag, eager_action
 from .utils import (
     after_id_arg,
     cron_arg,
@@ -221,6 +221,46 @@ def cmd_export_cancel_schedule(args):
     )
 
 
+PATH_ARG = {
+    "names": ["--path"],
+    "metavar": "TPL",
+    "help": f"Destination path template  [{s.cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
+}
+
+UNZIP_PATH = {
+    "names": ["--unzip-path"],
+    "metavar": "TPL",
+    "choices": ["basename", "underscore", "original"],
+    "help": f"Destination path template for unzipped files [{s.cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
+}
+
+RULE_ARG = {
+    "names": ["-r", "--rule"],
+    "action": "append",
+    "dest": "rules",
+    "metavar": "RULE",
+    "help": r"Additional export rule  \[inline YAML, multi allowed]",
+}
+
+OVERWRITE_ARG = {
+    "names": ["--overwrite"],
+    "dest": "overwrite_existing",
+    "metavar": "WHEN",
+    "default": "auto",
+    "choices": ["auto", "never", "always"],
+    "help": f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
+}
+
+
+def export_id(help_suffix: str = "") -> dict:
+    """Export ID argument definition."""
+    return {
+        "names": ["export_id"],
+        "metavar": "EXPORT",
+        "help": f"Export ID{help_suffix}",
+    }
+
+
 export_command = Command(
     name="export",
     aliases=["exports"],
@@ -237,52 +277,28 @@ export_command.add(
         label_arg(),
         description_arg(),
         level_arg(help_suffix=" to export files from"),
-        include_arg(help_suffix="  \\[multi allowed]"),
-        exclude_arg(help_suffix="  \\[multi allowed]"),
-        {
-            "names": ["--path"],
-            "metavar": "TPL",
-            "help": f"Destination path template  [{s.cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
-        },
-        *boolean_flag(
-            "unzip", help_on="Unzip archives when exporting to the destination"
-        ),
-        {
-            "names": ["--unzip-path"],
-            "metavar": "TYPE",
-            "choices": ["basename", "underscore", "original"],
-            "help": f"Unzip member naming  [{s.cyan('basename')}|underscore|original]",
-        },
-        *boolean_flag(
+        include_arg(),
+        exclude_arg(),
+        PATH_ARG,
+        *bool_flag("unzip", help_on="Unzip archives when exporting to the destination"),
+        UNZIP_PATH,
+        *bool_flag(
             "metadata", help_on="Export .metadata.json files alongside the data"
         ),
         rules_file_arg(operation="export rules"),
-        {
-            "names": ["-r", "--rule"],
-            "action": "append",
-            "dest": "rules",
-            "metavar": "RULE",
-            "help": r"Additional export rule  \[inline YAML, multi allowed]",
-        },
-        {
-            "names": ["--overwrite"],
-            "dest": "overwrite_existing",
-            "metavar": "WHEN",
-            "default": "auto",
-            "choices": ["auto", "never", "always"],
-            "help": f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
-        },
-        *boolean_flag(
+        RULE_ARG,
+        OVERWRITE_ARG,
+        *bool_flag(
             "delete_extra",
             help_on="Remove files that are not part of the export",
         ),
-        *boolean_flag(
+        *bool_flag(
             "dry_run",
             help_on="Process files without actually transferring them",
         ),
         limit_arg(),
         fail_fast_arg(),
-        *boolean_flag(
+        *bool_flag(
             "ignore_conflicts",
             help_on="Enable multiple exports on overlapping storages",
         ),
@@ -293,7 +309,7 @@ export_command.add(
             "metavar": "EXPORT",
             "help": "Resume a previously interrupted local download",
         },
-        *boolean_flag(
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the export to finish before exit",
@@ -307,13 +323,9 @@ export_command.add(
     "get",
     func=cmd_export_get,
     arguments=[
-        {
-            "names": ["export_id"],
-            "metavar": "EXPORT",
-            "help": "Export ID to show the details for",
-        },
-        *boolean_flag("wait", help_on="Wait for the export to finish before exit"),
-        *boolean_flag("fail", help_on="Exit with status code 1 if the export failed"),
+        export_id(" to show the details for"),
+        *bool_flag("wait", help_on="Wait for the export to finish before exit"),
+        *bool_flag("fail", help_on="Exit with status code 1 if the export failed"),
         {
             "names": ["--report"],
             "metavar": "FMT",
@@ -331,7 +343,7 @@ export_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *boolean_flag("all", help_on="Display previous runs of scheduled exports"),
+        *bool_flag("all", help_on="Display previous runs of scheduled exports"),
         OUTPUT_ARG,
     ],
 )
@@ -340,12 +352,8 @@ export_command.add(
     "cancel",
     func=cmd_export_cancel,
     arguments=[
-        {
-            "names": ["export_id"],
-            "metavar": "EXPORT",
-            "help": "Export ID to cancel",
-        },
-        *boolean_flag(
+        export_id(" to cancel"),
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the export to finish before exit",
@@ -359,12 +367,8 @@ export_command.add(
     "rerun",
     func=cmd_export_rerun,
     arguments=[
-        {
-            "names": ["export_id"],
-            "metavar": "EXPORT",
-            "help": "Export ID to re-run",
-        },
-        *boolean_flag(
+        export_id(" to rerun"),
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the export to finish before exit",
@@ -390,52 +394,28 @@ schedule_command.add(
         label_arg(),
         description_arg(),
         level_arg(help_suffix=" to export files from"),
-        include_arg(help_suffix="  \\[multi allowed]"),
-        exclude_arg(help_suffix="  \\[multi allowed]"),
-        {
-            "names": ["--path"],
-            "metavar": "TPL",
-            "help": f"Destination path template  [{s.cyan('{prj}/{sub}/{ses}/{acq}/{file}')}]",
-        },
-        *boolean_flag(
-            "unzip", help_on="Unzip archives when exporting to the destination"
-        ),
-        {
-            "names": ["--unzip-path"],
-            "metavar": "TYPE",
-            "choices": ["basename", "underscore", "original"],
-            "help": f"Unzip member naming  [{s.cyan('basename')}|underscore|original]",
-        },
-        *boolean_flag(
+        include_arg(),
+        exclude_arg(),
+        PATH_ARG,
+        *bool_flag("unzip", help_on="Unzip archives when exporting to the destination"),
+        UNZIP_PATH,
+        *bool_flag(
             "metadata", help_on="Export .metadata.json files alongside the data"
         ),
         rules_file_arg(operation="export rules"),
-        {
-            "names": ["-r", "--rule"],
-            "action": "append",
-            "dest": "rules",
-            "metavar": "RULE",
-            "help": r"Additional export rule  \[inline YAML, multi allowed]",
-        },
-        {
-            "names": ["--overwrite"],
-            "dest": "overwrite_existing",
-            "metavar": "WHEN",
-            "default": "auto",
-            "choices": ["auto", "never", "always"],
-            "help": f"Overwrite existing files  [{s.cyan('auto')}|never|always]",
-        },
-        *boolean_flag(
+        RULE_ARG,
+        OVERWRITE_ARG,
+        *bool_flag(
             "delete_extra",
             help_on="Remove files that are not part of the export",
         ),
-        *boolean_flag(
+        *bool_flag(
             "dry_run",
             help_on="Process files without actually transferring them",
         ),
         limit_arg(),
         fail_fast_arg(),
-        *boolean_flag(
+        *bool_flag(
             "ignore_conflicts",
             help_on="Enable multiple exports on overlapping storages",
         ),
@@ -463,7 +443,7 @@ schedule_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *boolean_flag("all", help_on="Display previous runs of scheduled exports"),
+        *bool_flag("all", help_on="Display previous runs of scheduled exports"),
         OUTPUT_ARG,
     ],
 )

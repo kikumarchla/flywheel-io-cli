@@ -3,7 +3,7 @@
 
 from fw_cli.commands.utils import after_id_arg, filter_arg, limit_arg, sort_arg
 
-from ..parser import OUTPUT_ARG, Command, boolean_flag
+from ..parser import OUTPUT_ARG, Command, bool_flag
 
 
 def cmd_storage_create(args):
@@ -149,12 +149,12 @@ storage_command.add(
             "choices": ["all", "import", "export"],
             "help": "Set mode to allow only imports or exports [all|import|export]",
         },
-        *boolean_flag(
+        *bool_flag(
             "scan",
             help_on="Scan files for malware when importing from the storage",
             help_off="Don't scan files for malware when importing from the storage",
         ),
-        *boolean_flag(
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the status check to finish before exit",
@@ -208,12 +208,12 @@ storage_command.add(
             "choices": ["all", "import", "export"],
             "help": "Set mode to allow only imports or exports [all|import|export]",
         },
-        *boolean_flag(
+        *bool_flag(
             "scan",
             help_on="Scan files for malware when importing from the storage",
             help_off="Don't scan files for malware when importing from the storage",
         ),
-        *boolean_flag(
+        *bool_flag(
             "wait",
             default=True,
             help_on="Wait for the status check to finish before exit",

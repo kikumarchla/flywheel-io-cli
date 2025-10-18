@@ -128,15 +128,7 @@ def run(  # noqa: PLR0913
     wait: bool = True,
     output: utils.OutputFormat = utils.OutputFormat.text,
 ) -> None:
-    r"""Export data from a project via the connector service.
-
-    Examples:
-    fw-beta export run \
-        --project fw://group/Project \
-        --storage d34db33fd34db33fd34db33f \
-        --include type=dicom \
-        --unzip
-    """
+    """Export data from a project via the connector service."""
     # Handle None defaults for lists
     include = include or []
     exclude = exclude or []
@@ -205,11 +197,7 @@ def get(
     report: str | None = None,
     output: utils.OutputFormat = utils.OutputFormat.text,
 ) -> None:
-    """Get export by ID.
-
-    Examples:
-    fw-beta export get <EXPORT>
-    """
+    """Get export by ID."""
     get_(export_id, wait, fail, report, output)
 
 
@@ -260,11 +248,7 @@ def list_(
     all_: bool = False,
     output: utils.OutputFormat = utils.OutputFormat.text,
 ) -> None:
-    """List exports.
-
-    Examples:
-    fw-beta exports list --filter status=running
-    """
+    """List exports."""
     params: dict = {"limit": limit, "join": ["project", "storage"]}
     if filters:  # pragma: no cover
         params["filter"] = ",".join(validate_filters(filters))
@@ -294,11 +278,7 @@ def cancel(
     wait: bool = True,
     output: utils.OutputFormat = utils.OutputFormat.text,
 ) -> None:
-    """Cancel an export by ID.
-
-    Examples:
-    fw-beta export cancel <ID>
-    """
+    """Cancel an export by ID."""
     try:
         exp = get_state().fw.post(f"/xfer/exports/{export_id}/cancel")
     except ClientError as exc:  # pragma: no cover
@@ -314,11 +294,7 @@ def rerun(
     wait: bool = True,
     output: utils.OutputFormat = utils.OutputFormat.text,
 ) -> None:
-    """Rerun an export by ID.
-
-    Examples:
-    fw-beta export rerun <ID>
-    """
+    """Rerun an export by ID."""
     try:
         exp = get_state().fw.post(f"/xfer/exports/{export_id}/rerun")
     except ClientError as exc:  # pragma: no cover
