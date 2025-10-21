@@ -1,7 +1,7 @@
 """Styling shorthands."""
 
-import typing as t
 from functools import partial
+from typing import Callable
 
 from rich import get_console
 from rich import print as rprint
@@ -14,7 +14,7 @@ def ansi(style: str, text: str) -> str:
     return f"[{style}]{text}[/]"
 
 
-def ansi_fn(style: str) -> t.Callable:
+def ansi_fn(style: str) -> Callable[[str], str]:
     """Return ansi partial with the given style."""
     return partial(ansi, style)
 

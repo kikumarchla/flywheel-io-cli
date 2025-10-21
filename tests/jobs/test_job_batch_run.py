@@ -5,8 +5,8 @@ from fw_client import FWClient
 from fw_gear.config import Config
 from fw_utils import AttrDict
 
-from fw_cli.commands.job.batch.batch_run import get_target_list
 from fw_cli.exceptions import Error
+from fw_cli.job.batch.batch_run import get_target_list
 
 EXAMPLE_GEAR = {
     "gear": {
@@ -44,7 +44,7 @@ def fw_client(mocker):
 
 @pytest.fixture
 def lookup(mocker):
-    m = mocker.patch("fw_cli.commands.job.batch.batch_run.lookup")
+    m = mocker.patch("fw_cli.job.batch.batch_run.lookup")
     m.return_value = AttrDict(
         {"_id": "12345", "container_type": "session", "label": "test_session"}
     )
@@ -53,21 +53,21 @@ def lookup(mocker):
 
 @pytest.fixture
 def get_container_by_id(mocker):
-    m = mocker.patch("fw_cli.commands.job.batch.batch_run.get_container_by_id")
+    m = mocker.patch("fw_cli.job.batch.batch_run.get_container_by_id")
     m.return_value = AttrDict({"_id": "container_id", "container_type": "session"})
     return m
 
 
 @pytest.fixture
 def get_gear_id(mocker):
-    m = mocker.patch("fw_cli.commands.job.batch.batch_run.get_gear_id")
+    m = mocker.patch("fw_cli.job.batch.batch_run.get_gear_id")
     m.return_value = "gear_id"
     return m
 
 
 @pytest.fixture
 def get_gear_doc_by_id(mocker):
-    m = mocker.patch("fw_cli.commands.job.batch.batch_run.get_gear_doc_by_id")
+    m = mocker.patch("fw_cli.job.batch.batch_run.get_gear_doc_by_id")
     m.return_value = EXAMPLE_GEAR
     return m
 
@@ -78,9 +78,7 @@ def populate_config(mocker):
 
     config = Config.default_config_from_manifest(EXAMPLE_GEAR["gear"])
     config.opts["debug"] = True
-    m = mocker.patch(
-        "fw_cli.commands.job.batch.batch_run.populate_config", return_value=config
-    )
+    m = mocker.patch("fw_cli.job.batch.batch_run.populate_config", return_value=config)
     return m
 
 
@@ -133,14 +131,14 @@ def test_batch_run(mocks, cli):
 
 
 def test_no_target_acquisitions(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch.batch_run.get_target_list", return_value=[])
+    mocker.patch("fw_cli.job.batch.batch_run.get_target_list", return_value=[])
     result = cli.run("job batch run gear_name 1.0.0 fw://path/to/nothing")
     assert result.exit_code != 0
     assert "No target acquisitions found" in result.stderr
 
 
 def test_invalid_path(mocks, cli, mocker):
-    m = mocker.patch("fw_cli.commands.job.batch.batch_run.get_container_by_id")
+    m = mocker.patch("fw_cli.job.batch.batch_run.get_container_by_id")
     m.return_value = None
     result = cli.run("job batch run gear_name 1.0.0 fakecontainerid123")
     assert result.exit_code != 0
@@ -149,7 +147,7 @@ def test_invalid_path(mocks, cli, mocker):
 
 def test_gear_not_found(mocks, cli, mocker):
     mocker.patch(
-        "fw_cli.commands.job.batch.batch_run.get_gear_id",
+        "fw_cli.job.batch.batch_run.get_gear_id",
         side_effect=Error("Gear gear_name:1.0.0 not found."),
     )
     result = cli.run("job batch run gear_name 1.0.0 fw://path/to/container")
@@ -176,7 +174,7 @@ def test_modify_gear_config(mocks, api, cli, mocker, populate_config):
 
 
 def test_abandon_batch_run(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch.batch_run.confirm", return_value=False)
+    mocker.patch("fw_cli.job.batch.batch_run.Confirm.ask", return_value=False)
     result = cli.run("job batch run gear_name 1.0.0 fw://path/to/container")
     assert result.exit_code != 0
     assert "Abandoned batch run. Exiting." in result.stderr
@@ -184,7 +182,7 @@ def test_abandon_batch_run(mocks, cli, mocker):
 
 def test_error_handling(mocks, cli, mocker):
     mocker.patch(
-        "fw_cli.commands.job.batch.batch_run.get_target_list",
+        "fw_cli.job.batch.batch_run.get_target_list",
         side_effect=Error("Test error"),
     )
     result = cli.run("job batch run gear_name 1.0.0 fw://path/to/container -y")
@@ -207,7 +205,7 @@ def test_no_modify_gear_config(mocks, api, cli, mocker, populate_config):
     local_gear["gear"]["config"] = local_gear["gear"]["config"].copy()
     local_gear["gear"]["config"].update({"opt2": {"optional": False}})
     mocker.patch(
-        "fw_cli.commands.job.batch.batch_run.get_gear_doc_by_id",
+        "fw_cli.job.batch.batch_run.get_gear_doc_by_id",
         return_value=local_gear,
     )
 
@@ -227,12 +225,12 @@ def test_no_modify_gear_config(mocks, api, cli, mocker, populate_config):
 
 def test_missing_argument(cli):
     result = cli.run("job batch run gear_name 1.0.0 -y")
-    assert "Missing argument 'CONTAINERS...'" in result.stderr
+    assert "Missing argument 'CONTAINER...'" in result.stderr
     assert result.exit_code != 0
 
 
 def test_decline_run_batch_job(mocks, cli, mocker):
-    mocker.patch("fw_cli.commands.job.batch.batch_run.confirm", return_value=False)
+    mocker.patch("fw_cli.job.batch.batch_run.Confirm.ask", return_value=False)
     result = cli.run("job batch run gear_name 1.0.0 /path/to/container")
     assert result.exit_code != 0
     assert "Abandoned batch run. Exiting." in result.stderr
@@ -240,7 +238,7 @@ def test_decline_run_batch_job(mocks, cli, mocker):
 
 def test_multiple_gears_found(mocks, cli, mocker):
     mocker.patch(
-        "fw_cli.commands.job.batch.batch_run.get_gear_id",
+        "fw_cli.job.batch.batch_run.get_gear_id",
         side_effect=Error("Multiple gears found."),
     )
     result = cli.run("job batch run gear_name 1.0.0 fw://path/to/container")
@@ -326,7 +324,7 @@ def test_get_target_list_with_input_acq_container(fw_client):
 
 
 def test_get_gear_doc_by_id(mocker, get_gear_id, lookup, api, cli):
-    mocker.patch("fw_cli.commands.job.batch.batch_run.get_target_list", return_value=[])
+    mocker.patch("fw_cli.job.batch.batch_run.get_target_list", return_value=[])
     api.add_response(
         url="/api/gears/gear_id", body=EXAMPLE_GEAR, status=200, method="GET"
     )
@@ -337,7 +335,7 @@ def test_get_gear_doc_by_id(mocker, get_gear_id, lookup, api, cli):
 
 @pytest.mark.parametrize("input_val", ["name", "label"])
 def test_get_gears_by_name_or_label(mocker, api, cli, input_val):
-    mocker.patch("fw_cli.commands.job.batch.batch_run.get_target_list", return_value=[])
+    mocker.patch("fw_cli.job.batch.batch_run.get_target_list", return_value=[])
     gear = {"name": "g_name", "version": "g_version", "label": "g_label"}
 
     responses = {
@@ -353,9 +351,7 @@ def test_get_gears_by_name_or_label(mocker, api, cli, input_val):
         counter += 1
         return result
 
-    mocker.patch(
-        "fw_cli.commands.gear.utils.get_gears_by_filter", side_effect=proper_response
-    )
+    mocker.patch("fw_cli.gear.utils.get_gears_by_filter", side_effect=proper_response)
 
     api.add_response(
         url="/api/gears/gear_id",

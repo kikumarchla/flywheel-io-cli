@@ -1,11 +1,11 @@
 import pytest
 
-from fw_cli.commands.gear.utils import (
+from fw_cli.exceptions import Error
+from fw_cli.gear.utils import (
     attempt_to_correct_manifest,
     extract_and_remove_param,
     run_cmd,
 )
-from fw_cli.exceptions import Error
 
 
 @pytest.mark.parametrize(

@@ -32,7 +32,7 @@ def test_gear_perms_does_nothing(gear_perms, cli):
     gear_perms()
     res = cli.run("gear permission")
     assert res.exit_code == 2
-    assert "Missing argument 'GEAR_NAME'" in res.stderr
+    assert "Missing argument 'GEAR'" in res.stderr
 
 
 def test_gear_perms_add_delete_err(gear_perms, cli):

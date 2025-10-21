@@ -3,23 +3,24 @@
 import os
 import shlex
 import shutil
+import sys
+from dataclasses import dataclass
 from functools import partial
+from io import StringIO
 from pathlib import Path
 
 import pytest
 import rich
 import yaml
-from typer.testing import CliRunner
 
 import fw_cli.main
 import fw_cli.state
-from fw_cli.main import fw
 from fw_cli.state import get_fw_client, get_state
 
 pytest_plugins = "fw_http_testserver"
 assets = Path(__file__).parent / "assets"
 # patch retry total to avoid hanging tests
-fw_cli.state.RETRY_TOTAL = 0
+fw_cli.state.RETRY_TOTAL = lambda: 0
 
 
 def pytest_addoption(parser):
@@ -28,7 +29,6 @@ def pytest_addoption(parser):
 
 @pytest.fixture(scope="session", autouse=True)
 def no_wrap_session(request):
-    # NOTE alters behavior for tests relying on the broad exc handler in main
     fw_cli.main.wrap_errors = not request.config.getoption("--no-wrap")
 
 
@@ -40,10 +40,9 @@ def no_wrap(mocker):
 
 @pytest.fixture
 def cli(app_dir, env, mocker):
-    mocker.patch("fw_cli.state.LIVE_REFRESH_INTERVAL", 0.1)
-    mocker.patch("fw_cli.state.DISABLE_COMPATIBILITY_CHECK", True)
-    # NOTE this kwarg is not supported in click 8.2+
-    return FWRunner(mix_stderr=False)
+    mocker.patch("fw_cli.state.LIVE_REFRESH_INTERVAL", lambda: 0.1)
+    mocker.patch("fw_cli.state.DISABLE_COMPATIBILITY_CHECK", lambda: True)
+    return FWRunner()
 
 
 @pytest.fixture
@@ -113,7 +112,18 @@ def default_gear(tmp_path):
     return gen
 
 
-class FWRunner(CliRunner):
+@dataclass(frozen=True)
+class CLIResult:
+    """CLI test runner result."""
+
+    exit_code: int
+    stdout: str
+    stderr: str
+
+
+class FWRunner:
+    """Test runner."""
+
     config_file = Path("config.yml")
 
     def get_config(self):
@@ -126,9 +136,44 @@ class FWRunner(CliRunner):
             self.config_file.write_text(yaml.safe_dump(config), encoding="utf8")
         elif self.config_file.exists():
             self.config_file.unlink()
+        get_state.cache_clear()
 
     def run(self, cmd, **kwargs):
-        # TODO tweak this instead of mocking fw_cli.main.wrap_errors
-        kwargs.setdefault("catch_exceptions", False)
-        rich.reconfigure(highlighter=None, soft_wrap=True)
-        return self.invoke(fw, args=shlex.split(cmd), prog_name="fw", **kwargs)
+        """Run a CLI command and return a result object."""
+        args = shlex.split(cmd)
+        kwargs.setdefault("catch_exceptions", True)
+        env = kwargs.get("env", {})
+        old_env = os.environ.copy()
+        if env:
+            os.environ.update(env)
+
+        old_stdout, old_stderr = sys.stdout, sys.stderr
+        old_stdin, old_argv = sys.stdin, sys.argv
+        stdout_capture, stderr_capture = StringIO(), StringIO()
+        # Handle input parameter for stdin mocking
+        # Default to "\n" to auto-accept default values in prompts
+        input_data = kwargs.get("input", "\n")
+        stdin_capture = StringIO(input_data)
+        exit_code = 0
+        try:
+            sys.stdout, sys.stderr = stdout_capture, stderr_capture
+            sys.stdin, sys.argv = stdin_capture, ["fw-beta"] + args
+            rich.reconfigure(highlighter=None, soft_wrap=True)
+            fw_cli.main.main()
+        except SystemExit as e:
+            exit_code = e.code if e.code is not None else 0
+        finally:
+            sys.stdout, sys.stderr = old_stdout, old_stderr
+            sys.stdin, sys.argv = old_stdin, old_argv
+            if env:
+                os.environ.clear()
+                os.environ.update(old_env)
+
+        stdout_value = stdout_capture.getvalue()
+        stderr_value = stderr_capture.getvalue()
+
+        return CLIResult(
+            exit_code=exit_code,
+            stdout=stdout_value,
+            stderr=stderr_value,
+        )
