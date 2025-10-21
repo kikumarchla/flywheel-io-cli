@@ -81,7 +81,7 @@ def no_gears_installed(mocker):
 
 @pytest.fixture
 def confirm(mocker):
-    m = mocker.patch("fw_cli.gear.update.confirm")
+    m = mocker.patch("fw_cli.gear.update.Confirm.ask")
     m.return_value = True
 
 
@@ -274,7 +274,7 @@ def test_gear_update_declined_confirmation(
     cli, get_exc, get_file, gitlab, gear_with_old_version, mocker
 ):
     """Test declining the update confirmation."""
-    m = mocker.patch("fw_cli.gear.update.confirm")
+    m = mocker.patch("fw_cli.gear.update.Confirm.ask")
     m.return_value = False
     runscript = "gear update test-gear"
     res = cli.run(runscript)

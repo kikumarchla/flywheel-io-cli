@@ -1,10 +1,8 @@
 """Gear Update module."""
 
-import typing as t
-
 from fw_client import ClientError, ServerError
 from rich import print as rprint
-from typer import Argument, Option, confirm
+from rich.prompt import Confirm
 
 from ..containers import ContainerException
 from ..exceptions import Error
@@ -16,20 +14,9 @@ from .utils import get_gears_by_filter, upload_gear
 
 
 def gear_update(
-    gear_name: t.Optional[str] = Argument(
-        None,
-        help="Name of the gear to update. Required unless --all is specified.",
-    ),
-    all_gears: bool = Option(
-        False,
-        "--all",
-        help="Update all installed gears to their latest versions from the exchange.",
-    ),
-    yes: bool = Option(
-        False,
-        "--yes",
-        help="Skip confirmation for gear updates.",
-    ),
+    gear_name: str | None,
+    all_gears: bool,
+    yes: bool,
 ) -> None:
     # ruff: noqa: PLR0913, PLR0912 (too many args / branches)
     """Update gears from the gear exchange.
@@ -187,7 +174,7 @@ def _install_gear_from_exchange(
     exc: ExchangeInterace,
     name: str,
     version: str,
-    category: t.Optional[str],
+    category: str | None,
     yes: bool,
 ) -> None:
     """Install/update a gear from the exchange."""
@@ -200,7 +187,7 @@ def _install_gear_from_exchange(
     gear_version = manifest["gear"]["version"]
 
     conf_str = f"Found {gear_name}:{gear_version} manifest. Upload to site?"
-    if not (yes or confirm(conf_str, default=True)):
+    if not (yes or Confirm.ask(conf_str, default=True)):
         raise Error("Abandoned gear update. Exiting.")
 
     manifest["category"] = category or get_gear_category(manifest)
