@@ -48,10 +48,10 @@ def test_export_parse_error(cli, api, to_handle):
 
 def test_export_gear_full(cli, api, mocker, monkeypatch):
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
-    add_gear = mocker.patch("fw_cli.commands.gear.export.upload_gear")
-    get_gear = mocker.patch("fw_cli.commands.gear.export.download_gear")
-    mocker.patch("fw_cli.commands.gear.export.Manifest")
-    client = mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    add_gear = mocker.patch("fw_cli.gear.export.upload_gear")
+    get_gear = mocker.patch("fw_cli.gear.export.download_gear")
+    mocker.patch("fw_cli.gear.export.Manifest")
+    client = mocker.patch("fw_cli.gear.export.get_container_client")
     state = get_state()
     profile = MagicMock()
     profile.name = "mytest"
@@ -81,11 +81,11 @@ def test_export_gear_full(cli, api, mocker, monkeypatch):
 
 def test_export_gear_full_debug(cli, api, mocker, monkeypatch):
     monkeypatch.setenv("FW_CLI_DEBUG", "true")
-    add_gear = mocker.patch("fw_cli.commands.gear.export.upload_gear")
-    get_gear = mocker.patch("fw_cli.commands.gear.export.download_gear")
-    mocker.patch("fw_cli.commands.gear.export.Manifest")
+    add_gear = mocker.patch("fw_cli.gear.export.upload_gear")
+    get_gear = mocker.patch("fw_cli.gear.export.download_gear")
+    mocker.patch("fw_cli.gear.export.Manifest")
     state = get_state()
-    mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    mocker.patch("fw_cli.gear.export.get_container_client")
     profile = MagicMock()
     profile.name = "mytest"
     profile.api_key = f"{api.url}:user"
@@ -138,8 +138,8 @@ def test_export_gear_get_gear_error(cli, api, monkeypatch, debug, err):
 
 
 def test_export_gear_add_gear_error(cli, api, mocker):
-    mocker.patch("fw_cli.commands.gear.export.upload_gear")
-    add_gear = mocker.patch("fw_cli.commands.gear.export.download_gear")
+    mocker.patch("fw_cli.gear.export.upload_gear")
+    add_gear = mocker.patch("fw_cli.gear.export.download_gear")
     add_gear.side_effect = ValueError("Some error")
     state = get_state()
     profile = MagicMock()
@@ -163,7 +163,7 @@ def test_export_gear_add_gear_error(cli, api, mocker):
 
 
 def test_download(cli, api, tmp_path, mocker):
-    mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    mocker.patch("fw_cli.gear.export.get_container_client")
     api.add_response("/api/gears", gear_response([("test", False)]))
     gear = gear_response([("test", False)])[0]
     gear["exchange"] = {"rootfs-url": "docker://domain/test-gear:0.1.0"}
@@ -176,7 +176,7 @@ def test_download(cli, api, tmp_path, mocker):
 
 @pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
 def test_download_import(cli, api, tmp_path, mocker):
-    mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    mocker.patch("fw_cli.gear.export.get_container_client")
     mocker.patch("fw_cli.containers.shutil.which", return_value="valid")
     sp_run = mocker.patch("subprocess.run")
     api.add_response("/api/gears", gear_response([("test", False)]))
@@ -194,7 +194,7 @@ def test_download_import(cli, api, tmp_path, mocker):
 
 
 def test_download_no_gears(cli, api, tmp_path, mocker):
-    mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    mocker.patch("fw_cli.gear.export.get_container_client")
     api.add_response("/api/gears", [])
     res = cli.run(f"gear export test -p {tmp_path}", input="0\n")
     assert res.exit_code == 0
@@ -203,7 +203,7 @@ def test_download_no_gears(cli, api, tmp_path, mocker):
 
 def test_gear_download_full(cli, api, mocker, tmp_path, monkeypatch):
     monkeypatch.setenv("FW_CLI_DEBUG", "false")
-    run = mocker.patch("fw_cli.commands.gear.export.get_container_client")
+    run = mocker.patch("fw_cli.gear.export.get_container_client")
     api.add_response("/api/gears", gear_response([("test", False)]))
     gear = gear_response([("test", False)])[0]
     gear["exchange"] = {"rootfs-url": f"docker://{api.addr}/test-gear:0.1.0"}
