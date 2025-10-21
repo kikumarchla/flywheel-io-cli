@@ -1,7 +1,10 @@
 import base64
+from unittest.mock import MagicMock
 
 import pytest
+from fw_client import ClientError, ServerError
 
+from fw_cli.containers import ContainerException
 from fw_cli.exchange.interface import ExchangeInterace
 
 GITLAB_ENDPT = "/api/v4/projects/36522442/repository/files"
@@ -474,3 +477,176 @@ def test_gear_update_all_with_upload(
 
     assert "Found 3 installed gears" in res.stdout
     assert "1 updated" in res.stdout or "Update complete:" in res.stdout
+
+
+def test_gear_update_all_exchange_fetch_fails(cli, gitlab, mocker):
+    """Test --all when exchange fetch fails."""
+    mocker.patch(
+        "fw_cli.gear.update.get_gears_by_filter",
+        return_value=[{"name": "test-gear", "version": "1.0.0"}],
+    )
+    m = mocker.patch("fw_cli.gear.update.ExchangeInterace.list_all_gears")
+    m.side_effect = Exception("Network error")
+    runscript = "gear update --all --yes"
+    res = cli.run(runscript)
+    assert "Failed to fetch gears from exchange" in res.stderr
+
+
+def test_gear_update_all_latest_already_installed(
+    cli, multiple_gears_exchange, gitlab, mocker, confirm
+):
+    """Test --all when latest version is already installed (but not current)."""
+    mocker.patch(
+        "fw_cli.gear.update.get_gears_by_filter",
+        side_effect=[
+            [{"name": "gear-a", "version": "1.0.0"}],  # First call: current installed
+            [
+                {"name": "gear-a", "version": "2.0.0"}
+            ],  # Second call: latest already installed
+        ],
+    )
+    runscript = "gear update --all"
+    res = cli.run(runscript)
+    assert "Latest exchange version (2.0.0) already installed" in res.stdout
+
+
+def test_gear_update_manifest_not_found(cli, gitlab, mocker):
+    """Test when manifest cannot be found."""
+    mocker.patch(
+        "fw_cli.gear.update.get_gears_by_filter",
+        return_value=[{"name": "test-gear", "version": "1.0.0"}],
+    )
+    mocker.patch("fw_cli.gear.update.ExchangeInterace.find_gear", return_value=None)
+    runscript = "gear update test-gear --yes"
+    res = cli.run(runscript)
+    assert "not found in exchange" in res.stderr
+
+
+def test_gear_update_public_gear_upload_fails(
+    cli, get_exc, get_file, gitlab, gear_with_old_version, mocker
+):
+    """Test when public gear upload fails."""
+    mocker.patch("fw_cli.gear.update.Confirm.ask", return_value=True)
+    mocker.patch("fw_cli.gear.update.get_gear_category", return_value="utility")
+    mock_request = MagicMock()
+    mock_response = MagicMock()
+    mocker.patch(
+        "fw_cli.gear.update.get_state"
+    ).return_value.fw.post.side_effect = ServerError(
+        "Upload failed", request=mock_request, response=mock_response
+    )
+    runscript = "gear update test-gear"
+    res = cli.run(runscript)
+    assert "Upload of test-gear:1.0.1 failed" in res.stderr
+
+
+def test_gear_update_private_gear_docker_login_error(
+    cli, gitlab, gear_with_old_version, mocker
+):
+    """Test private gear update when docker login is required."""
+    # Mock private gear manifest
+    private_manifest = {
+        "gear": {
+            "name": "test-gear",
+            "version": "1.0.1",
+            "custom": {"flywheel": {"private": True}},
+        }
+    }
+    mocker.patch(
+        "fw_cli.gear.update.ExchangeInterace.find_gear", return_value=private_manifest
+    )
+    mocker.patch("fw_cli.gear.update.Confirm.ask", return_value=True)
+    mocker.patch("fw_cli.gear.update.get_gear_category", return_value="utility")
+    mocker.patch(
+        "fw_cli.gear.update.pull_private_docker_img",
+        side_effect=ContainerException(
+            "", r_code=1, out="", err="docker login required"
+        ),
+    )
+    runscript = "gear update test-gear"
+    res = cli.run(runscript)
+    assert "Failed to pull private gear image" in res.stderr
+    assert "docker login" in res.stderr
+
+
+def test_gear_update_private_gear_other_error(
+    cli, gitlab, gear_with_old_version, mocker
+):
+    """Test private gear update with other container errors."""
+    # Mock private gear manifest
+    private_manifest = {
+        "gear": {
+            "name": "test-gear",
+            "version": "1.0.1",
+            "custom": {"flywheel": {"private": True}},
+        }
+    }
+    mocker.patch(
+        "fw_cli.gear.update.ExchangeInterace.find_gear", return_value=private_manifest
+    )
+    mocker.patch("fw_cli.gear.update.Confirm.ask", return_value=True)
+    mocker.patch("fw_cli.gear.update.get_gear_category", return_value="utility")
+    mocker.patch(
+        "fw_cli.gear.update.pull_private_docker_img",
+        side_effect=ContainerException("", r_code=1, out="", err="network error"),
+    )
+    runscript = "gear update test-gear"
+    res = cli.run(runscript)
+    assert "Failed to pull private gear image" in res.stderr
+
+
+def test_gear_update_private_gear_upload_fails(
+    cli, gitlab, gear_with_old_version, mocker
+):
+    """Test private gear update when upload fails."""
+    # Mock private gear manifest
+    private_manifest = {
+        "gear": {
+            "name": "test-gear",
+            "version": "1.0.1",
+            "custom": {"flywheel": {"private": True}},
+        }
+    }
+    mocker.patch(
+        "fw_cli.gear.update.ExchangeInterace.find_gear", return_value=private_manifest
+    )
+    mocker.patch("fw_cli.gear.update.Confirm.ask", return_value=True)
+    mocker.patch("fw_cli.gear.update.get_gear_category", return_value="utility")
+    mock_client = MagicMock()
+    mock_image = MagicMock()
+    mocker.patch(
+        "fw_cli.gear.update.pull_private_docker_img",
+        return_value=(mock_client, mock_image),
+    )
+    mock_request = MagicMock()
+    mock_response = MagicMock()
+    mocker.patch(
+        "fw_cli.gear.update.upload_gear",
+        side_effect=ClientError(
+            "Upload failed", request=mock_request, response=mock_response
+        ),
+    )
+    runscript = "gear update test-gear"
+    res = cli.run(runscript)
+    assert "Upload of test-gear:1.0.1 failed" in res.stderr
+
+
+def test_gear_update_all_manifest_not_found(
+    cli, multiple_gears_exchange, gitlab, mocker
+):
+    """Test --all when manifest cannot be found during install."""
+    mocker.patch(
+        "fw_cli.gear.update.get_gears_by_filter",
+        side_effect=[
+            [{"name": "gear-a", "version": "1.0.0"}],  # First call: current installed
+            [],  # Second call: latest version not installed
+        ],
+    )
+    # Return None for manifest
+    mocker.patch(
+        "fw_cli.gear.update.ExchangeInterace.find_gear",
+        return_value=None,
+    )
+    runscript = "gear update --all --yes"
+    res = cli.run(runscript)
+    assert "Failed to find manifest" in res.stdout or "Failed to update" in res.stdout
