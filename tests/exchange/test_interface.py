@@ -208,4 +208,3 @@ def test_find_gear_version_not_found(exchange_with_multiple_gears):
     manifest = exc.find_gear("gear-a", version="99.99.99")
 
     assert manifest is None
-

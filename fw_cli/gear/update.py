@@ -12,7 +12,7 @@ from ..exchange.interface import ExchangeInterace
 from ..state import get_state
 from ..styles import green, yellow
 from .install import get_gear_category, pull_private_docker_img
-from .utils import GearCategory, get_gears_by_filter, upload_gear
+from .utils import get_gears_by_filter, upload_gear
 
 
 def gear_update(
