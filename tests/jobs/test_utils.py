@@ -5,8 +5,8 @@ import pytest
 from fw_gear.config import Config
 from fw_gear.manifest import Manifest
 
-from fw_cli.commands.job.utils import get_gear_id, lookup, populate_config
 from fw_cli.exceptions import Error
+from fw_cli.job.utils import get_gear_id, lookup, populate_config
 
 
 @pytest.fixture
@@ -49,19 +49,19 @@ def mock_config():
 
 @pytest.fixture
 def mock_default_config(mocker, mock_config):
-    mock = mocker.patch("fw_cli.commands.job.utils.Config.default_config_from_manifest")
+    mock = mocker.patch("fw_cli.job.utils.Config.default_config_from_manifest")
     mock.return_value = mock_config
     return mock
 
 
 @pytest.fixture
 def mock_prompt(mocker):
-    return mocker.patch("fw_cli.commands.job.utils.prompt")
+    return mocker.patch("fw_cli.job.utils.Prompt.ask")
 
 
 @pytest.fixture
 def mock_confirm(mocker):
-    return mocker.patch("fw_cli.commands.job.utils.confirm")
+    return mocker.patch("fw_cli.job.utils.Confirm.ask")
 
 
 @pytest.fixture
@@ -71,12 +71,12 @@ def mock_fw_client():
 
 @pytest.fixture
 def mock_get_gears_by_name_or_label(mocker):
-    return mocker.patch("fw_cli.commands.job.utils.get_gears_by_name_or_label")
+    return mocker.patch("fw_cli.job.utils.get_gears_by_name_or_label")
 
 
 @pytest.fixture
 def mock_split_path(mocker):
-    return mocker.patch("fw_cli.commands.job.utils.split_path")
+    return mocker.patch("fw_cli.job.utils.split_path")
 
 
 def test_populate_config_default(
@@ -107,8 +107,9 @@ def test_populate_config_modify_confirmed(
     mock_confirm.assert_called_once_with("Modify gear configuration?", default=True)
 
     assert mock_prompt.call_count == 3
-    mock_prompt.assert_any_call("New value for 'debug'", default=False)
-    mock_prompt.assert_any_call("New value for 'required_opt'", default=None)
+    # Rich's Prompt.ask converts default values to strings, None becomes ""
+    mock_prompt.assert_any_call("New value for 'debug'", default="False")
+    mock_prompt.assert_any_call("New value for 'required_opt'", default="")
     mock_prompt.assert_any_call("New value for 'optional_opt'", default="default_value")
 
     assert mock_config.opts["debug"] == "debug_value"
@@ -250,7 +251,7 @@ def test_lookup_with_client_error(mock_fw_client, mock_split_path, mocker):
     mock_exception = MockClientError()
     mock_fw_client.post.side_effect = mock_exception
 
-    mocker.patch("fw_cli.commands.job.utils.ClientError", MockClientError)
+    mocker.patch("fw_cli.job.utils.ClientError", MockClientError)
 
     result = lookup(path, mock_fw_client)
 

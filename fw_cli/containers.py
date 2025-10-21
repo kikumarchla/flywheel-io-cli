@@ -7,7 +7,6 @@ import shutil
 import subprocess as sp
 import tempfile
 import textwrap
-import typing as t
 from abc import ABC, abstractmethod
 from itertools import chain
 from pathlib import Path
@@ -42,7 +41,7 @@ class ContainerException(RuntimeError):
         )
 
 
-def parse_repo_digest(in_: str) -> t.Tuple[t.List[str], str, str]:
+def parse_repo_digest(in_: str) -> tuple[list[str], str, str]:
     """Parse OCI RepoDigest.
 
     Args:
@@ -60,7 +59,7 @@ def parse_repo_digest(in_: str) -> t.Tuple[t.List[str], str, str]:
     return repo_parts[:-1], image_name, digest
 
 
-def parse_image_name(in_: str) -> t.Tuple[t.List[str], str, str]:
+def parse_image_name(in_: str) -> tuple[list[str], str, str]:
     """Parse OCI Image name.
 
     Args:
@@ -94,7 +93,7 @@ class ContainerClient(ABC):  # pragma: no cover
     type_ = ""
 
     @abstractmethod
-    def cmd(self) -> t.List[str]:
+    def cmd(self) -> list[str]:
         """Get base command."""
         raise NotImplementedError()
 
@@ -103,8 +102,8 @@ class ContainerClient(ABC):  # pragma: no cover
         path: str,
         tag: str,
         platform: str,
-        provenance: t.Optional[str],
-        pass_thru: t.List[str],
+        provenance: str | None,
+        pass_thru: list[str],
     ):
         """Build container image.
 
@@ -133,11 +132,11 @@ class ContainerClient(ABC):  # pragma: no cover
     def run(  # noqa: PLR0913
         self,
         image: str,
-        entrypoint: t.Optional[str] = None,
-        volumes: t.Optional[t.List] = None,
-        env: t.Optional[t.Dict[str, str]] = None,
+        entrypoint: str | None = None,
+        volumes: list[str] | None = None,
+        env: dict[str, str] | None = None,
         capture: bool = False,
-        pass_thru: t.Optional[t.List] = None,
+        pass_thru: list[str] | None = None,
     ) -> sp.CompletedProcess:
         """Run container image.
 
@@ -173,7 +172,7 @@ class ContainerClient(ABC):  # pragma: no cover
         res = run(cmdline, capture=capture)
         return res
 
-    def inspect(self, image: str) -> t.Optional[dict]:
+    def inspect(self, image: str) -> dict | None:
         """Inspect container image."""
         cmdline = [*self.cmd(), "inspect", image]
         try:
@@ -191,7 +190,7 @@ class ContainerClient(ABC):  # pragma: no cover
             log.warning(f"Expected one image, found {len(im_list)}")
         return im_list[0]
 
-    def tag(self, target: str, tag: str) -> t.Optional[dict]:
+    def tag(self, target: str, tag: str) -> dict | None:
         """Apply a tag to a container image."""
         cmdline = [*self.cmd(), "tag", target, tag]
         run(cmdline, capture=True)
@@ -204,7 +203,7 @@ class ContainerClient(ABC):  # pragma: no cover
         cmdline = [*self.cmd(), "pull", target]
         run(cmdline, capture=True)
 
-    def login(self, profile: t.Optional[Profile] = None):
+    def login(self, profile: Profile | None = None):
         """Log into a remote repository."""
         if profile:
             curr_profile = profile
@@ -224,7 +223,7 @@ class ContainerClient(ABC):  # pragma: no cover
         ]
         run(cmdline, capture=True)
 
-    def _get_local_digest(self, image: str) -> t.Optional[str]:
+    def _get_local_digest(self, image: str) -> str | None:
         """Get local digest for a container image."""
         im = self.inspect(image)
         if not im:
@@ -242,7 +241,7 @@ class DockerClient(ContainerClient):
 
     type_ = "docker"
 
-    def cmd(self) -> t.List[str]:
+    def cmd(self) -> list[str]:
         """Get the root command."""
         debug = get_state().debug
         c = [self.type_]
@@ -250,7 +249,7 @@ class DockerClient(ContainerClient):
             c.append("-D")
         return c
 
-    def push(self, target: str) -> t.Optional[str]:
+    def push(self, target: str) -> str | None:
         """Push an image to a remote repository.
 
         Args:
@@ -279,7 +278,7 @@ class PodmanClient(ContainerClient):
 
     type_ = "podman"
 
-    def cmd(self) -> t.List[str]:
+    def cmd(self) -> list[str]:
         """Get base command."""
         debug = get_state().debug
         c = [self.type_]
@@ -287,7 +286,7 @@ class PodmanClient(ContainerClient):
             c.extend(["--log-level", "debug"])
         return c
 
-    def push(self, target: str) -> t.Optional[str]:
+    def push(self, target: str) -> str | None:
         """Push an image to a remote repository.
 
         Args:
@@ -308,9 +307,9 @@ class PodmanClient(ContainerClient):
 
 
 def run(
-    argv: t.List[t.Any],
-    in_: t.Optional[bytes] = None,
-    env: t.Optional[t.Dict[str, str]] = None,
+    argv: list[str],
+    in_: bytes | None = None,
+    env: dict[str, str] | None = None,
     cwd: Path = Path.cwd(),
     capture: bool = False,
 ) -> sp.CompletedProcess:
