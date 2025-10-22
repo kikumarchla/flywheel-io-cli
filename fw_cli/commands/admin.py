@@ -1,7 +1,7 @@
 # ruff: noqa: PLC0415
 """Manage site configuration and resources."""
 
-from fw_cli.commands.utils import after_id_arg, filter_arg, limit_arg, sort_arg
+from fw_cli.commands.utils import after_id_arg, filter_arg, page_limit_arg, sort_arg
 
 from ..parser import OUTPUT_ARG, Command, bool_flag
 
@@ -167,7 +167,7 @@ storage_command.add(
         filter_arg(),
         sort_arg(),
         after_id_arg(),
-        limit_arg(),
+        page_limit_arg(),
         OUTPUT_ARG,
     ],
 )
