@@ -310,7 +310,7 @@ def run(  # noqa: PLR0913
     uid_scope: str | None = None,
     malware_scan: bool | None = None,
     tree: bool = False,
-    wait: bool = None,
+    wait: bool | None = None,
     output: str = "text",
 ) -> None:
     """Import data from a storage to a project via the connector service."""

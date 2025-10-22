@@ -1,6 +1,7 @@
 # ruff: noqa: PLC0415
 """Import data from a storage to FW."""
 
+import argparse
 import logging
 
 from .. import styles as s
@@ -261,6 +262,13 @@ TYPE_ARG = {
     "help": "Data type to import matching files as",
 }
 
+ZIP_ARG = bool_flag("zip", help="Import multiple grouped files zipped together")
+
+ZIP_SINGLE_ARG = bool_flag(
+    "zip-single",
+    help="Create zip archive even if only a single file is matched",
+)
+
 MAPPING_ARG = {
     "names": ["-m", "--mapping"],
     "action": "append",
@@ -292,6 +300,8 @@ RULE_ARG = {
     "metavar": "RULE",
     "help": r"Additional import rules  \[inline YAML, multi allowed]",
 }
+
+LIMIT_ARG = limit_arg(help_text="Stop processing after reaching a given file limit")
 
 CONFLICT_STRATEGY_ARG = {
     "names": ["--conflict-strategy"],
@@ -328,6 +338,12 @@ DICOM_GROUP_BY_ARG = {
     "metavar": "TAG",
     "help": r"DICOM tags to group by  \[multi allowed]",
 }
+
+MALWARE_SCAN_ARG = bool_flag("malware-scan", help=argparse.SUPPRESS)
+
+DRY_RUN_ARG = bool_flag(
+    "dry-run", help="Process files without actually transferring them"
+)
 
 
 def import_id(help_suffix: str = "") -> dict:
@@ -379,11 +395,8 @@ import_command.add(
         include_arg(),
         exclude_arg(),
         TYPE_ARG,
-        bool_flag("zip", help="Import multiple grouped files zipped together"),
-        bool_flag(
-            "zip-single",
-            help="Create zip archive even if only a single file is matched",
-        ),
+        ZIP_ARG,
+        ZIP_SINGLE_ARG,
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
@@ -396,14 +409,16 @@ import_command.add(
         rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
-        bool_flag("dry-run", help="Process files without actually transferring them"),
-        limit_arg(help_text="Stop processing after reaching a given file limit"),
+        DRY_RUN_ARG,
+        LIMIT_ARG,
         fail_fast_arg(),
         MISSING_META_ARG,
         storage_override_arg(),
         UID_SCOPE_ARG,
-        bool_flag("malware-scan", help="Scan files for malware when importing"),
-        bool_flag("tree", help="Display last import items in a hierarchy"),
+        MALWARE_SCAN_ARG,
+        bool_flag(
+            "tree", default=False, help="Display last import items in a hierarchy"
+        ),
         {
             "names": ["--resume-local"],
             "action": eager_action(handle_resume_local),
@@ -426,7 +441,9 @@ import_command.add(
         import_id(" to show details for"),
         bool_flag("wait", help="Wait for the import to finish before exit"),
         bool_flag("fail", help="Exit with status code 1 if the import failed"),
-        bool_flag("tree", help="Display last import items in a hierarchy"),
+        bool_flag(
+            "tree", default=False, help="Display last import items in a hierarchy"
+        ),
         {
             "names": ["--report"],
             "metavar": "FMT",
@@ -501,7 +518,8 @@ schedule_command.add(
         include_arg(),
         exclude_arg(),
         TYPE_ARG,
-        bool_flag("zip", help="Import multiple grouped files zipped together"),
+        ZIP_ARG,
+        ZIP_SINGLE_ARG,
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
@@ -510,13 +528,13 @@ schedule_command.add(
         rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
-        bool_flag("dry-run", help="Process files without actually transferring them"),
-        limit_arg(help_text="Stop processing after reaching a given file limit"),
+        DRY_RUN_ARG,
+        LIMIT_ARG,
         fail_fast_arg(),
         MISSING_META_ARG,
         storage_override_arg(),
         UID_SCOPE_ARG,
-        bool_flag("malware-scan", help="Scan files for malware when importing"),
+        MALWARE_SCAN_ARG,
         cron_arg(),
         start_arg(),
         end_arg(),
