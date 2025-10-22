@@ -369,12 +369,10 @@ gear_command.add(
             "metavar": "DIR",
             "help": "Directory to mount (optional, default=$PWD)",
         },
-        *bool_flag(
-            "update_env",
-            dest="update_env",
+        bool_flag(
+            "update-env",
             default=True,
-            help_on="Update environment in manifest from built image",
-            help_off="Don't update environment in manifest",
+            help="Update environment in manifest from built image",
         ),
         {
             "names": ["-i", "--env-ignore"],
