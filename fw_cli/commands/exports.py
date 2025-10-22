@@ -280,27 +280,25 @@ export_command.add(
         include_arg(),
         exclude_arg(),
         PATH_ARG,
-        *bool_flag("unzip", help_on="Unzip archives when exporting to the destination"),
+        bool_flag("unzip", help="Unzip archives when exporting to the destination"),
         UNZIP_PATH,
-        *bool_flag(
-            "metadata", help_on="Export .metadata.json files alongside the data"
-        ),
+        bool_flag("metadata", help="Export .metadata.json files alongside the data"),
         rules_file_arg(operation="export rules"),
         RULE_ARG,
         OVERWRITE_ARG,
-        *bool_flag(
-            "delete_extra",
-            help_on="Remove files that are not part of the export",
+        bool_flag(
+            "delete-extra",
+            help="Remove files that are not part of the export",
         ),
-        *bool_flag(
-            "dry_run",
-            help_on="Process files without actually transferring them",
+        bool_flag(
+            "dry-run",
+            help="Process files without actually transferring them",
         ),
         limit_arg(),
         fail_fast_arg(),
-        *bool_flag(
-            "ignore_conflicts",
-            help_on="Enable multiple exports on overlapping storages",
+        bool_flag(
+            "ignore-conflicts",
+            help="Enable multiple exports on overlapping storages",
         ),
         storage_override_arg(),
         {
@@ -309,11 +307,10 @@ export_command.add(
             "metavar": "EXPORT",
             "help": "Resume a previously interrupted local download",
         },
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the export to finish before exit",
-            help_off="Don't wait for the export to finish before exit",
+            help="Wait for the export to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -324,8 +321,8 @@ export_command.add(
     func=cmd_export_get,
     arguments=[
         export_id(" to show the details for"),
-        *bool_flag("wait", help_on="Wait for the export to finish before exit"),
-        *bool_flag("fail", help_on="Exit with status code 1 if the export failed"),
+        bool_flag("wait", help="Wait for the export to finish before exit"),
+        bool_flag("fail", help="Exit with status code 1 if the export failed"),
         {
             "names": ["--report"],
             "metavar": "FMT",
@@ -343,7 +340,7 @@ export_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *bool_flag("all", help_on="Display previous runs of scheduled exports"),
+        bool_flag("all", help="Display previous runs of scheduled exports"),
         OUTPUT_ARG,
     ],
 )
@@ -353,11 +350,10 @@ export_command.add(
     func=cmd_export_cancel,
     arguments=[
         export_id(" to cancel"),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the export to finish before exit",
-            help_off="Don't wait for the export to finish before exit",
+            help="Wait for the export to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -368,11 +364,10 @@ export_command.add(
     func=cmd_export_rerun,
     arguments=[
         export_id(" to rerun"),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the export to finish before exit",
-            help_off="Don't wait for the export to finish before exit",
+            help="Wait for the export to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -397,27 +392,25 @@ schedule_command.add(
         include_arg(),
         exclude_arg(),
         PATH_ARG,
-        *bool_flag("unzip", help_on="Unzip archives when exporting to the destination"),
+        bool_flag("unzip", help="Unzip archives when exporting to the destination"),
         UNZIP_PATH,
-        *bool_flag(
-            "metadata", help_on="Export .metadata.json files alongside the data"
-        ),
+        bool_flag("metadata", help="Export .metadata.json files alongside the data"),
         rules_file_arg(operation="export rules"),
         RULE_ARG,
         OVERWRITE_ARG,
-        *bool_flag(
-            "delete_extra",
-            help_on="Remove files that are not part of the export",
+        bool_flag(
+            "delete-extra",
+            help="Remove files that are not part of the export",
         ),
-        *bool_flag(
-            "dry_run",
-            help_on="Process files without actually transferring them",
+        bool_flag(
+            "dry-run",
+            help="Process files without actually transferring them",
         ),
         limit_arg(),
         fail_fast_arg(),
-        *bool_flag(
-            "ignore_conflicts",
-            help_on="Enable multiple exports on overlapping storages",
+        bool_flag(
+            "ignore-conflicts",
+            help="Enable multiple exports on overlapping storages",
         ),
         storage_override_arg(),
         cron_arg(),
@@ -443,7 +436,7 @@ schedule_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *bool_flag("all", help_on="Display previous runs of scheduled exports"),
+        bool_flag("all", help="Display previous runs of scheduled exports"),
         OUTPUT_ARG,
     ],
 )
