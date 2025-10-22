@@ -229,11 +229,10 @@ job_command.add(
             "type": Path,
             "help": "Output directory path",
         },
-        *bool_flag(
+        bool_flag(
             "image",
             default=True,
-            help_on="Pull gear image if not present",
-            help_off="Don't pull gear image",
+            help="Pull gear image if not present",
         ),
     ],
 )

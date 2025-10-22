@@ -296,7 +296,7 @@ RULE_ARG = {
 CONFLICT_STRATEGY_ARG = {
     "names": ["--conflict-strategy"],
     "metavar": "S",
-    "choices": ["skip", "update", "review"],
+    "choices": ["skip", "update", "review", "force_update"],
     "help": f"Conflict strategy  [{s.cyan('skip')}|update|review]",
 }
 
@@ -379,46 +379,41 @@ import_command.add(
         include_arg(),
         exclude_arg(),
         TYPE_ARG,
-        *bool_flag("zip", help_on="Import multiple grouped files zipped together"),
-        *bool_flag(
-            "zip_single",
-            help_on="Create zip archive even if only a single file is matched",
-            help_off="Don't create zip archive if only a single file is matched",
+        bool_flag("zip", help="Import multiple grouped files zipped together"),
+        bool_flag(
+            "zip-single",
+            help="Create zip archive even if only a single file is matched",
         ),
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
         DICOM_NAME_ARG,
         DICOM_GROUP_BY_ARG,
-        *bool_flag(
-            "dicom_split_localizer",
-            help_on="Split embedded localizer DICOM images into separate archive",
-            help_off="Don't split embedded localizer DICOM images",
+        bool_flag(
+            "dicom-split-localizer",
+            help="Split embedded localizer DICOM images into separate archive",
         ),
         rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
-        *bool_flag(
-            "dry_run", help_on="Process files without actually transferring them"
-        ),
+        bool_flag("dry-run", help="Process files without actually transferring them"),
         limit_arg(help_text="Stop processing after reaching a given file limit"),
         fail_fast_arg(),
         MISSING_META_ARG,
         storage_override_arg(),
         UID_SCOPE_ARG,
-        *bool_flag("malware_scan", help_on="Scan files for malware when importing"),
-        *bool_flag("tree", help_on="Display last import items in a hierarchy"),
+        bool_flag("malware-scan", help="Scan files for malware when importing"),
+        bool_flag("tree", help="Display last import items in a hierarchy"),
         {
             "names": ["--resume-local"],
             "action": eager_action(handle_resume_local),
             "metavar": "IMPORT",
             "help": "Resume a previously interrupted local upload",
         },
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the import to finish before exit",
-            help_off="Don't wait for the import to finish before exit",
+            help="Wait for the import to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -429,9 +424,9 @@ import_command.add(
     func=cmd_import_get,
     arguments=[
         import_id(" to show details for"),
-        *bool_flag("wait", help_on="Wait for the import to finish before exit"),
-        *bool_flag("fail", help_on="Exit with status code 1 if the import failed"),
-        *bool_flag("tree", help_on="Display last import items in a hierarchy"),
+        bool_flag("wait", help="Wait for the import to finish before exit"),
+        bool_flag("fail", help="Exit with status code 1 if the import failed"),
+        bool_flag("tree", help="Display last import items in a hierarchy"),
         {
             "names": ["--report"],
             "metavar": "FMT",
@@ -455,7 +450,7 @@ import_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *bool_flag("all", help_on="Display previous runs of scheduled imports"),
+        bool_flag("all", help="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
 )
@@ -465,11 +460,10 @@ import_command.add(
     func=cmd_import_cancel,
     arguments=[
         import_id(" to cancel"),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the import to finish before exit",
-            help_off="Don't wait for the import to finish before exit",
+            help="Wait for the import to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -480,11 +474,10 @@ import_command.add(
     func=cmd_import_rerun,
     arguments=[
         import_id(" to rerun"),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the import to finish before exit",
-            help_off="Don't wait for the import to finish before exit",
+            help="Wait for the import to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -508,7 +501,7 @@ schedule_command.add(
         include_arg(),
         exclude_arg(),
         TYPE_ARG,
-        *bool_flag("zip", help_on="Import multiple grouped files zipped together"),
+        bool_flag("zip", help="Import multiple grouped files zipped together"),
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
@@ -517,15 +510,13 @@ schedule_command.add(
         rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
-        *bool_flag(
-            "dry_run", help_on="Process files without actually transferring them"
-        ),
+        bool_flag("dry-run", help="Process files without actually transferring them"),
         limit_arg(help_text="Stop processing after reaching a given file limit"),
         fail_fast_arg(),
         MISSING_META_ARG,
         storage_override_arg(),
         UID_SCOPE_ARG,
-        *bool_flag("malware_scan", help_on="Scan files for malware when importing"),
+        bool_flag("malware-scan", help="Scan files for malware when importing"),
         cron_arg(),
         start_arg(),
         end_arg(),
@@ -549,7 +540,7 @@ schedule_command.add(
         filter_arg(),
         after_id_arg(),
         page_limit_arg(),
-        *bool_flag("all", help_on="Display previous runs of scheduled imports"),
+        bool_flag("all", help="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
 )

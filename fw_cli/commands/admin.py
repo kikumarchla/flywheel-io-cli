@@ -149,16 +149,14 @@ storage_command.add(
             "choices": ["all", "import", "export"],
             "help": "Set mode to allow only imports or exports [all|import|export]",
         },
-        *bool_flag(
+        bool_flag(
             "scan",
-            help_on="Scan files for malware when importing from the storage",
-            help_off="Don't scan files for malware when importing from the storage",
+            help="Scan files for malware when importing from the storage",
         ),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the status check to finish before exit",
-            help_off="Don't wait for the status check to finish before exit",
+            help="Wait for the status check to finish before exit",
         ),
     ],
 )
@@ -208,16 +206,14 @@ storage_command.add(
             "choices": ["all", "import", "export"],
             "help": "Set mode to allow only imports or exports [all|import|export]",
         },
-        *bool_flag(
+        bool_flag(
             "scan",
-            help_on="Scan files for malware when importing from the storage",
-            help_off="Don't scan files for malware when importing from the storage",
+            help="Scan files for malware when importing from the storage",
         ),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the status check to finish before exit",
-            help_off="Don't wait for the status check to finish before exit",
+            help="Wait for the status check to finish before exit",
         ),
     ],
 )

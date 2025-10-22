@@ -257,16 +257,20 @@ class FWHelpFormatter(argparse.HelpFormatter):
         if action.help == argparse.SUPPRESS:
             return []
 
-        opt_parts = []
-        for opt in action.option_strings:
-            if action.metavar:
-                opt_parts.append(f"{opt} {action.metavar}")
-            elif action.nargs != 0 and action.dest != "help":  # pragma: no cover
-                opt_parts.append(f"{opt} {action.dest.upper()}")
-            else:
-                opt_parts.append(opt)
+        if isinstance(action, BoolFlagAction):  # pragma: no cover
+            opt_string = " / ".join(action.option_strings)
+        else:
+            opt_parts = []
+            for i, opt in enumerate(action.option_strings):  # pragma: no cover
+                last = i == len(action.option_strings) - 1
+                if last and action.metavar:
+                    opt_parts.append(f"{opt} {action.metavar}")
+                elif last and action.nargs != 0 and action.dest != "help":
+                    opt_parts.append(f"{opt} {action.dest.upper()}")
+                else:
+                    opt_parts.append(opt)
+            opt_string = ", ".join(opt_parts)
 
-        opt_string = ", ".join(opt_parts)
         opt_colored = to_ansi(cyan(opt_string))
         help_text = self._expand_help(action) if action.help else ""
         help_processed = process_markup(help_text)
@@ -430,30 +434,40 @@ def eager_action(func: Callable) -> type[argparse.Action]:
     return CustomAction
 
 
+class BoolFlagAction(argparse.Action):
+    """Custom action for boolean flags that handles both --flag and --no-flag."""
+
+    def __init__(self, option_strings, dest, default=None, help=None, **kwargs):
+        """Initialize the boolean flag action."""
+        self.help_text = help
+        kwargs["nargs"] = 0
+        super().__init__(option_strings, dest, default=default, help=help, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        """Set the attribute based on which flag was used."""
+        if option_string and option_string.startswith("--no-"):
+            setattr(namespace, self.dest, False)
+        else:
+            setattr(namespace, self.dest, True)
+
+
 def bool_flag(
     name: str,
     dest: str | None = None,
     default: bool | None = None,
-    help_on: str | None = None,
-    help_off: str | None = None,
-) -> list[dict[str, Any]]:
+    help: str | None = None,
+) -> dict[str, Any]:
     """Create a boolean flag pair (--flag/--no-flag)."""
-    dest = dest or name
-    return [
-        {
-            "names": [f"--{name}"],
-            "dest": dest,
-            "action": "store_true",
-            "default": default,
-            "help": help_on or f"Enable {name}",
-        },
-        {
-            "names": [f"--no-{name}"],
-            "dest": dest,
-            "action": "store_false",
-            "help": help_off or f"Disable {name}",
-        },
-    ]
+    dest = dest or name.replace("-", "_")
+    help_text = help or f"Enable/disable {name}"
+
+    return {
+        "names": [f"--{name}", f"--no-{name}"],
+        "dest": dest,
+        "action": BoolFlagAction,
+        "default": default,
+        "help": help_text,
+    }
 
 
 DOCS_ARG = {
