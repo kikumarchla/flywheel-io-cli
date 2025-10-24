@@ -202,7 +202,7 @@ def cmd_gear_install(args):
 
     gear_install(
         name=args.name,
-        version=args.version,
+        version=args.gear_version,
         category=args.category,
         yes=args.yes,
     )
@@ -572,7 +572,7 @@ gear_command.add(
             "help": "The name of the gear to install",
         },
         {
-            "names": ["-v", "--version"],
+            "names": ["--gear-version"],
             "default": "latest",
             "metavar": "VERSION",
             "help": "Version of the gear to install. Latest version pulled if unspecified",

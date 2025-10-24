@@ -117,6 +117,8 @@ class CLI(FWArgumentParser):
 
     def __init__(self, *args, **kwargs):
         """Initialize the CLI application."""
+        # Extract parents to use for subcommands
+        self.parent_parsers = kwargs.get("parents", [])
         kwargs.setdefault("formatter_class", FWHelpFormatter)
         kwargs.setdefault("add_help", False)
         super().__init__(*args, **kwargs)
@@ -130,11 +132,14 @@ class CLI(FWArgumentParser):
 
     def add(self, command: Command):
         """Add a command to the CLI."""
-        add_command(self.subparsers, command)
+        add_command(self.subparsers, command, parents=self.parent_parsers)
 
 
-def add_command(subparsers, command: Command):
+def add_command(subparsers, command: Command, parents=None):
     """Add a command to the CLI."""
+    if parents is None:
+        parents = []
+
     parser = subparsers.add_parser(
         command.name,
         aliases=command.aliases,
@@ -142,14 +147,18 @@ def add_command(subparsers, command: Command):
         description=command.description or command.help_text,
         formatter_class=FWHelpFormatter,
         add_help=False,
+        parents=parents,
     )
 
     if command.arguments:
         for arg in command.arguments:
             add_argument(parser, arg)
 
-    add_argument(parser, DOCS_ARG)
-    add_argument(parser, HELP_ARG)
+    # DOCS_ARG and HELP_ARG are now inherited from parent parser
+    # Only add them if no parents were provided (backwards compatibility)
+    if not parents:
+        add_argument(parser, DOCS_ARG)
+        add_argument(parser, HELP_ARG)
 
     if command.subcommands:
         if command.func:
@@ -165,7 +174,7 @@ def add_command(subparsers, command: Command):
         )
 
         for sub_cmd in command.subcommands:
-            add_command(sub_subparsers, sub_cmd)
+            add_command(sub_subparsers, sub_cmd, parents=parents)
     elif command.func:
         parser.set_defaults(func=command.func)
 
@@ -306,12 +315,20 @@ class FWHelpFormatter(argparse.HelpFormatter):
         # Categorize actions
         subparser_action = None
         option_actions = []
+        global_option_actions = []
         positional_actions = []
         for action in all_actions:
             if isinstance(action, SubParser):
                 subparser_action = action
             elif hasattr(action, "option_strings") and action.option_strings:
-                option_actions.append(action)
+                # Check if this action belongs to the "global options" group
+                if hasattr(action, "container") and hasattr(action.container, "title"):
+                    if action.container.title == "global options":
+                        global_option_actions.append(action)
+                    else:
+                        option_actions.append(action)
+                else:
+                    option_actions.append(action)
             elif action.dest not in ("help", None) and not action.option_strings:
                 positional_actions.append(action)
 
@@ -373,6 +390,13 @@ class FWHelpFormatter(argparse.HelpFormatter):
         if option_actions:
             parts.append(to_ansi(bold("OPTIONS")))
             for action in option_actions:
+                parts.extend(self._format_option(action))
+            parts.append("")
+
+        # GLOBAL OPTIONS section
+        if global_option_actions:
+            parts.append(to_ansi(bold("GLOBAL OPTIONS")))
+            for action in global_option_actions:
                 parts.extend(self._format_option(action))
             parts.append("")
 

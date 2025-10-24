@@ -172,8 +172,11 @@ def show_completion():  # pragma: no cover # noqa: PLR0912
 
 def create_parser():
     """Create the main argument parser."""
-    cli = CLI(prog="fw-beta")
-    add_global_arguments(cli)
+    # Create a parent parser with global arguments
+    global_parent = argparse.ArgumentParser(add_help=False)
+    add_global_arguments(global_parent)
+
+    cli = CLI(prog="fw-beta", parents=[global_parent])
     cli.add(login_command)
     cli.add(import_command)
     cli.add(export_command)
@@ -238,66 +241,71 @@ def main():  # noqa: PLR0912, PLR0915
 
 def add_global_arguments(parser):
     """Add common global arguments to a parser."""
-    parser.add_argument(
+    # Create a group for global options
+    global_group = parser.add_argument_group("global options")
+
+    global_group.add_argument(
+        "-P",
         "--profile",
         metavar="NAME",
         default="default",
         help="Login profile name to use",
     )
-    parser.add_argument(
+    global_group.add_argument(
+        "-D",
         "--debug",
         action="store_true",
         help=argparse.SUPPRESS,
     )
-    parser.add_argument(
-        "-c",
+    global_group.add_argument(
+        "-C",
         "--container-client",
         metavar="NAME",
         default=fw_cli.DEFAULT_CONTAINER_CLIENT,
         help=argparse.SUPPRESS,
     )
-    parser.add_argument(
+    global_group.add_argument(
         "--connect-timeout",
         metavar="SEC",
         type=int,
         default=None,
         help=rf"Override default HTTP connect timeout seconds \[default: {fw_cli.DEFAULT_CONNECT_TIMEOUT}]",
     )
-    parser.add_argument(
+    global_group.add_argument(
         "--read-timeout",
         metavar="SEC",
         type=int,
         default=None,
         help=rf"Override default HTTP read timeout seconds \[default: {fw_cli.DEFAULT_READ_TIMEOUT}]",
     )
-    parser.add_argument(
+    global_group.add_argument(
         "--ssl-verify",
         metavar="PATH",
         default=None,
         help=rf"Use SSL CA cert file/dir or set to 'no' to disable validation \[default: {fw_cli.DEFAULT_SSL_VERIFY}]",
     )
-    parser.add_argument(
+    global_group.add_argument(
         "-V",
         "--version",
         action=eager_action(show_version),
         nargs=0,
         help="Show the CLI version and exit",
     )
-    parser.add_argument(
+    global_group.add_argument(
         "--completion",
         action=eager_action(show_completion),
         nargs=0,
         help="Show shell completion and exit",
     )
-    parser.add_argument(
+    global_group.add_argument(
         "--collect-logs",
         metavar="DIR",
         nargs="?",
         action=eager_action(collect_logs),
         help="Collect logs to a tarball to help diagnose issues [default: pwd]",
     )
-    add_argument(parser, DOCS_ARG)
-    add_argument(parser, HELP_ARG)
+    add_argument(global_group, DOCS_ARG)
+    add_argument(global_group, HELP_ARG)
 
 
 if __name__ == "__main__":
