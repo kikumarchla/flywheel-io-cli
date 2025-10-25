@@ -102,7 +102,7 @@ $(PYTHON_ARCHIVE):
 $(CLI_ARCHIVE): $(WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
 	sed 's/\(\s*and\s*\)\?platform_system == "$(PLATFORM_SYSTEM)"//g' requirements.txt > $(BUILD_DIR)/requirements-$(PLATFORM).txt
-	uv venv --seed
+	uv venv --seed --allow-existing
 	uv run pip install --upgrade pip
 	uv run pip install $(PIP_INSTALL_ARGS) $(WHEEL)
 	uv run pip install $(PIP_INSTALL_ARGS) \
