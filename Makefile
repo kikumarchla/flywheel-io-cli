@@ -26,7 +26,7 @@ INSTALL_SCRIPT   := install.sh
 CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
-WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
+WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - . | sed -E 's/0+/0/g')
 WHEEL_NAME       := fw_cli-$(WHEEL_VER)-py3-none-any.whl
 WHEEL            := dist/$(WHEEL_NAME)
 WHEEL_ARCHIVE    := dist/fw-cli-$(CLI_VERSION)-wheel.tar.gz
@@ -102,7 +102,7 @@ $(PYTHON_ARCHIVE):
 $(CLI_ARCHIVE): $(WHEEL)
 	mkdir -p $(CLI_BUILD_SUBDIR) dist
 	sed 's/\(\s*and\s*\)\?platform_system == "$(PLATFORM_SYSTEM)"//g' requirements.txt > $(BUILD_DIR)/requirements-$(PLATFORM).txt
-	uv venv --seed
+	uv venv --seed --allow-existing
 	uv run pip install --upgrade pip
 	uv run pip install $(PIP_INSTALL_ARGS) $(WHEEL)
 	uv run pip install $(PIP_INSTALL_ARGS) \
