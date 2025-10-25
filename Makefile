@@ -17,9 +17,8 @@ CLI_FULLVER := $(CI_COMMIT_TAG)
 CLI_VERSION := $(CI_COMMIT_TAG)
 else
 VERSION     := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
-COMMIT      := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 BRANCH      := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
-BRANCH      := $(shell echo $(BRANCH) | sed -E 's/\.0+\./.0./')
+COMMIT      := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
 CLI_VERSION := $(subst main,latest,$(BRANCH))
 endif
@@ -27,7 +26,7 @@ INSTALL_SCRIPT   := install.sh
 CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
-WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - .)
+WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - . | sed -E 's/0+/0/g')
 WHEEL_NAME       := fw_cli-$(WHEEL_VER)-py3-none-any.whl
 WHEEL            := dist/$(WHEEL_NAME)
 WHEEL_ARCHIVE    := dist/fw-cli-$(CLI_VERSION)-wheel.tar.gz
