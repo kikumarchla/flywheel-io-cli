@@ -7,6 +7,7 @@ import shutil
 import sys
 from typing import Any, Callable, final
 
+import rich
 from rich import print as rprint
 
 from . import __version__
@@ -489,3 +490,5 @@ OUTPUT_ARG = {
     "default": "text",
     "help": "Output format",
 }
+
+rich.reconfigure(highlighter=None, soft_wrap=True)
