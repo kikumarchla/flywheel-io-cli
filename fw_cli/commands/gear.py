@@ -572,7 +572,7 @@ gear_command.add(
             "help": "The name of the gear to install",
         },
         {
-            "names": ["--gear-version"],
+            "names": ["-v", "--gear-version"],
             "default": "latest",
             "metavar": "VERSION",
             "help": "Version of the gear to install. Latest version pulled if unspecified",

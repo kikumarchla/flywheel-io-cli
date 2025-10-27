@@ -118,7 +118,6 @@ class CLI(FWArgumentParser):
     def __init__(self, *args, **kwargs):
         """Initialize the CLI application."""
         # Extract parents to use for subcommands
-        self.parent_parsers = kwargs.get("parents", [])
         kwargs.setdefault("formatter_class", FWHelpFormatter)
         kwargs.setdefault("add_help", False)
         super().__init__(*args, **kwargs)
@@ -132,14 +131,11 @@ class CLI(FWArgumentParser):
 
     def add(self, command: Command):
         """Add a command to the CLI."""
-        add_command(self.subparsers, command, parents=self.parent_parsers)
+        add_command(self.subparsers, command)
 
 
-def add_command(subparsers, command: Command, parents=None):
+def add_command(subparsers, command: Command):
     """Add a command to the CLI."""
-    if parents is None:
-        parents = []
-
     parser = subparsers.add_parser(
         command.name,
         aliases=command.aliases,
@@ -147,7 +143,6 @@ def add_command(subparsers, command: Command, parents=None):
         description=command.description or command.help_text,
         formatter_class=FWHelpFormatter,
         add_help=False,
-        parents=parents,
     )
 
     if command.arguments:
@@ -155,10 +150,8 @@ def add_command(subparsers, command: Command, parents=None):
             add_argument(parser, arg)
 
     # DOCS_ARG and HELP_ARG are now inherited from parent parser
-    # Only add them if no parents were provided (backwards compatibility)
-    if not parents:
-        add_argument(parser, DOCS_ARG)
-        add_argument(parser, HELP_ARG)
+    add_argument(parser, DOCS_ARG)
+    add_argument(parser, HELP_ARG)
 
     if command.subcommands:
         if command.func:
@@ -174,7 +167,7 @@ def add_command(subparsers, command: Command, parents=None):
         )
 
         for sub_cmd in command.subcommands:
-            add_command(sub_subparsers, sub_cmd, parents=parents)
+            add_command(sub_subparsers, sub_cmd)
     elif command.func:
         parser.set_defaults(func=command.func)
 
@@ -298,6 +291,8 @@ class FWHelpFormatter(argparse.HelpFormatter):
 
     def format_help(self):  # pragma: no cover # noqa: PLR0915, PLR0912
         """Build help message in Typer-style format."""
+        from .main import global_parser
+
         all_actions = []
         if self._root_section.items and isinstance(self._root_section.items[0], tuple):
             first_item = self._root_section.items[0]
@@ -394,11 +389,10 @@ class FWHelpFormatter(argparse.HelpFormatter):
             parts.append("")
 
         # GLOBAL OPTIONS section
-        if global_option_actions:
-            parts.append(to_ansi(bold("GLOBAL OPTIONS")))
-            for action in global_option_actions:
-                parts.extend(self._format_option(action))
-            parts.append("")
+        parts.append(to_ansi(bold("GLOBAL OPTIONS")))
+        for action in global_parser._actions:
+            parts.extend(self._format_option(action))
+        parts.append("")
 
         return "\n".join(parts)
 

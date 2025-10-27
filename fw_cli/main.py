@@ -1,13 +1,13 @@
 # ruff: noqa: PLC0415
 """Main CLI entrypoint for the top-level fw command."""
 
-import argparse
 import logging
 import platform
 import sys
 import tarfile
 import time
 import traceback
+from argparse import ArgumentParser
 from functools import partial
 from pathlib import Path
 
@@ -170,13 +170,80 @@ def show_completion():  # pragma: no cover # noqa: PLR0912
         rprint("Completion functionality is not available.")
 
 
+global_parser = ArgumentParser(
+    add_help=False, formatter_class=fw_cli.parser.FWHelpFormatter
+)
+# Create a group for global options
+global_group = global_parser.add_argument_group("global options")
+
+global_group.add_argument(
+    "-P",
+    "--profile",
+    metavar="NAME",
+    default="default",
+    help="Login profile name to use",
+)
+global_group.add_argument(
+    "-C",
+    "--container-client",
+    metavar="(docker|podman)",
+    default=fw_cli.DEFAULT_CONTAINER_CLIENT,
+    help=rf"Container client to use for gear related commands \[default: {fw_cli.DEFAULT_CONTAINER_CLIENT}]",
+)
+global_group.add_argument(
+    "--connect-timeout",
+    metavar="SEC",
+    type=int,
+    default=None,
+    help=rf"Override default HTTP connect timeout seconds \[default: {fw_cli.DEFAULT_CONNECT_TIMEOUT}]",
+)
+global_group.add_argument(
+    "--read-timeout",
+    metavar="SEC",
+    type=int,
+    default=None,
+    help=rf"Override default HTTP read timeout seconds \[default: {fw_cli.DEFAULT_READ_TIMEOUT}]",
+)
+global_group.add_argument(
+    "--ssl-verify",
+    metavar="PATH",
+    default=None,
+    help=rf"Use SSL CA cert file/dir or set to 'no' to disable validation \[default: {fw_cli.DEFAULT_SSL_VERIFY}]",
+)
+global_group.add_argument(
+    "-D",
+    "--debug",
+    action="store_true",
+    help="Enable debug logging",
+)
+global_group.add_argument(
+    "-V",
+    "--version",
+    action=eager_action(show_version),
+    nargs=0,
+    help="Show the CLI version and exit",
+)
+global_group.add_argument(
+    "--completion",
+    action=eager_action(show_completion),
+    nargs=0,
+    help="Show shell completion and exit",
+)
+global_group.add_argument(
+    "--collect-logs",
+    metavar="DIR",
+    nargs="?",
+    action=eager_action(collect_logs),
+    help="Collect logs to a tarball to help diagnose issues [default: pwd]",
+)
+
+
 def create_parser():
     """Create the main argument parser."""
-    # Create a parent parser with global arguments
-    global_parent = argparse.ArgumentParser(add_help=False)
-    add_global_arguments(global_parent)
+    # Parser for global arguments
 
-    cli = CLI(prog="fw-beta", parents=[global_parent])
+    cli = CLI(prog="fw-beta")
+    # Add global arguments directly to the main parser
     cli.add(login_command)
     cli.add(import_command)
     cli.add(export_command)
@@ -186,6 +253,8 @@ def create_parser():
     cli.add(update_command)
     cli.add(logout_command)
     cli.add(ls_command)
+    add_argument(cli, DOCS_ARG)
+    add_argument(cli, HELP_ARG)
     argcomplete.autocomplete(cli)
     return cli
 
@@ -193,8 +262,15 @@ def create_parser():
 def main():  # noqa: PLR0912, PLR0915
     """Main entry point."""
     try:
+        # NOTE: In order to get `global` options allowable in any position, we parse in two stages.
+        # The first only knows the `global` options and consumes them from sys.argv, then we pass
+        # the remaining args to the full parser.
+        #
+        # Additionally, in order to get the help formatter to show the `GLOBAL OPTIONS` section,
+        # we have to use the `global_parser` defined above.
         parser = create_parser()
-        args = parser.parse_args()
+        global_opts, remaining = global_parser.parse_known_args()
+        args = parser.parse_args(namespace=global_opts, args=remaining)
         setup_global_state(args)
         if hasattr(args, "func"):
             args.func(args)
@@ -241,71 +317,6 @@ def main():  # noqa: PLR0912, PLR0915
 
 def add_global_arguments(parser):
     """Add common global arguments to a parser."""
-    # Create a group for global options
-    global_group = parser.add_argument_group("global options")
-
-    global_group.add_argument(
-        "-P",
-        "--profile",
-        metavar="NAME",
-        default="default",
-        help="Login profile name to use",
-    )
-    global_group.add_argument(
-        "-D",
-        "--debug",
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
-    global_group.add_argument(
-        "-C",
-        "--container-client",
-        metavar="NAME",
-        default=fw_cli.DEFAULT_CONTAINER_CLIENT,
-        help=argparse.SUPPRESS,
-    )
-    global_group.add_argument(
-        "--connect-timeout",
-        metavar="SEC",
-        type=int,
-        default=None,
-        help=rf"Override default HTTP connect timeout seconds \[default: {fw_cli.DEFAULT_CONNECT_TIMEOUT}]",
-    )
-    global_group.add_argument(
-        "--read-timeout",
-        metavar="SEC",
-        type=int,
-        default=None,
-        help=rf"Override default HTTP read timeout seconds \[default: {fw_cli.DEFAULT_READ_TIMEOUT}]",
-    )
-    global_group.add_argument(
-        "--ssl-verify",
-        metavar="PATH",
-        default=None,
-        help=rf"Use SSL CA cert file/dir or set to 'no' to disable validation \[default: {fw_cli.DEFAULT_SSL_VERIFY}]",
-    )
-    global_group.add_argument(
-        "-V",
-        "--version",
-        action=eager_action(show_version),
-        nargs=0,
-        help="Show the CLI version and exit",
-    )
-    global_group.add_argument(
-        "--completion",
-        action=eager_action(show_completion),
-        nargs=0,
-        help="Show shell completion and exit",
-    )
-    global_group.add_argument(
-        "--collect-logs",
-        metavar="DIR",
-        nargs="?",
-        action=eager_action(collect_logs),
-        help="Collect logs to a tarball to help diagnose issues [default: pwd]",
-    )
-    add_argument(global_group, DOCS_ARG)
-    add_argument(global_group, HELP_ARG)
 
 
 if __name__ == "__main__":
