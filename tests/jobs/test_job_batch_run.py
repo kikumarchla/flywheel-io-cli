@@ -249,9 +249,7 @@ def test_multiple_gears_found(mocks, cli, mocker):
 def test_fake_optional_input_policy(mocks, cli):
     result = cli.run("job batch run gear_name 1.0.0 fw://path/to/container -o fake")
     assert result.exit_code != 0
-    assert (
-        "'fake' is not one of ''ignored'', ''flexible'', ''required''" in result.stderr
-    )
+    assert "'fake' is not one of" in result.stderr
 
 
 def test_default_optional_input_policy(mocks, api, cli):

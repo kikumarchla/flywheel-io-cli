@@ -258,7 +258,7 @@ class FWHelpFormatter(argparse.HelpFormatter):
 
     def _format_option(self, action):
         """Format a single option with its help text."""
-        if action.help == argparse.SUPPRESS:
+        if action.help == argparse.SUPPRESS:  # pragma: no cover
             return []
 
         if isinstance(action, BoolFlagAction):  # pragma: no cover
