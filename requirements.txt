@@ -24,6 +24,7 @@ executing==2.2.1
 faker==37.11.0
 fw-client==2.1.4
 fw-file==4.2.0
+fw-file-rs==0.3.14
 fw-gear==0.3.1
 fw-logging==2.1.0
 fw-meta==4.7.1
