@@ -671,7 +671,7 @@ requires-dist = [
     { name = "croniter", specifier = ">=6.0.0,<7" },
     { name = "fw-client", specifier = ">=2.1.1,<3" },
     { name = "fw-file", specifier = ">=4.1.1,<5" },
-    { name = "fw-file-rs", specifier = ">=0.3.14" },
+    { name = "fw-file-rs", specifier = ">=0.3.15" },
     { name = "fw-gear", specifier = ">=0.3.1,<0.4" },
     { name = "fw-logging", specifier = ">=2.0.1,<3" },
     { name = "fw-meta", specifier = ">=4.0.0" },
@@ -739,14 +739,15 @@ wheels = [
 
 [[package]]
 name = "fw-file-rs"
-version = "0.3.14"
+version = "0.3.15"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/6d/af/f53d4a69d15e2c46e65117f6e66ee705da0b103a68372fdd3e746674cfff/fw_file_rs-0.3.14.tar.gz", hash = "sha256:dfabece6b4359274a4fc5ad3efad23eb88c490b521685e7b9a073709dd85d49b", size = 151093, upload-time = "2025-10-28T16:43:22.228Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/0c/3c7797f01dbf885fbc749047d50277a6747b84fc79963be2fbadbe15e66e/fw_file_rs-0.3.15.tar.gz", hash = "sha256:4826192c54da6d1ddecfba6143b894f193b1374d8ad781ddf1374fdd9f3bab20", size = 151134, upload-time = "2025-10-29T12:52:04.086Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/23/8e/8cf533f0ef1a8c7a15595ddeb7bd8988d868ee8eda38a3844143563c7b90/fw_file_rs-0.3.14-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:056afa33d19fa999b3ee0a773cd96bde42725046831feeeaf0e7ea8ccf80724c", size = 1822453, upload-time = "2025-10-28T16:43:16.203Z" },
-    { url = "https://files.pythonhosted.org/packages/22/8e/fec789e7c931659dbcf4a772a662e690c16a6ceaa30d110628ef7a4dede0/fw_file_rs-0.3.14-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:a980773e2b509eeeb17ab3199f1ac415ae45c3ec6e315500b5eb15806a70b8db", size = 2057841, upload-time = "2025-10-28T16:43:17.556Z" },
-    { url = "https://files.pythonhosted.org/packages/89/23/8527d029d0b8bb7c4dc1b59d7d347d0d7bbdb195e69bc305ba25dba545f0/fw_file_rs-0.3.14-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:179314bbec4f0d035b578e8472775ac193dc19127754b32f602c5f1f987052de", size = 2148948, upload-time = "2025-10-28T16:43:19.724Z" },
-    { url = "https://files.pythonhosted.org/packages/e8/95/1c0f65928edb93fd69688847d3901dad8340fa28d7c84751d6fd220b9cc3/fw_file_rs-0.3.14-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:3a24b6c5f27d36ac4de983a19550c790866cdf3aab7979d4c6cbf18eccff1199", size = 2200684, upload-time = "2025-10-28T16:43:20.854Z" },
+    { url = "https://files.pythonhosted.org/packages/52/42/14d149e79126e34479ee45e5328bf4fcf5ee9f5a11891c32b07143efd982/fw_file_rs-0.3.15-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:200d87bd657c9a47190adc9c8f837f9206a68c187308c35c12b3f5b2c107b2cd", size = 1821813, upload-time = "2025-10-29T12:51:56.269Z" },
+    { url = "https://files.pythonhosted.org/packages/de/29/74feea6939c3fe6454fdcebf72f856eab255d42fc7c4c3beeb784b4a0ce2/fw_file_rs-0.3.15-cp311-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:4cdb46d5538b3b383c570c85d098d2a20f82a50ab332cd7d84bad4c9acda9b1b", size = 2080515, upload-time = "2025-10-29T12:51:57.646Z" },
+    { url = "https://files.pythonhosted.org/packages/13/f6/9922e14676faa95bd2aa373808e1503355ce90431342891942a3b490ab77/fw_file_rs-0.3.15-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:4dcbbcc45cff9f1deb6dc055b82ea21095f1b48cedf1b49665f26eb8e41529ed", size = 2057879, upload-time = "2025-10-29T12:51:59.738Z" },
+    { url = "https://files.pythonhosted.org/packages/58/83/11e46c7fc775f0b40a3662506736d56da147be4f4acdb9fb355046f31061/fw_file_rs-0.3.15-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:2f48b84e232ead1453f1b030878813f27355abb62f664c8be69fccd912a501db", size = 2148978, upload-time = "2025-10-29T12:52:01.093Z" },
+    { url = "https://files.pythonhosted.org/packages/41/98/dd4d589d177a6d6e607e716048fee33ceeb13d5438a5dc74e9c2e239ce32/fw_file_rs-0.3.15-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:1438cbd904d55c48061081d52671db4c4ea50bb9b752b75bc925867f0efacf7e", size = 2200405, upload-time = "2025-10-29T12:52:02.739Z" },
 ]
 
 [[package]]
