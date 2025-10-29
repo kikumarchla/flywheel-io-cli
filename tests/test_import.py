@@ -11,6 +11,7 @@ import fw_utils
 import pytest
 import yaml
 from fw_file.dicom.testing import create_dcm
+from fw_file_rs.dcm import parse_header
 from fw_utils import assert_like, format_datetime, get_datetime
 
 ID_0 = "000000000000000000000000"
@@ -152,6 +153,12 @@ SCHEDULE = {
 SCHEDULE_PAGE = {"results": [SCHEDULE]}
 BLOB_SESSION = {"_id": BS_ID, "origin": {"id": "user@flywheel.io"}}
 BLOB = {"_id": B_ID}
+DEID_PROFILE = """
+dicom:
+  fields:
+    - name: PatientID
+      replace-with: REPLACED
+"""
 
 
 @pytest.fixture
@@ -882,6 +889,7 @@ def blob_api(api):
 
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
     api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
+    api.add_response(f"/xfer/imports/{I_ID}/progress2", import_prog)
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
     api.add_response("/xfer/blob-sessions", blob_session, method="POST")
     api.add_response(f"/xfer/blob-sessions/{BS_ID}", blob_session)
@@ -1026,6 +1034,53 @@ def test_import_run_local_resume_perm_errors(cli, blob_api):
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert "belongs to a different user" in result.stderr
+
+
+@pytest.mark.timeout(3)
+def test_import_run_local_deid_dcm(cli, blob_api, tmp_path, api):
+    api.add_response(f"/api/projects/{P_ID}/settings/deid_profile", DEID_PROFILE)
+    # prep file
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    non_dcm_path = src_dir / "test.txt"
+    non_dcm_path.write_text("test")
+    dcm_path = src_dir / "test.dcm"
+    create_dcm(
+        file=dcm_path,
+        PatientID="PatientID",
+        StudyDescription="StudyDescription",
+        SeriesDescription="SeriesDescription",
+    )
+    blob_api.blob_session["local_path"] = str(src_dir)
+    # run
+    cmd = f"import run -p{P_ID} -s{src_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 0
+    assert "de-identification will occur" in result.stdout
+    uploads = [r["body"] for r in blob_api.requests if "PUT /upload" in r["name"]]
+    uploads.sort(key=lambda b: len(b))
+    assert len(uploads) == 2
+    assert uploads[0] == b"test"
+    dcm_header = parse_header(uploads[1])
+    assert dcm_header["PatientID"] == "REPLACED"
+    assert dcm_header["StudyDescription"] == "StudyDescription"
+    assert dcm_header["SeriesDescription"] == "SeriesDescription"
+
+
+@pytest.mark.timeout(3)
+def test_import_run_local_deid_cannot_read_dcm(cli, blob_api, tmp_path, api):
+    api.add_response(f"/api/projects/{P_ID}/settings/deid_profile", DEID_PROFILE)
+    # prep file
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    path = src_dir / "test.dcm"
+    path.write_text("test")
+    blob_api.blob_session["local_path"] = str(src_dir)
+    # run
+    cmd = f"import run -p{P_ID} -s{src_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert "File does not appear to be valid DICOM format" in result.stderr
 
 
 # HELPERS
