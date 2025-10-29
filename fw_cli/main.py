@@ -217,19 +217,6 @@ global_group.add_argument(
     help="Enable debug logging",
 )
 global_group.add_argument(
-    "-V",
-    "--version",
-    action=eager_action(show_version),
-    nargs=0,
-    help="Show the CLI version and exit",
-)
-global_group.add_argument(
-    "--completion",
-    action=eager_action(show_completion),
-    nargs=0,
-    help="Show shell completion and exit",
-)
-global_group.add_argument(
     "--collect-logs",
     metavar="DIR",
     nargs="?",
@@ -243,6 +230,19 @@ def create_parser():
     # Parser for global arguments
 
     cli = CLI(prog="fw-beta")
+    cli.add_argument(
+        "-v",
+        "--version",
+        action=eager_action(show_version),
+        nargs=0,
+        help="Show the CLI version and exit",
+    )
+    cli.add_argument(
+        "--completion",
+        action=eager_action(show_completion),
+        nargs=0,
+        help="Show shell completion and exit",
+    )
     # Add global arguments directly to the main parser
     cli.add(login_command)
     cli.add(import_command)
@@ -270,7 +270,9 @@ def main():  # noqa: PLR0912, PLR0915
         # we have to use the `global_parser` defined above.
         parser = create_parser()
         global_opts, remaining = global_parser.parse_known_args()
+        # print(global_opts, remaining)
         args = parser.parse_args(namespace=global_opts, args=remaining)
+        # print(args)
         setup_global_state(args)
         if hasattr(args, "func"):
             args.func(args)
