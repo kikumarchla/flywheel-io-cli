@@ -1056,7 +1056,7 @@ def test_import_run_local_deid_dcm(cli, blob_api, tmp_path, api):
     cmd = f"import run -p{P_ID} -s{src_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 0
-    assert "de-identification will occur" in result.stdout
+    assert "de-identification will occur" in result.stderr
     uploads = [r["body"] for r in blob_api.requests if "PUT /upload" in r["name"]]
     uploads.sort(key=lambda b: len(b))
     assert len(uploads) == 2
