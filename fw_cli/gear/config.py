@@ -258,6 +258,7 @@ def save_backup(conf):
     return None
 
 
+# TODO: This should be moved to fw-gear
 def handle_config_def(name: str, val_str: str, definition: dict) -> Any:
     """Helper to handle definition of config option in the manifest.
 
@@ -286,7 +287,8 @@ def handle_config_def(name: str, val_str: str, definition: dict) -> Any:
             )
 
     # Default to str if no type is defined
-    if not type_def:
+    if not type_def:  # pragma: no cover
+        # NOTE: This should not happen if manifest is valid, and in fact, fw-gear does not allow it
         _check_enum(val_str)
         return val
     # Simple types
@@ -326,7 +328,8 @@ def handle_config_def(name: str, val_str: str, definition: dict) -> Any:
             for i, it in enumerate(val_str.split(","))
         ]
         return val
-    else:
+    else:  # pragma: no cover
+        # NOTE: There shouldn't be any unhandled types if manifest is valid
         msg = f"JSON-schema type {type_def}, not handled. Defaulting to string"
         rprint(red(msg))
     # After type inference check enum options again
