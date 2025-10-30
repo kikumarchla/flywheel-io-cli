@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import re
+import sys
 import time
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -1160,14 +1161,16 @@ class LocalFileUploader(Thread):
             rprint(
                 "The selected project has a valid "
                 "de-identification profile configured; "
-                "de-identification will occur."
+                "de-identification will occur.",
+                file=sys.stderr,
             )
         elif response.status_code == 404:  # pragma: no cover
             # TODO consider interactive confirmation
             rprint(
                 "The selected project has no "
                 "de-identification profile configured; "
-                "data will be uploaded as is."
+                "data will be uploaded as is.",
+                file=sys.stderr,
             )
         else:  # pragma: no cover
             response.raise_for_status()
