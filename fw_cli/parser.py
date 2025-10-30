@@ -7,9 +7,11 @@ import shutil
 import sys
 from typing import Any, Callable, final
 
+import rich
 from rich import print as rprint
 
 from . import __version__
+from .exceptions import Exit
 from .styles import bold, cyan, to_ansi, underline
 
 SubParser = argparse._SubParsersAction
@@ -422,14 +424,24 @@ def eager_action(func: Callable) -> type[argparse.Action]:
         def __call__(self, parser, namespace, value, option_string=None):
             import inspect
 
-            # TODO potentially make this smarter
-            if (arg_num := len(inspect.signature(func).parameters)) == 1:
-                func(value)  # pragma: no cover
-            elif arg_num == 2:
-                func(namespace, value)
-            else:
-                func()
-            parser.exit()
+            # Disable required validation for all other arguments in this parser
+            # This allows parsing to complete without requiring --project, --storage, etc.
+            for action in parser._actions:
+                if action.required:
+                    action.required = False
+
+            def wrapper(args):
+                # TODO potentially make this smarter
+                if not (arg_num := len(inspect.signature(func).parameters)):
+                    func()
+                elif arg_num == 1:  # pragma: no cover
+                    func(value)
+                else:
+                    func(args, value)
+                raise Exit()
+
+            # Set the wrapper as the function to be called from main()
+            namespace.func = wrapper
 
     return CustomAction
 
@@ -489,3 +501,5 @@ OUTPUT_ARG = {
     "default": "text",
     "help": "Output format",
 }
+
+rich.reconfigure(highlighter=None, soft_wrap=True)
