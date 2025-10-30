@@ -77,13 +77,6 @@
     }
   },
   "config": {
-    "no_type": {
-      "description": "config directive with no given type"
-    },
-    "default_object": {
-      "description": "object type",
-      "type": "object"
-    },
     "params": {
       "description": "Optional parameters",
       "type": "array",
