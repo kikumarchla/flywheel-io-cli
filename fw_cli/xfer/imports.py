@@ -1162,7 +1162,14 @@ class LocalFileUploader(Thread):
                 "de-identification profile configured; "
                 "de-identification will occur."
             )
-        elif response.status_code != 404:  # pragma: no cover
+        elif response.status_code == 404:  # pragma: no cover
+            # TODO consider interactive confirmation
+            rprint(
+                "The selected project has no "
+                "de-identification profile configured; "
+                "data will be uploaded as is."
+            )
+        else:  # pragma: no cover
             response.raise_for_status()
         async with asyncio.TaskGroup() as tg:
             tg.create_task(self._iter_files())
