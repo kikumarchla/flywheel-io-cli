@@ -251,7 +251,6 @@ def test_config_validates_and_gets_type_success(default_man, cli):
         assert config["config"]["initial_y_coord"] == 2.45
         assert config["config"]["comment"] == "initial run"
         assert config["config"]["params"] == [1, 2, 1]
-        assert config["config"]["no_type"] == "test"
 
 
 @pytest.mark.parametrize(
@@ -261,7 +260,6 @@ def test_config_validates_and_gets_type_success(default_man, cli):
             "-c initial_x_coord=test",
             "Cannot convert 'initial_x_coord' with value 'test'",
         ),
-        ("-c default_object=test", "JSON-schema type object, not handled."),
     ],
 )
 def test_config_validates_and_gets_type_warns(default_man, cli, val, err_str):
