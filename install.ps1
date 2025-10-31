@@ -147,7 +147,7 @@ function log {
 
 function wrn {
     param([string]$message)
-    Write-Host "WARNING: $message" -ForegroundColor Orange
+    Write-Host "WARNING: $message" -ForegroundColor DarkYellow
 }
 
 function err {

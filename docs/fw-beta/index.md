@@ -43,10 +43,10 @@ bash and zsh using `~/.bash_profile` and `~/.zshenv` respectively.
     in order to download, extract, and verify the CLI.
 
 ```powershell
-# latest stable version
+# the latest stable version
 irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
-# OR compatible version with a given site
-$env:FW_SITE_URL=https://<MY_SITE_DOMAIN>; `
+# OR a compatible version with a given site
+$env:FW_SITE_URL="https://<MY_SITE_DOMAIN>"; `
 irm https://storage.googleapis.com/flywheel-dist/fw-cli/stable/install.ps1 | iex
 # OR a specific version you choose
 irm https://storage.googleapis.com/flywheel-dist/fw-cli/0.23/install.ps1 | iex
