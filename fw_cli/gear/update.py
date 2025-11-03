@@ -1,16 +1,13 @@
 """Gear Update module."""
 
-from fw_client import ClientError, ServerError
 from rich import print as rprint
-from rich.prompt import Confirm
 
-from ..containers import ContainerException
 from ..exceptions import Error
 from ..exchange.interface import ExchangeInterace
 from ..state import get_state
 from ..styles import green, yellow
-from .install import get_gear_category, pull_private_docker_img
-from .utils import get_gears_by_filter, upload_gear
+from .install import install_gear_from_exchange
+from .utils import get_gears_by_filter
 
 
 def gear_update(
@@ -107,7 +104,7 @@ def _update_all_gears(state, exc: ExchangeInterace, yes: bool) -> None:
         rprint(f"  {gear_name}: {current_version} → {latest_version}")
 
         try:
-            _install_gear_from_exchange(state, exc, gear_name, "latest", None, yes)
+            install_gear_from_exchange(state, exc, gear_name, "latest", None, yes)
             updated_count += 1
         except Exception as e:
             rprint(yellow(f"  {gear_name}: Failed to update - {e}"))
@@ -163,60 +160,7 @@ def _update_specific_gear(
     rprint(f"Updating {gear_name}: {current_version} → {latest_version}")
 
     try:
-        _install_gear_from_exchange(state, exc, gear_name, "latest", None, yes)
+        install_gear_from_exchange(state, exc, gear_name, "latest", None, yes)
         rprint(green(f"Successfully updated {gear_name} to {latest_version}"))
     except Exception as e:
         raise Error(f"Failed to update {gear_name}: {e}")
-
-
-def _install_gear_from_exchange(
-    state,
-    exc: ExchangeInterace,
-    name: str,
-    version: str,
-    category: str | None,
-    yes: bool,
-) -> None:
-    """Install/update a gear from the exchange."""
-    manifest = exc.find_gear(name, version=version)
-
-    if not manifest:
-        raise Error(f"Failed to find manifest for {name}:{version}")
-
-    gear_name = manifest["gear"]["name"]
-    gear_version = manifest["gear"]["version"]
-
-    conf_str = f"Found {gear_name}:{gear_version} manifest. Upload to site?"
-    if not (yes or Confirm.ask(conf_str, default=True)):
-        raise Error("Abandoned gear update. Exiting.")
-
-    manifest["category"] = category or get_gear_category(manifest)
-
-    try:
-        private = manifest["gear"]["custom"]["flywheel"]["private"]
-    except KeyError:
-        private = False
-
-    if private:
-        rprint(
-            yellow(
-                "Manifest indicates gear is private. Attempting to pull docker image."
-            )
-        )
-        try:
-            client, image = pull_private_docker_img(manifest)
-        except ContainerException as e:
-            if "docker login" in e.err:
-                raise Error(
-                    "Failed to pull private gear image. Login to private docker registry with 'docker login' and retry."
-                )
-            raise Error(f"{e}\nFailed to pull private gear image.")
-        try:
-            upload_gear(state.fw, client, image, manifest)
-        except (ClientError, ServerError) as e:
-            raise Error(f"{e}\nUpload of {gear_name}:{gear_version} failed.")
-    else:
-        try:
-            state.fw.post(f"/api/gears/{gear_name}", json=manifest)
-        except (ClientError, ServerError) as e:
-            raise Error(f"{e}\nUpload of {gear_name}:{gear_version} failed.")
