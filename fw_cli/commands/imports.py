@@ -65,6 +65,18 @@ def cmd_import_test(args):
     )
 
 
+def cmd_import_deid(args):
+    r"""Test de-identification on the given file.
+
+    Examples:
+    fw-beta import deid series/000001.DCM \
+        --project fw://group/Project
+    """
+    from ..xfer.imports import deid
+
+    deid(src=args.src, project=args.project, dst=args.dst)
+
+
 def cmd_import_run(args):
     r"""Import data from a storage to a project via the connector service.
 
@@ -380,6 +392,25 @@ import_command.add(
         rules_file_arg(operation="import rules"),
         RULE_ARG,
         MISSING_META_ARG,
+    ],
+)
+
+import_command.add(
+    "deid",
+    func=cmd_import_deid,
+    arguments=[
+        {
+            "names": ["src"],
+            "metavar": "SRC",
+            "help": "File path to do de-identification on",
+        },
+        project_arg(help_suffix=" to import files to"),
+        {
+            "names": ["--dst"],
+            "dest": "dst",
+            "metavar": "DIR",
+            "help": r"File path to save the de-identified data to \[default: basedir or tmp]",
+        },
     ],
 )
 
