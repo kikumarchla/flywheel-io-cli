@@ -409,7 +409,7 @@ import_command.add(
             "names": ["--dst"],
             "dest": "dst",
             "metavar": "DIR",
-            "help": r"File path to save the de-identified data to \[default: basedir or tmp]",
+            "help": r"Destination dir to save the de-identified data to \[default: src's parent dir or tmp]",
         },
     ],
 )
