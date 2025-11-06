@@ -6,26 +6,7 @@ import logging
 
 from .. import styles as s
 from ..parser import OUTPUT_ARG, Command, bool_flag, eager_action
-from .utils import (
-    after_id_arg,
-    cron_arg,
-    description_arg,
-    end_arg,
-    exclude_arg,
-    fail_fast_arg,
-    filter_arg,
-    include_arg,
-    label_arg,
-    level_arg,
-    limit_arg,
-    page_limit_arg,
-    project_arg,
-    rules_file_arg,
-    schedule_id_arg,
-    start_arg,
-    storage_arg,
-    storage_override_arg,
-)
+from . import args
 
 log = logging.getLogger(__name__)
 
@@ -62,23 +43,6 @@ def cmd_import_test(args):
         rules_file=args.rules_file,
         rules=args.rules or [],
         missing_meta=args.missing_meta,
-    )
-
-
-def cmd_import_deid(args):
-    r"""Test de-identification on the given file.
-
-    Examples:
-    fw-beta import deid series/000001.DCM \
-        --project fw://group/Project
-    """
-    from ..xfer.imports import deid
-
-    deid(
-        src=args.src,
-        project=args.project,
-        deid_profile_path=args.deid_profile,
-        dst=args.dst,
     )
 
 
@@ -318,7 +282,9 @@ RULE_ARG = {
     "help": r"Additional import rules  \[inline YAML, multi allowed]",
 }
 
-LIMIT_ARG = limit_arg(help_text="Stop processing after reaching a given file limit")
+LIMIT_ARG = args.limit_arg(
+    help_text="Stop processing after reaching a given file limit"
+)
 
 CONFLICT_STRATEGY_ARG = {
     "names": ["--conflict-strategy"],
@@ -387,41 +353,16 @@ import_command.add(
             "metavar": "PATH",
             "help": "File path to test the import rules on",
         },
-        level_arg(help_suffix=" to import files to"),
-        include_arg(),
-        exclude_arg(),
+        args.level_arg(help_suffix=" to import files to"),
+        args.include_arg(),
+        args.exclude_arg(),
         TYPE_ARG,
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
-        rules_file_arg(operation="import rules"),
+        args.rules_file_arg(operation="import rules"),
         RULE_ARG,
         MISSING_META_ARG,
-    ],
-)
-
-import_command.add(
-    "deid",
-    func=cmd_import_deid,
-    arguments=[
-        {
-            "names": ["src"],
-            "metavar": "SRC",
-            "help": "File path to do de-identification on",
-        },
-        project_arg(required=False, help_suffix=" to use deid profile from"),
-        {
-            "names": ["--deid-profile"],
-            "dest": "deid_profile",
-            "metavar": "PATH",
-            "help": "Local deid profile to use",
-        },
-        {
-            "names": ["--dst"],
-            "dest": "dst",
-            "metavar": "DIR",
-            "help": "Destination dir to save the de-identified data to",
-        },
     ],
 )
 
@@ -429,13 +370,13 @@ import_command.add(
     "run",
     func=cmd_import_run,
     arguments=[
-        project_arg(help_suffix=" to import files to"),
-        storage_arg(help_suffix=" to import files from"),
-        label_arg(),
-        description_arg(),
-        level_arg(help_suffix=" to import files to"),
-        include_arg(),
-        exclude_arg(),
+        args.project_arg(help_suffix=" to import files to"),
+        args.storage_arg(help_suffix=" to import files from"),
+        args.label_arg(),
+        args.description_arg(),
+        args.level_arg(help_suffix=" to import files to"),
+        args.include_arg(),
+        args.exclude_arg(),
         TYPE_ARG,
         ZIP_ARG,
         ZIP_SINGLE_ARG,
@@ -448,14 +389,14 @@ import_command.add(
             "dicom-split-localizer",
             help="Split embedded localizer DICOM images into separate archive",
         ),
-        rules_file_arg(operation="import rules"),
+        args.rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
         DRY_RUN_ARG,
         LIMIT_ARG,
-        fail_fast_arg(),
+        args.fail_fast_arg(),
         MISSING_META_ARG,
-        storage_override_arg(),
+        args.storage_override_arg(),
         UID_SCOPE_ARG,
         MALWARE_SCAN_ARG,
         bool_flag(
@@ -506,9 +447,9 @@ import_command.add(
     "list",
     func=cmd_import_list,
     arguments=[
-        filter_arg(),
-        after_id_arg(),
-        page_limit_arg(),
+        args.filter_arg(),
+        args.after_id_arg(),
+        args.page_limit_arg(),
         bool_flag("all", help="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
@@ -552,13 +493,13 @@ schedule_command.add(
     "create",
     func=cmd_import_create_schedule,
     arguments=[
-        project_arg(help_suffix=" to import files to"),
-        storage_arg(help_suffix=" to import files from"),
-        label_arg(),
-        description_arg(),
-        level_arg(help_suffix=" to import files to"),
-        include_arg(),
-        exclude_arg(),
+        args.project_arg(help_suffix=" to import files to"),
+        args.storage_arg(help_suffix=" to import files from"),
+        args.label_arg(),
+        args.description_arg(),
+        args.level_arg(help_suffix=" to import files to"),
+        args.include_arg(),
+        args.exclude_arg(),
         TYPE_ARG,
         ZIP_ARG,
         ZIP_SINGLE_ARG,
@@ -567,19 +508,19 @@ schedule_command.add(
         OVERRIDE_ARG,
         DICOM_NAME_ARG,
         DICOM_GROUP_BY_ARG,
-        rules_file_arg(operation="import rules"),
+        args.rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
         DRY_RUN_ARG,
         LIMIT_ARG,
-        fail_fast_arg(),
+        args.fail_fast_arg(),
         MISSING_META_ARG,
-        storage_override_arg(),
+        args.storage_override_arg(),
         UID_SCOPE_ARG,
         MALWARE_SCAN_ARG,
-        cron_arg(),
-        start_arg(),
-        end_arg(),
+        args.cron_arg(),
+        args.start_arg(),
+        args.end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -588,7 +529,7 @@ schedule_command.add(
     "get",
     func=cmd_import_get_schedule,
     arguments=[
-        schedule_id_arg(" to show the details for"),
+        args.schedule_id_arg(" to show the details for"),
         OUTPUT_ARG,
     ],
 )
@@ -597,9 +538,9 @@ schedule_command.add(
     "list",
     func=cmd_import_list_schedules,
     arguments=[
-        filter_arg(),
-        after_id_arg(),
-        page_limit_arg(),
+        args.filter_arg(),
+        args.after_id_arg(),
+        args.page_limit_arg(),
         bool_flag("all", help="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
@@ -609,10 +550,10 @@ schedule_command.add(
     "update",
     func=cmd_import_update_schedule,
     arguments=[
-        schedule_id_arg(" to update"),
-        cron_arg(),
-        start_arg(),
-        end_arg(),
+        args.schedule_id_arg(" to update"),
+        args.cron_arg(),
+        args.start_arg(),
+        args.end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -621,7 +562,7 @@ schedule_command.add(
     "cancel",
     func=cmd_import_cancel_schedule,
     arguments=[
-        schedule_id_arg(" to cancel"),
+        args.schedule_id_arg(" to cancel"),
         OUTPUT_ARG,
     ],
 )

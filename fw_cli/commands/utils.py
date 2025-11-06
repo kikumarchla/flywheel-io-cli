@@ -1,222 +1,57 @@
-"""Common helpers for the commands."""
+# ruff: noqa: PLC0415
+"""Utility commands."""
 
-import argparse
-import re
-
-from .. import styles as s
-
-
-def validate_fail_fast(value: str) -> str:
-    """Validate fail-fast format for argparse type parameter."""
-    if not re.match(r"^(0|[1-9][0-9]*)%?$", value):
-        raise argparse.ArgumentTypeError("Invalid number/percent")
-    return value  # pragma: no cover
+from ..parser import Command
+from . import args
 
 
-def validate_limit(value: str) -> int:
-    """Validate limit is a positive integer for argparse type parameter."""
-    try:
-        limit = int(value)
-    except ValueError:  # pragma: no cover
-        raise argparse.ArgumentTypeError("Positive integer expected")
+def cmd_import_deid(args):
+    r"""Test de-identification on the given file.
 
-    if limit <= 0:
-        raise argparse.ArgumentTypeError("Positive integer expected")
-    return limit  # pragma: no cover
+    Examples:
+    fw-beta utils deid series/000001.DCM \
+        --project fw://group/Project
 
+    fw-beta utils deid series/000001.DCM \
+        --deid-profile profile.yml
+    """
+    from ..xfer.imports import deid
 
-# Common argument definitions for reuse across commands
-def project_arg(required: bool = True, help_suffix: str = "") -> dict:
-    """Project argument definition."""
-    return {
-        "names": ["-p", "--project"],
-        "required": required,
-        "metavar": "PRJ",
-        "help": f"Flywheel project{help_suffix}",
-    }
+    deid(
+        src=args.src,
+        project=args.project,
+        deid_profile_path=args.deid_profile,
+        dst=args.dst,
+    )
 
 
-def storage_arg(required: bool = True, help_suffix: str = "") -> dict:
-    """Storage argument definition."""
-    return {
-        "names": ["-s", "--storage"],
-        "required": required,
-        "metavar": "ID",
-        "help": f"Storage{help_suffix}",
-    }
+utils_command = Command(
+    name="utils",
+    aliases=["util"],
+    description="Utility commands",
+)
 
-
-def snapshot_arg() -> dict:
-    """Snapshot argument definition."""
-    return {
-        "names": ["--snapshot"],
-        "metavar": "SNAPSHOT",
-        "help": "Use a specific snapshot instead of creating one",
-    }
-
-
-def label_arg(default_text: str = "generated") -> dict:
-    """Label argument definition."""
-    return {
-        "names": ["--label"],
-        "metavar": "TXT",
-        "help": rf"Label to assign  [default: {default_text}]",
-    }
-
-
-def description_arg() -> dict:
-    """Description argument definition."""
-    return {
-        "names": ["--description"],
-        "metavar": "TXT",
-        "help": r"Description to assign",
-    }
-
-
-def level_arg(help_suffix: str = "") -> dict:
-    """Level argument definition."""
-    return {
-        "names": ["-l", "--level"],
-        "metavar": "LVL",
-        "help": f"Flywheel container hierarchy level{help_suffix}",
-    }
-
-
-def include_arg() -> dict:
-    """Include filter argument definition."""
-    return {
-        "names": ["-i", "--include"],
-        "action": "append",
-        "dest": "include",
-        "metavar": "FILT",
-        "help": rf"Include only files matching filter {s.cyan('FILT')} \[multi allowed]",
-    }
-
-
-def exclude_arg() -> dict:
-    """Exclude filter argument definition."""
-    return {
-        "names": ["-e", "--exclude"],
-        "action": "append",
-        "dest": "exclude",
-        "metavar": "FILT",
-        "help": rf"Exclude any files matching filter {s.cyan('FILT')} \[multi allowed]",
-    }
-
-
-def rules_file_arg(operation: str = "rules") -> dict:
-    """Rules file argument definition."""
-    return {
-        "names": ["--rules-file"],
-        "metavar": "FILE",
-        "help": f"Load {operation} from a YAML file",
-    }
-
-
-def fail_fast_arg() -> dict:
-    """Fail-fast argument definition."""
-    return {
-        "names": ["--fail-fast"],
-        "type": validate_fail_fast,
-        "metavar": "N[%]",
-        "help": "Stop processing after reaching a failure threshold",
-    }
-
-
-def limit_arg(help_text: str = None) -> dict:
-    """Limit argument definition."""
-    default_help = f"Process max {s.cyan('N')} files and skip the rest"
-    return {
-        "names": ["--limit"],
-        "type": validate_limit,
-        "metavar": "N",
-        "help": help_text or default_help,
-    }
-
-
-def storage_override_arg() -> dict:
-    """Storage override argument definition."""
-    return {
-        "names": ["--storage-config"],
-        "dest": "storage_override",
-        "metavar": "CFG",
-        "help": r"Override default storage config \[inline YAML]",
-    }
-
-
-def page_limit_arg(default: int = 25) -> dict:
-    """Page limit argument for list commands."""
-    return {
-        "names": ["--limit"],
-        "type": int,
-        "default": default,
-        "metavar": "INT",
-        "help": r"Page limit",
-    }
-
-
-# Schedule arguments
-def cron_arg() -> dict:
-    """Cron expression argument for schedules."""
-    return {
-        "names": ["--cron"],
-        "metavar": "EXPR",
-        "help": "Cron expression for the schedule",
-    }
-
-
-def start_arg() -> dict:
-    """Start date argument for schedules."""
-    return {
-        "names": ["--start"],
-        "metavar": "DATE",
-        "help": "Start date for the schedule",
-    }
-
-
-def end_arg() -> dict:
-    """End date argument for schedules."""
-    return {
-        "names": ["--end"],
-        "metavar": "DATE",
-        "help": "End date for the schedule",
-    }
-
-
-# Listing/pagination arguments
-def after_id_arg() -> dict:
-    """After ID argument for pagination."""
-    return {
-        "names": ["--after-id"],
-        "metavar": "ID",
-        "help": "Page token to show results after",
-    }
-
-
-def filter_arg() -> dict:
-    """Filter argument for list commands."""
-    return {
-        "names": ["--filter"],
-        "action": "append",
-        "dest": "filters",
-        "metavar": "EXPR",
-        "help": "Filter results using expressions",
-    }
-
-
-def sort_arg() -> dict:
-    """Sort argument for list commands."""
-    return {
-        "names": ["--sort"],
-        "metavar": "FIELD",
-        "help": "Sort results by the given field[:order]",
-    }
-
-
-def schedule_id_arg(help_suffix: str = "") -> dict:
-    """Schedule ID argument definition."""
-    return {
-        "names": ["schedule_id"],
-        "metavar": "SCHEDULE",
-        "help": f"Schedule ID{help_suffix}",
-    }
+utils_command.add(
+    "deid",
+    func=cmd_import_deid,
+    arguments=[
+        {
+            "names": ["src"],
+            "metavar": "SRC",
+            "help": "File path to do de-identification on",
+        },
+        args.project_arg(required=False, help_suffix=" to use deid profile from"),
+        {
+            "names": ["--deid-profile"],
+            "dest": "deid_profile",
+            "metavar": "PATH",
+            "help": "Local deid profile to use",
+        },
+        {
+            "names": ["--dst"],
+            "dest": "dst",
+            "metavar": "DIR",
+            "help": "Destination dir to save the de-identified data to",
+        },
+    ],
+)
