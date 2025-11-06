@@ -74,7 +74,12 @@ def cmd_import_deid(args):
     """
     from ..xfer.imports import deid
 
-    deid(src=args.src, project=args.project, dst=args.dst)
+    deid(
+        src=args.src,
+        project=args.project,
+        deid_profile_path=args.deid_profile,
+        dst=args.dst,
+    )
 
 
 def cmd_import_run(args):
@@ -404,12 +409,18 @@ import_command.add(
             "metavar": "SRC",
             "help": "File path to do de-identification on",
         },
-        project_arg(help_suffix=" to import files to"),
+        project_arg(required=False, help_suffix=" to use deid profile from"),
+        {
+            "names": ["--deid-profile"],
+            "dest": "deid_profile",
+            "metavar": "PATH",
+            "help": "Local deid profile to use",
+        },
         {
             "names": ["--dst"],
             "dest": "dst",
             "metavar": "DIR",
-            "help": r"Destination dir to save the de-identified data to \[default: src's parent dir or tmp]",
+            "help": "Destination dir to save the de-identified data to",
         },
     ],
 )
