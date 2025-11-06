@@ -12,7 +12,7 @@ def test_help(cli):
     assert output.startswith("Flywheel CLI (beta)")
     assert "\nUSAGE\n  " in output
     assert "\nCOMMANDS\n  " in output
-    assert "\nOPTIONS\n  " in output
+    assert "\nGLOBAL OPTIONS\n  " in output
 
 
 def test_version(cli):
