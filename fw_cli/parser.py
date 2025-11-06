@@ -117,6 +117,7 @@ class CLI(FWArgumentParser):
 
     def __init__(self, *args, **kwargs):
         """Initialize the CLI application."""
+        # Extract parents to use for subcommands
         kwargs.setdefault("formatter_class", FWHelpFormatter)
         kwargs.setdefault("add_help", False)
         super().__init__(*args, **kwargs)
@@ -148,6 +149,7 @@ def add_command(subparsers, command: Command):
         for arg in command.arguments:
             add_argument(parser, arg)
 
+    # DOCS_ARG and HELP_ARG are now inherited from parent parser
     add_argument(parser, DOCS_ARG)
     add_argument(parser, HELP_ARG)
 
@@ -256,7 +258,7 @@ class FWHelpFormatter(argparse.HelpFormatter):
 
     def _format_option(self, action):
         """Format a single option with its help text."""
-        if action.help == argparse.SUPPRESS:
+        if action.help == argparse.SUPPRESS:  # pragma: no cover
             return []
 
         if isinstance(action, BoolFlagAction):  # pragma: no cover
@@ -289,6 +291,8 @@ class FWHelpFormatter(argparse.HelpFormatter):
 
     def format_help(self):  # pragma: no cover # noqa: PLR0915, PLR0912
         """Build help message in Typer-style format."""
+        from .main import global_parser
+
         all_actions = []
         if self._root_section.items and isinstance(self._root_section.items[0], tuple):
             first_item = self._root_section.items[0]
@@ -306,12 +310,20 @@ class FWHelpFormatter(argparse.HelpFormatter):
         # Categorize actions
         subparser_action = None
         option_actions = []
+        global_option_actions = []
         positional_actions = []
         for action in all_actions:
             if isinstance(action, SubParser):
                 subparser_action = action
             elif hasattr(action, "option_strings") and action.option_strings:
-                option_actions.append(action)
+                # Check if this action belongs to the "global options" group
+                if hasattr(action, "container") and hasattr(action.container, "title"):
+                    if action.container.title == "global options":
+                        global_option_actions.append(action)
+                    else:
+                        option_actions.append(action)
+                else:
+                    option_actions.append(action)
             elif action.dest not in ("help", None) and not action.option_strings:
                 positional_actions.append(action)
 
@@ -375,6 +387,12 @@ class FWHelpFormatter(argparse.HelpFormatter):
             for action in option_actions:
                 parts.extend(self._format_option(action))
             parts.append("")
+
+        # GLOBAL OPTIONS section
+        parts.append(to_ansi(bold("GLOBAL OPTIONS")))
+        for action in global_parser._actions:
+            parts.extend(self._format_option(action))
+        parts.append("")
 
         return "\n".join(parts)
 

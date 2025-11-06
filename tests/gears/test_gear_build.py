@@ -109,7 +109,7 @@ def test_gear_build_podman(cli, mocker, tmp_path):
     manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
-    res = cli.run(f"-c podman gear build {tmp_path}")
+    res = cli.run(f"-C podman gear build {tmp_path}")
     assert res.exit_code == 0
     build_c = run.call_args_list[0]
     run_c = run.call_args_list[1]
