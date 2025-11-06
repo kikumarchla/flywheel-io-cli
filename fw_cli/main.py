@@ -231,7 +231,7 @@ def create_parser():
 
     cli = CLI(prog="fw-beta")
     cli.add_argument(
-        "-v",
+        "-V",
         "--version",
         action=eager_action(show_version),
         nargs=0,
