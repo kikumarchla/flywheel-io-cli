@@ -362,6 +362,7 @@ def run(  # noqa: PLR0913
         storage_override=storage_override,
         uid_scope=uid_scope,
         malware_scan=malware_scan,
+        deid=not blob_session,
     )
     try:
         imp = get_state().fw.post("/xfer/imports", json=payload)
@@ -662,6 +663,7 @@ class ImportCreate(BaseModel):
     storage_override: StorageConfigOverride | None = StorageOverride(None)
     uid_scope: UIDScope | None = None
     malware_scan: bool | None = None
+    deid: bool | None = None
 
 
 # HELPERS
