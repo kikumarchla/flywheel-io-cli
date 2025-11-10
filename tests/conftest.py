@@ -6,7 +6,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from functools import partial
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 import pytest
@@ -119,6 +119,7 @@ class CLIResult:
     exit_code: int
     stdout: str
     stderr: str
+    stdout_bytes: bytes = b""
 
 
 class FWRunner:
@@ -143,13 +144,18 @@ class FWRunner:
         args = shlex.split(cmd)
         kwargs.setdefault("catch_exceptions", True)
         env = kwargs.get("env", {})
+        cwd = kwargs.get("cwd")
         old_env = os.environ.copy()
+        old_cwd = os.getcwd()
         if env:
             os.environ.update(env)
+        if cwd:
+            os.chdir(cwd)
 
         old_stdout, old_stderr = sys.stdout, sys.stderr
         old_stdin, old_argv = sys.stdin, sys.argv
         stdout_capture, stderr_capture = StringIO(), StringIO()
+        stdout_bytes_capture = BytesIO()
         # Handle input parameter for stdin mocking
         # Default to "\n" to auto-accept default values in prompts
         input_data = kwargs.get("input", "\n")
@@ -157,6 +163,7 @@ class FWRunner:
         exit_code = 0
         try:
             sys.stdout, sys.stderr = stdout_capture, stderr_capture
+            sys.stdout.buffer = stdout_bytes_capture
             sys.stdin, sys.argv = stdin_capture, ["fw-beta"] + args
             rich.reconfigure(highlighter=None, soft_wrap=True)
             fw_cli.main.main()
@@ -165,15 +172,19 @@ class FWRunner:
         finally:
             sys.stdout, sys.stderr = old_stdout, old_stderr
             sys.stdin, sys.argv = old_stdin, old_argv
+            if cwd:
+                os.chdir(old_cwd)
             if env:
                 os.environ.clear()
                 os.environ.update(old_env)
 
         stdout_value = stdout_capture.getvalue()
         stderr_value = stderr_capture.getvalue()
+        stdout_bytes_value = stdout_bytes_capture.getvalue()
 
         return CLIResult(
             exit_code=exit_code,
             stdout=stdout_value,
             stderr=stderr_value,
+            stdout_bytes=stdout_bytes_value,
         )
