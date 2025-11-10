@@ -57,7 +57,6 @@ log = logging.getLogger(__name__)
 filt_str = rf"files matching filter {s.cyan('FILT')}  \[multi allowed]"
 
 DONE = object()
-DCM_FILE = r"(\d+|([a-z]{2,8}\.)?(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){4,}|[^/]*\.(dcm|dicom|ima))"
 
 
 def resume_local_import(import_id: str, output: str = "text", tree: bool = False):
@@ -1346,7 +1345,7 @@ class LocalFileUploader(Thread):
             header = self.dcm_ctx.read_until_pixels(str(file_path))
         except ValueError:
             # DICOM like file name
-            if re.match(DCM_FILE, Path(file_path).name):
+            if DcmContext.is_dcm_filename(Path(file_path).name):
                 raise
             # not DICOM, we can proceed
             return b"", 0
