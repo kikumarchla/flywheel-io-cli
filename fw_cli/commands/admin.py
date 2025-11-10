@@ -1,9 +1,8 @@
 # ruff: noqa: PLC0415
 """Manage site configuration and resources."""
 
-from fw_cli.commands.utils import after_id_arg, filter_arg, page_limit_arg, sort_arg
-
 from ..parser import OUTPUT_ARG, Command, bool_flag
+from . import args
 
 
 def cmd_storage_create(args):
@@ -164,10 +163,10 @@ storage_command.add(
     "list",
     func=cmd_storage_list,
     arguments=[
-        filter_arg(),
-        sort_arg(),
-        after_id_arg(),
-        page_limit_arg(),
+        args.filter_arg(),
+        args.sort_arg(),
+        args.after_id_arg(),
+        args.page_limit_arg(),
         OUTPUT_ARG,
     ],
 )
