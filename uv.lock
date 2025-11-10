@@ -671,7 +671,7 @@ requires-dist = [
     { name = "croniter", specifier = ">=6.0.0,<7" },
     { name = "fw-client", specifier = ">=2.1.1,<3" },
     { name = "fw-file", specifier = ">=4.1.1,<5" },
-    { name = "fw-file-rs", specifier = ">=0.3.18" },
+    { name = "fw-file-rs", specifier = ">=0.4" },
     { name = "fw-gear", specifier = ">=0.3.1,<0.4" },
     { name = "fw-logging", specifier = ">=2.0.1,<3" },
     { name = "fw-meta", specifier = ">=4.0.0" },
