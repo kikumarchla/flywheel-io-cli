@@ -25,6 +25,7 @@ from .commands.job import job_command
 from .commands.login import login_command, logout_command
 from .commands.ls import ls_command
 from .commands.update import update_command
+from .commands.utils import utils_command
 from .exceptions import Abort, Error, Exit
 from .parser import CLI, DOCS_ARG, HELP_ARG, add_argument, eager_action
 from .styles import cyan, red, yellow
@@ -250,6 +251,7 @@ def create_parser():
     cli.add(gear_command)
     cli.add(job_command)
     cli.add(admin_command)
+    cli.add(utils_command)
     cli.add(update_command)
     cli.add(logout_command)
     cli.add(ls_command)

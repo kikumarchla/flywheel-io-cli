@@ -260,6 +260,66 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
     rprint("File status would be success")
 
 
+def deid(
+    src: str,
+    project: str | None = None,
+    deid_profile_path: str | None = None,
+    output: str | None = None,
+) -> None:
+    """De-identify a DICOM file."""
+    src_path = Path(src)
+    if not src_path.is_file():
+        raise Error(f"The {src_path} file does not exist")
+
+    if deid_profile_path:
+        profile = Path(deid_profile_path).read_text()
+    elif project:
+        project_id = utils.lookup_project_id(project)
+        url = f"/api/projects/{project_id}/settings/deid_profile"
+        response = get_state().fw.get(url, raw=True)
+        if response.status_code != 200:
+            raise Error("The project does not have a de-identification profile")
+        profile = response.text
+    else:
+        raise Error("Project or deid profile is required")
+
+    ctx = DcmContext().deid_profile(profile)
+    header_bytes = ctx.read_until_pixels(src_path.as_posix())
+    pixels_start = len(header_bytes)
+    header_bytes = ctx.deid_header(header_bytes)
+
+    # write to stdout if output is "-"
+    if output == "-":
+        sys.stdout.buffer.write(header_bytes)
+        with open(src_path, "rb") as orig_file:
+            orig_file.seek(pixels_start)
+            while chunk := orig_file.read(8192):
+                sys.stdout.buffer.write(chunk)
+        return
+
+    # determine output path
+    if output is None:
+        dst_path = Path.cwd() / f"{src_path.stem}_deid{src_path.suffix}"
+    else:
+        dst_path = Path(output)
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # write to temporary file first, then rename
+    temp_path = dst_path.parent / f"{dst_path.name}.tmp"
+    try:
+        with open(temp_path, "wb") as temp_file, open(src_path, "rb") as orig_file:
+            temp_file.write(header_bytes)
+            orig_file.seek(pixels_start)
+            while chunk := orig_file.read(8192):
+                temp_file.write(chunk)
+        temp_path.replace(dst_path)
+        rprint(f"File written to {dst_path}")
+    except Exception:  # pragma: no cover
+        if temp_path.exists():
+            temp_path.unlink()
+        raise
+
+
 def print_rule(rule: ImportRule) -> None:
     """Print import rule formatted to stdout."""
     rprint(f"- level: {rule.level}")
