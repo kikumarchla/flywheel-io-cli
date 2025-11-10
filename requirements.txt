@@ -8,8 +8,8 @@ azure-core==1.36.0
 azure-identity==1.25.1
 azure-storage-blob==12.27.1
 backoff==2.2.1
-boto3==1.40.62
-botocore==1.40.62
+boto3==1.40.69
+botocore==1.40.69
 cachetools==6.2.1
 certifi==2025.10.5
 cffi==2.0.0 ; platform_python_implementation != 'PyPy'
@@ -24,17 +24,17 @@ executing==2.2.1
 faker==37.12.0
 fw-client==2.1.4
 fw-file==4.2.1
-fw-file-rs==0.3.18
+fw-file-rs==0.4.0
 fw-gear==0.3.2
-fw-logging==2.1.0
-fw-meta==4.7.1
-fw-storage==3.8.0
-fw-utils==5.1.0
+fw-logging==2.2.0
+fw-meta==4.8.0
+fw-storage==3.8.1
+fw-utils==5.1.1
 google-api-core==2.28.1
-googleapis-common-protos==1.71.0
-google-auth==2.42.0
+googleapis-common-protos==1.72.0
+google-auth==2.43.0
 google-cloud-core==2.5.0
-google-cloud-storage==3.4.1
+google-cloud-storage==3.5.0
 google-crc32c==1.7.1
 google-resumable-media==2.7.2
 h11==0.16.0
@@ -62,8 +62,8 @@ proto-plus==1.26.1
 pyasn1==0.6.1
 pyasn1-modules==0.4.2
 pycparser==2.23 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
-pydantic==2.12.3
-pydantic-core==2.41.4
+pydantic==2.12.4
+pydantic-core==2.41.5
 pydantic-settings==2.11.0
 pydicom==3.0.1
 pygments==2.19.2
