@@ -14,6 +14,10 @@ def cmd_import_deid(args):
 
     fw-beta utils deid series/000001.DCM \
         --deid-profile profile.yml
+
+    fw-beta utils deid series/000001.DCM \
+        --deid-profile profile.yml \
+        --output - | dcmdump -
     """
     from ..xfer.imports import deid
 
@@ -21,7 +25,7 @@ def cmd_import_deid(args):
         src=args.src,
         project=args.project,
         deid_profile_path=args.deid_profile,
-        dst=args.dst,
+        output=args.output,
     )
 
 
@@ -48,10 +52,10 @@ utils_command.add(
             "help": "Local deid profile to use",
         },
         {
-            "names": ["--dst"],
-            "dest": "dst",
-            "metavar": "DIR",
-            "help": "Destination dir to save the de-identified data to",
+            "names": ["-o", "--output"],
+            "dest": "output",
+            "metavar": "DST",
+            "help": "Destination file to save the de-identified data to",
         },
     ],
 )

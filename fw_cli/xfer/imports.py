@@ -8,7 +8,6 @@ import logging
 import math
 import re
 import sys
-import tempfile
 import time
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -265,7 +264,7 @@ def deid(
     src: str,
     project: str | None = None,
     deid_profile_path: str | None = None,
-    dst: str | None = None,
+    output: str | None = None,
 ) -> None:
     """De-identify a DICOM file."""
     src_path = Path(src)
@@ -289,17 +288,24 @@ def deid(
     pixels_start = len(header_bytes)
     header_bytes = ctx.deid_header(header_bytes)
 
-    dst_dir = Path(dst) if dst else src_path.parent
-    try:
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        (test_file := dst_dir / ".write_test").touch()
-        test_file.unlink()
-    except (OSError, PermissionError):  # pragma: no cover
-        dst_dir = Path(tempfile.gettempdir())
+    # write to stdout if output is "-"
+    if output == "-":
+        sys.stdout.buffer.write(header_bytes)
+        with open(src_path, "rb") as orig_file:
+            orig_file.seek(pixels_start)
+            while chunk := orig_file.read(8192):
+                sys.stdout.buffer.write(chunk)
+        return
 
-    temp_path = dst_dir / f"{src_path.name}.tmp"
-    dst_path = dst_dir / f"{src_path.stem}_deid{src_path.suffix}"
+    # determine output path
+    if output is None:
+        dst_path = Path.cwd() / f"{src_path.stem}_deid{src_path.suffix}"
+    else:
+        dst_path = Path(output)
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # write to temporary file first, then rename
+    temp_path = dst_path.parent / f"{dst_path.name}.tmp"
     try:
         with open(temp_path, "wb") as temp_file, open(src_path, "rb") as orig_file:
             temp_file.write(header_bytes)
