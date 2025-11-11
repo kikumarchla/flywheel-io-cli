@@ -101,15 +101,18 @@ create_bin() {
     log "Creating executable in $DIR/$CMD"
     touch "$CMD"
     chmod u+x "$CMD"
-    sed "s|\$PYTHON_BIN|${PYTHON_BIN:-$DIR/run/bin/python3}|" >"$CMD" <<'EOF'
+    PYTHON_BIN=${PYTHON_BIN:-$DIR/run/bin/python3}
+    cat >"$CMD" <<EOF
 #!/bin/sh
-test -z "${TRACE:-}" || set -x
-DIR=$(cd "$(dirname "$0")" && pwd)
-if [ -d "$DIR/inst" ]; then
-    rm -rf "$DIR/run"
-    mv "$DIR/inst" "$DIR/run"
+test -z "\${TRACE:-}" || set -x
+DIR=\$(cd "\$(dirname "\$0")" && pwd)
+if [ -d "\$DIR/inst" ]; then
+    rm -rf "\$DIR/run"
+    mv "\$DIR/inst" "\$DIR/run"
 fi
-FW_CLI_INSTALL_DIR="$DIR" exec "$PYTHON_BIN" -Im fw_cli.main "$@"
+export FW_CLI_PYTHON_BIN=${FW_CLI_PYTHON_BIN:-}
+export FW_CLI_INSTALL_DIR="\$DIR"
+exec "$PYTHON_BIN" -Im fw_cli.main "\$@"
 EOF
 }
 
