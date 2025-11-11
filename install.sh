@@ -101,7 +101,7 @@ download() {(
 
 set_version() {
     # extract minor version (e.g., "1.2.3" -> "1.2")
-    MINOR_VERSION=$(echo "$CLI_VERSION" | sed -E 's/([0-9]+\.[0-9]+).*/\1/')
+    MINOR_VERSION=$(echo "$CLI_VERSION" | sed 's/\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
     RUN_DIR=$VERSION_DIR/$MINOR_VERSION
     # move inst to version-specific directory
     rm -rf "$RUN_DIR"
@@ -113,7 +113,7 @@ set_version() {
     if [ -d "$VERSION_DIR" ]; then
         cd "$VERSION_DIR" || return
         # list and sort versions, skip first 10, delete the rest
-        ls -1 | sort -rV | tail -n +11 | while read -r old_version; do
+        find . -maxdepth 1 -type d -printf '%P\n' | sort -rV | tail -n +11 | while IFS= read -r old_version; do
             log "Removing old version: $old_version"
             rm -rf "$old_version"
         done
