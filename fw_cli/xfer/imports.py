@@ -259,7 +259,7 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
     rprint("File status would be success")
 
 
-def deid(
+def deid(  # noqa: PLR0912
     src: str,
     project: str | None = None,
     deid_profile_path: str | None = None,
