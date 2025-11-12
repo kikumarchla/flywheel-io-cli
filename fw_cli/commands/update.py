@@ -15,11 +15,12 @@ def update(args) -> None:  # pragma: no cover
     """
     import os
     import platform
+    import subprocess
 
     import httpx
     from rich import print as rprint
 
-    from ..exceptions import Error
+    from ..exceptions import Error, Exit
     from ..state import FW_DIST
 
     # validate the specified version
@@ -33,9 +34,16 @@ def update(args) -> None:  # pragma: no cover
     if os.getenv("FW_CLI_INSTALL_DIR"):
         rprint(f"Updating CLI to {args.version} using {install_script}")
         if platform.system() == "Windows":
-            cmd = "powershell"
-            os.execlp(cmd, cmd, "-Command", f"irm {installer_url} | iex")
-        os.execlp("sh", "sh", "-c", f"curl {installer_url} | sh")
+            cmd = ["powershell", "-Command", f"irm {installer_url} | iex"]
+            process = subprocess.run(cmd, shell=False, check=False)
+            return Exit(process.returncode)
+        # installed via the recommended script which sets the install dir
+        curl, bash = ["curl", installer_url], ["bash"]
+        process_curl = subprocess.Popen(curl, stdout=subprocess.PIPE)
+        process_wc = subprocess.Popen(bash, stdin=process_curl.stdout)
+        process_curl.stdout.close()
+        process_wc.communicate()
+        return Exit(process_wc.returncode)
 
     # TODO consistently rename and enable pypi publishing (git=pypi=docker=fw-cli)
     # TODO uncomment this section when pypi publishing is enabled
