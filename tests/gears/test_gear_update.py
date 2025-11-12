@@ -361,7 +361,7 @@ def multiple_gears_installed(mocker):
 
 
 def test_gear_update_all_mixed_scenarios(
-    cli, multiple_gears_exchange, gitlab, multiple_gears_installed
+    cli, multiple_gears_exchange, gear_files_for_update, gitlab, multiple_gears_installed
 ):
     """Test updating all gears with mixed scenarios (update needed, already latest, not in exchange)."""
     runscript = "gear update --all --yes"
@@ -394,6 +394,18 @@ def gear_files_for_update(gitlab):
             "encoding": "base64",
             "content": base64.b64encode(
                 b'{"gear": {"name": "gear-a", "version": "2.0.0"}}'
+            ).decode(),
+        },
+        method="GET",
+    )
+    gitlab.add_response(
+        url=GITLAB_ENDPT + "/gear-b-1",
+        body={
+            "file_name": "gear-b-1.json",
+            "file_path": "manifests/gear-b-1.json",
+            "encoding": "base64",
+            "content": base64.b64encode(
+                b'{"gear": {"name": "gear-b", "version": "1.5.0"}}'
             ).decode(),
         },
         method="GET",
@@ -468,7 +480,7 @@ def test_gear_update_all_exchange_fetch_fails(cli, gitlab, mocker):
 
 
 def test_gear_update_all_latest_already_installed(
-    cli, multiple_gears_exchange, gitlab, mocker
+    cli, multiple_gears_exchange, gear_files_for_update, gitlab, mocker
 ):
     """Test --all when latest version is already installed (but not current)."""
     mocker.patch(
@@ -586,7 +598,7 @@ def test_gear_update_private_gear_upload_fails(
 
 
 def test_gear_update_all_manifest_not_found(
-    cli, multiple_gears_exchange, gitlab, mocker
+    cli, multiple_gears_exchange, gear_files_for_update, gitlab, mocker
 ):
     """Test --all when manifest cannot be found during install."""
     mocker.patch(
