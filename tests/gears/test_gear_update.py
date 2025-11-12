@@ -460,11 +460,11 @@ def test_gear_update_all_exchange_fetch_fails(cli, gitlab, mocker):
         "fw_cli.gear.update.get_gears_by_filter",
         return_value=[{"name": "test-gear", "version": "1.0.0"}],
     )
-    m = mocker.patch("fw_cli.gear.update.ExchangeInterace.list_all_gears")
+    m = mocker.patch("fw_cli.gear.update.ExchangeInterace.find_gear")
     m.side_effect = Exception("Network error")
     runscript = "gear update --all --yes"
     res = cli.run(runscript)
-    assert "Failed to fetch gears from exchange" in res.stderr
+    assert "Failed to fetch from exchange" in res.stdout
 
 
 def test_gear_update_all_latest_already_installed(

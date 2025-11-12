@@ -55,19 +55,6 @@ def _update_all_gears(state, exc: ExchangeInterace, yes: bool) -> None:
 
     rprint(f"Found {len(installed_gears)} installed gears. Checking for updates...")
 
-    # Get all gears from exchange
-    try:
-        exchange_gears = exc.list_all_gears()
-    except Exception as e:
-        raise Error(f"Failed to fetch gears from exchange: {e}")
-
-    # Create a map of gear names to their latest versions in exchange
-    exchange_map = {}
-    for gear in exchange_gears:
-        name = gear.get("name")
-        if name not in exchange_map or gear.get("latest"):
-            exchange_map[name] = gear
-
     updated_count = 0
     skipped_count = 0
 
@@ -75,13 +62,20 @@ def _update_all_gears(state, exc: ExchangeInterace, yes: bool) -> None:
         gear_name = installed_gear["name"]
         current_version = installed_gear["version"]
 
-        if gear_name not in exchange_map:
+        # Find the latest version for this specific gear from exchange
+        try:
+            manifest = exc.find_gear(gear_name, version="latest")
+        except Exception as e:
+            rprint(yellow(f"  {gear_name}: Failed to fetch from exchange - {e}"))
+            skipped_count += 1
+            continue
+
+        if not manifest:
             rprint(yellow(f"  {gear_name}: Not found in exchange. Skipping."))
             skipped_count += 1
             continue
 
-        exchange_gear = exchange_map[gear_name]
-        latest_version = exchange_gear.get("version")
+        latest_version = manifest["gear"]["version"]
 
         if current_version == latest_version:
             rprint(f"  {gear_name}: Already at latest version ({latest_version})")
