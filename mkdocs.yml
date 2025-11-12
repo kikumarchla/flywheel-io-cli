@@ -34,6 +34,9 @@ theme:
   icon:
     admonition:
       note: material/information-outline
+extra:
+  version:
+    provider: mike
 extra_css:
   - assets/stylesheets/custom.css
   - assets/stylesheets/asciinema-player.css
@@ -49,3 +52,6 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.superfences
   - pymdownx.snippets
+watch:
+  - fw_cli
+  - docs

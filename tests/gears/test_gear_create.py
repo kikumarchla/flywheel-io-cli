@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from fw_cli.commands.gear.create import get_author
+from fw_cli.gear.create import get_author
 
 
 @pytest.fixture
@@ -115,21 +115,21 @@ def test_author(name, email, out, mocker):
             return name
         return email
 
-    sp = mocker.patch("fw_cli.commands.gear.create.sp.check_output")
+    sp = mocker.patch("fw_cli.gear.create.sp.check_output")
     sp.side_effect = _git
     res = get_author()
     assert res == out
 
 
 def test_author_git_config_raises(mocker):
-    sp = mocker.patch("fw_cli.commands.gear.create.sp.check_output")
+    sp = mocker.patch("fw_cli.gear.create.sp.check_output")
     sp.side_effect = subprocess.CalledProcessError(returncode=1, cmd="git")
     res = get_author()
     assert res == "Firstname Lastname <email@example.com>"
 
 
 def test_author_default_no_git(mocker):
-    have = mocker.patch("fw_cli.commands.gear.create.shutil.which")
+    have = mocker.patch("fw_cli.gear.create.shutil.which")
     have.return_value = None
     res = get_author()
     assert res == "Firstname Lastname <email@example.com>"
@@ -172,7 +172,7 @@ def test_missing_category_prompts(tmp_path, create_args, cli):
 
 
 def test_git_template_no_git(tmp_path, create_args, cli, mocker):
-    which = mocker.patch("fw_cli.commands.gear.utils.shutil.which")
+    which = mocker.patch("fw_cli.gear.utils.shutil.which")
     which.return_value = None
     args = create_args(template="flywheel_poetry")
     res = cli.run(f"gear create {tmp_path} {args}")
@@ -189,7 +189,7 @@ def test_git_template_dir_exists(tmp_path, create_args, cli):
 
 
 def test_git_template_git_error(tmp_path, create_args, cli, mocker):
-    sp = mocker.patch("fw_cli.commands.gear.create.run_cmd")
+    sp = mocker.patch("fw_cli.gear.create.run_cmd")
 
     def conditional_error(args):
         if args[0] == "git":

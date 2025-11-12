@@ -1,116 +1,72 @@
+# ruff: noqa: PLC0415
 """Login and logout commands."""
 
-from fw_client import ValidationError
-from rich import print as rprint
-from typer import Context, Exit, Option
+import argparse
 
-from .. import ENV_PREFIX
-from ..exceptions import Error
-from ..state import Profile, get_fw_client, get_state
+from ..parser import Command
 
 
-def show_status(ctx: Context, status_option: bool) -> None:
-    """Display the current login status and exit when using --status."""
-    if not status_option or ctx.resilient_parsing:
-        return
-    state = get_state()
-    if not state.has_profile:
-        rprint("Not logged in")
-    else:
-        rprint(f"Logged in to {state.profile.format()}")
-    raise Exit()
-
-
-def show_list(ctx: Context, list_option: bool) -> None:
-    """Display the saved profiles and exit when using --list."""
-    if not list_option or ctx.resilient_parsing:
-        return
-    state = get_state()
-    if not state.config.profiles:
-        rprint("No login profiles found")
-    else:
-        for profile in state.config.profiles:
-            active = profile.name == state.profile_name
-            prefix = "*" if active else " "
-            rprint(f"{prefix} {profile.format()}")
-    raise Exit()
-
-
-def login(
-    status: bool = Option(
-        False,
-        "--status",
-        is_eager=True,
-        callback=show_status,
-        show_default=False,
-        help="Show the login status and exit",
-    ),
-    list_: bool = Option(
-        False,
-        "--list",
-        is_eager=True,
-        callback=show_list,
-        show_default=False,
-        help="List saved login profiles and exit",
-    ),
-    api_key: str = Option(
-        None,
-        "--api-key",
-        hidden=True,
-        prompt="Flywheel API key",
-        hide_input=True,
-        envvar=f"{ENV_PREFIX}_API_KEY",
-        show_envvar=False,
-        show_default=False,
-    ),
-):
+def cmd_login(args):
     """Log in using a Flywheel API key.
 
     Examples:
-    fw-beta login
-    fw-beta login --status
+      fw-beta login
+      fw-beta login --status
     """
-    state = get_state()
-    # TODO TODO gracefully handle 400 500 errors
-    try:
-        fw = get_fw_client(api_key=api_key)
-    except ValidationError:
-        raise Error("Invalid API key format - expected <site>:<key>")
-    auth_status = fw.get("/api/auth/status")
-    profile = Profile(
-        name=state.profile_name,
-        api_key=api_key,
-        id=auth_status["origin"]["id"],
-        is_admin=auth_status["user_is_admin"],
-        is_drone=auth_status["is_device"],
-    )
-    if not state.has_profile:
-        state.config.profiles.append(profile)
-        state.profile = profile
-    elif state.profile != profile:
-        state.profile.__dict__.update(profile.__dict__)
-    state.save_config()
-    rprint(f"Logged in to {state.profile.format()}")
+    from ..core.login import login, show_list, show_status
+
+    # Handle --status flag
+    if args.status:
+        show_status()
+        return
+
+    # Handle --list flag
+    if args.list:
+        show_list()
+        return
+
+    # Perform login
+    login(api_key=args.api_key)
 
 
-def logout(
-    all_: bool = Option(
-        False,
-        "-a",
-        "--all",
-        show_default=False,
-        help="Log out from all saved profiles",
-    ),
-):
+def cmd_logout(args):
     """Log out and remove profile credentials."""
-    state = get_state()
-    if all_ and state.config.profiles:
-        state.config.profiles.clear()
-        state.save_config()
-        rprint("Logged out from all saved profiles")
-    elif state.has_profile:
-        state.config.profiles.remove(state.profile)
-        state.save_config()
-        rprint(f"Logged out from {state.profile.format()}")
-    else:
-        rprint("Not logged in")
+    from ..core.login import logout
+
+    logout(all_=args.all)
+
+
+login_command = Command(
+    name="login",
+    func=cmd_login,
+    arguments=[
+        {
+            "names": ["--status"],
+            "action": "store_true",
+            "help": "Show the login status and exit",
+        },
+        {
+            "names": ["--list"],
+            "action": "store_true",
+            "help": "List saved login profiles and exit",
+        },
+        {
+            "names": ["--api-key"],
+            "metavar": "KEY",
+            "default": None,
+            "help": argparse.SUPPRESS,
+        },
+    ],
+)
+
+logout_command = Command(
+    name="logout",
+    func=cmd_logout,
+    arguments=[
+        {
+            "names": ["-a", "--all"],
+            "action": "store_true",
+            "help": "Log out from all saved profiles",
+        },
+    ],
+)

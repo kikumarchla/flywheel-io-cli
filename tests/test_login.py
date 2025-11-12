@@ -12,26 +12,31 @@ def config():
 
 
 @pytest.fixture()
-def profiles(cli):
+def profiles(cli, api):
     default = {
         "name": "default",
-        "api_key": "default.flywheel.io:user",
-        "id": "user@flywheel.io",
+        "api_key": f"{api.url}:default_user",
+        "id": "default.user@flywheel.io",
         "is_admin": False,
         "is_drone": False,
     }
     other = {
         "name": "other",
-        "api_key": "other.flywheel.io:user",
-        "id": "user@flywheel.io",
+        "api_key": f"{api.url}:other_user",
+        "id": "other.user@flywheel.io",
         "is_admin": False,
         "is_drone": False,
     }
     cli.set_config({"profiles": [default, other]})
     return AttrDict(
-        default="default.flywheel.io as user@flywheel.io (profile: default)",
-        other="other.flywheel.io as user@flywheel.io (profile: other)",
+        default=f"{api.url} as default.user@flywheel.io (profile: default)",
+        other=f"{api.url} as other.user@flywheel.io (profile: other)",
     )
+
+
+@pytest.fixture
+def valid(api):
+    api.add_response(url="/api/auth/status", body=" ", status=200, method="GET")
 
 
 def test_login_status_without_profiles(cli):
@@ -40,31 +45,36 @@ def test_login_status_without_profiles(cli):
     assert result.stdout == "Not logged in\n"
 
 
-def test_login_status_with_profiles(cli, profiles):
+def test_login_status_with_profiles(cli, profiles, api):
+    api.add_response(url="/api/auth/status", status=200, method="GET")
     result = cli.run("login --status")
     assert result.exit_code == 0
     assert result.stdout == f"Logged in to {profiles.default}\n"
 
 
-def test_login_status_with_profiles_as_other(cli, profiles):
+def test_login_status_with_profiles_as_other(cli, profiles, api):
+    api.add_response(url="/api/auth/status", status=200, method="GET")
     result = cli.run("--profile other login --status")
     assert result.exit_code == 0
     assert result.stdout == f"Logged in to {profiles.other}\n"
 
 
-def test_login_list_without_profiles(cli):
+def test_login_list_without_profiles(cli, api):
+    api.add_response(url="/api/auth/status", status=200, method="GET")
     result = cli.run("login --list")
     assert result.exit_code == 0
     assert result.stdout == "No login profiles found\n"
 
 
-def test_login_list_with_profiles(cli, profiles):
+def test_login_list_with_profiles(cli, profiles, api):
+    api.add_response(url="/api/auth/status", status=200, method="GET")
     result = cli.run("login --list")
     assert result.exit_code == 0
     assert result.stdout == f"* {profiles.default}\n  {profiles.other}\n"
 
 
-def test_login_list_with_profiles_as_other(cli, profiles):
+def test_login_list_with_profiles_as_other(cli, profiles, api):
+    api.add_response(url="/api/auth/status", status=200, method="GET")
     result = cli.run("--profile other login --list")
     assert result.exit_code == 0
     assert result.stdout == f"  {profiles.default}\n* {profiles.other}\n"
@@ -171,3 +181,129 @@ def test_logout_without_profiles(cli):
     result = cli.run("logout")
     assert result.exit_code == 0
     assert result.stdout == "Not logged in\n"
+
+
+def test_login_status_with_expired_key_error(cli, api):
+    """Test login --status shows expired key error message."""
+    profile = {
+        "name": "default",
+        "api_key": f"{api.url}:expired_key",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+    cli.set_config({"profiles": [profile]})
+
+    api.add_response("/api/auth/status", body="API key expired", status=401)
+
+    result = cli.run("login --status")
+    assert result.exit_code == 0
+    assert "Error: API key expired" in result.stdout
+
+
+def test_login_status_with_invalid_key_error(cli, api):
+    """Test login --status shows invalid key error message."""
+    profile = {
+        "name": "default",
+        "api_key": f"{api.url}:invalid_key",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+    cli.set_config({"profiles": [profile]})
+
+    api.add_response("/api/auth/status", body="Invalid key provided", status=401)
+
+    result = cli.run("login --status")
+    assert result.exit_code == 0
+    assert "Error: Invalid API key" in result.stdout
+    assert "Ensure the key is not deleted." in result.stdout
+
+
+def test_login_status_with_connection_error(cli):
+    """Test login --status shows unreachable for connection errors."""
+    # Use invalid hostname to trigger connection err
+    profile = {
+        "name": "default",
+        "api_key": "nonexistent.invalid:test_key",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+    cli.set_config({"profiles": [profile]})
+
+    result = cli.run("login --status")
+    assert result.exit_code == 0
+    assert "Error: Unable to reach" in result.stdout
+    assert "Check your network connection" in result.stdout
+
+
+def test_login_list_shows_unreachable_profiles(cli, api):
+    """Test login --list shows [Unreachable] markers for profiles with connection errors."""
+    valid_profile = {
+        "name": "valid",
+        "api_key": f"{api.url}:invalid_key",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+    unreachable_profile = {
+        "name": "unreachable",
+        "api_key": "nonexistent.invalid:invalid_key",  # Fail with connection err
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+
+    cli.set_config({"profiles": [valid_profile, unreachable_profile]})
+
+    api.add_response("/api/auth/status", body="Invalid key provided", status=401)
+
+    result = cli.run("login --list")
+    assert result.exit_code == 0
+
+    assert (
+        f"{api.url} as user@flywheel.io (profile: valid) [Invalid profile]"
+        in result.stdout
+    )
+    assert (
+        "nonexistent.invalid as user@flywheel.io (profile: unreachable) [Unreachable]"
+        in result.stdout
+    )
+
+
+def test_login_status_with_profile_flag_expired_key(cli, api):
+    """Test login --status with --profile flag when that specific profile has expired key."""
+    expired_profile = {
+        "name": "expired",
+        "api_key": f"{api.url}:expired_key",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+
+    cli.set_config({"profiles": [expired_profile]})
+
+    api.add_response("/api/auth/status", body="API key expired", status=401)
+
+    result = cli.run("--profile expired login --status")
+    assert result.exit_code == 0
+    assert "Error: API key expired" in result.stdout
+
+
+def test_login_status_with_other_client_error(cli, api):
+    """Test login --status handles other client errors as not logged in."""
+    profile = {
+        "name": "default",
+        "api_key": f"{api.url}:test_key",
+        "id": "user@flywheel.io",
+        "is_admin": False,
+        "is_drone": False,
+    }
+    cli.set_config({"profiles": [profile]})
+
+    api.add_response("/api/auth/status", body="Error", status=402)
+
+    result = cli.run("login --status")
+    assert result.exit_code == 0
+    assert "Error: Not logged in" in result.stdout

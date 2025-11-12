@@ -185,11 +185,11 @@ def test_gear_enable_disable_parse_error(cli_admin, api, to_handle):
 
 
 def test_gear_docs(cli, mocker):
-    web = mocker.patch("fw_cli.patch.webbrowser")
+    web = mocker.patch("webbrowser.open")
     res = cli.run("gear --docs")
     # cli fixture called with prog_name="fw"
-    web.open.assert_called_once_with(
-        "https://flywheel-io.gitlab.io/tools/app/cli/fw/gear"
+    web.assert_called_once_with(
+        "https://flywheel-io.gitlab.io/tools/app/cli/fw-beta/gear"
     )
     assert res.exit_code == 0
     assert "Opening docs in your browser" in res.stdout

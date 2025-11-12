@@ -12,7 +12,7 @@ IMPLICIT_ARGS = "--platform linux/amd64 --provenance false"
 
 
 def test_gear_run_missing_dockerfile(cli, mocker, tmp_path):
-    _ = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    _ = mocker.patch("fw_cli.gear.build.validate_manifest")
     res = cli.run(f"gear build {tmp_path}")
     assert res.exit_code == 1
     assert "Could not find Dockerfile" in res.stderr
@@ -20,7 +20,7 @@ def test_gear_run_missing_dockerfile(cli, mocker, tmp_path):
 
 def test_gear_build_renders(cli, mocker, tmp_path):
     (tmp_path / "Dockerfile").touch()
-    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
     res = cli.run(
@@ -41,7 +41,7 @@ def test_gear_build_renders(cli, mocker, tmp_path):
 
 def test_gear_build_custom_tag(cli, mocker, tmp_path):
     (tmp_path / "Dockerfile").touch()
-    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
     res = cli.run(f"gear build {tmp_path} -- --tag alt:0.1.1")
@@ -57,7 +57,7 @@ def test_gear_build_custom_tag(cli, mocker, tmp_path):
 
 def test_gear_build_debug(cli, mocker, tmp_path):
     (tmp_path / "Dockerfile").touch()
-    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
     res = cli.run(f"--debug gear build {tmp_path}")
@@ -72,7 +72,7 @@ def test_gear_build_debug(cli, mocker, tmp_path):
 
 def test_gear_build_docker_error(cli, mocker, tmp_path):
     (tmp_path / "Dockerfile").touch()
-    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     mocker.patch("fw_cli.containers.shutil.which", return_value="valid")
     run = mocker.patch("fw_cli.containers.sp.run")
     run.return_value.returncode = 1
@@ -87,7 +87,7 @@ def test_gear_build_override_implicit_args(cli, mocker, tmp_path):
     # TODO: Remove once platform/provenance are removed as
     # implicit args. See notice in gears/build.py
     (tmp_path / "Dockerfile").touch()
-    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
     res = cli.run(
@@ -106,10 +106,10 @@ def test_gear_build_override_implicit_args(cli, mocker, tmp_path):
 
 def test_gear_build_podman(cli, mocker, tmp_path):
     (tmp_path / "Dockerfile").touch()
-    manifest = mocker.patch("fw_cli.commands.gear.build.validate_manifest")
+    manifest = mocker.patch("fw_cli.gear.build.validate_manifest")
     run = mocker.patch("fw_cli.containers.run")
     manifest.return_value.get_docker_image_name_tag.return_value = "test:0.1.1"
-    res = cli.run(f"-c podman gear build {tmp_path}")
+    res = cli.run(f"-C podman gear build {tmp_path}")
     assert res.exit_code == 0
     build_c = run.call_args_list[0]
     run_c = run.call_args_list[1]
@@ -145,7 +145,7 @@ def default_env():
 def setup_update_env(tmp_path, mocker):
     def run():
         # Mock out handle docker
-        run = mocker.patch("fw_cli.commands.gear.build.get_container_client")
+        run = mocker.patch("fw_cli.gear.build.get_container_client")
         # Create a dockerfile
         (tmp_path / "Dockerfile").touch()
         # Copy a default manifest
