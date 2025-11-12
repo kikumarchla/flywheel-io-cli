@@ -33,8 +33,9 @@ def update(args) -> None:  # pragma: no cover
     if os.getenv("FW_CLI_INSTALL_DIR"):
         rprint(f"Updating CLI to {args.version} using {install_script}")
         if platform.system() == "Windows":
-            os.execlp("powershell", "-Command", f"irm {installer_url} | iex")
-        os.execlp("sh", "-c", f"curl {installer_url} | sh")
+            cmd = "powershell"
+            os.execlp(cmd, cmd, "-Command", f"irm {installer_url} | iex")
+        os.execlp("sh", "sh", "-c", f"curl {installer_url} | sh")
 
     # TODO consistently rename and enable pypi publishing (git=pypi=docker=fw-cli)
     # TODO uncomment this section when pypi publishing is enabled
