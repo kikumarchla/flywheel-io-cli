@@ -70,9 +70,11 @@ main() {
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
         download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
     fi
+    extract_version
     set_version
     create_bin
     test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
+    rm -rf "$DIST_DIR"
 }
 
 download() {(
@@ -98,6 +100,23 @@ download() {(
     log "Extracting $ARCHIVE"
     tar xzf "$DIST_DIR/$ARCHIVE" -C "$INST_DIR"
 )}
+
+extract_version() {
+    # Extract actual version from fw_cli dist-info directory
+    DIST_INFO=$(find "$INST_DIR" -type d -name "fw_cli-*.dist-info" | head -n 1)
+    if [ -n "$DIST_INFO" ]; then
+        # Extract version from directory name (e.g., fw_cli-0.27.0+main.ac9882c5.dist-info -> 0.27.0+main.ac9882c5)
+        ACTUAL_VERSION=$(basename "$DIST_INFO" | sed 's/fw_cli-\(.*\)\.dist-info/\1/')
+        if [ -n "$ACTUAL_VERSION" ]; then
+            log "Extracted version: $ACTUAL_VERSION"
+            CLI_VERSION=$ACTUAL_VERSION
+        else
+            wrn "Could not parse version from dist-info directory name"
+        fi
+    else
+        wrn "Could not find fw_cli dist-info directory, using version: $CLI_VERSION"
+    fi
+}
 
 set_version() {
     # extract minor version (e.g., "1.2.3" -> "1.2")
