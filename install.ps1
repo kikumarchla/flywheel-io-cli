@@ -15,6 +15,7 @@ if (-not $DIR) {
 }
 $DIST_DIR = "$DIR\dist"
 $INST_DIR = "$DIR\inst"
+$VERSION_DIR = "$DIR\versions"
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = 'SilentlyContinue'
@@ -90,17 +91,23 @@ function main {
 
         New-Item -Path $DIST_DIR -ItemType Directory -Force | Out-Null
         New-Item -Path $INST_DIR -ItemType Directory -Force | Out-Null
+        New-Item -Path $VERSION_DIR -ItemType Directory -Force | Out-Null
         Set-Location -Path $DIR
         download "fw-cli-$CLI_VERSION-windows-x86_64.tar.gz"
         $version = Get-Content -Path "$INST_DIR/PYTHON_VERSION"
         log "Found python version $version"
         download "python-$version-windows-x86_64.tar.gz"
 
-create_bin
-$paths=$env:Path -split ';'
-$paths += "$DIR"
-$sysPath=$paths -join ';'
-[System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
+        $ACTUAL_VERSION = extract_version
+        set_version $ACTUAL_VERSION
+        create_bin
+
+        Remove-Item -Recurse -Force $DIST_DIR
+
+        $paths=$env:Path -split ';'
+        $paths += "$DIR"
+        $sysPath=$paths -join ';'
+        [System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
         log "Installation complete"
     } catch {
         err "Installation Failed: $_"
@@ -124,19 +131,87 @@ function download {
     tar -xzf "$DIST_DIR\$arc" -C "$INST_DIR"
 }
 
+function extract_version {
+    # extract actual version from fw_cli dist-info directory
+    $DIST_INFO = Get-ChildItem -Path "$INST_DIR" -Filter "fw_cli-*.dist-info" -Directory | Select-Object -First 1
+    if ($DIST_INFO) {
+        if ($DIST_INFO.Name -match 'fw_cli-(.+)\.dist-info') {
+            $ACTUAL_VERSION = $matches[1]
+            log "Extracted version: $ACTUAL_VERSION"
+            return $ACTUAL_VERSION
+        } else {
+            wrn "Could not parse version from dist-info directory name"
+        }
+    } else {
+        wrn "Could not find fw_cli dist-info directory, using version: $CLI_VERSION"
+    }
+    return $CLI_VERSION
+}
+
+function set_version {
+    param([string]$version)
+
+    # extract minor version (e.g., "1.2.3" -> "1.2")
+    if ($version -match '^(\d+\.\d+)') {
+        $MINOR_VERSION = $matches[1]
+    } else {
+        wrn "Could not extract minor version from $version, using full version"
+        $MINOR_VERSION = $version
+    }
+
+    $RUN_DIR = "$VERSION_DIR\$MINOR_VERSION"
+
+    # move inst to version-specific directory
+    if (Test-Path $RUN_DIR) {
+        log "Removing existing version directory: $RUN_DIR"
+        Remove-Item -Recurse -Force $RUN_DIR
+    }
+
+    log "Moving installation to $RUN_DIR"
+    Move-Item -Path "$INST_DIR" -Destination "$RUN_DIR"
+
+    # update directory junction to point to new version
+    $ACTIVE_JUNCTION = "$DIR\active"
+    if (Test-Path $ACTIVE_JUNCTION) {
+        log "Removing existing active junction"
+        # Remove junction (must use cmd /c rmdir for junctions)
+        cmd /c "rmdir `"$ACTIVE_JUNCTION`"" 2>$null
+    }
+
+    log "Creating junction: active -> versions\$MINOR_VERSION"
+    New-Item -ItemType Junction -Path $ACTIVE_JUNCTION -Target $RUN_DIR | Out-Null
+
+    # keep only the 10 most recent minor versions
+    if (Test-Path $VERSION_DIR) {
+        $versions = Get-ChildItem -Path $VERSION_DIR -Directory |
+            Sort-Object Name -Descending |
+            Select-Object -Skip 10
+
+        foreach ($old_version in $versions) {
+            log "Removing old version: $($old_version.Name)"
+            Remove-Item -Recurse -Force $old_version.FullName
+        }
+    }
+}
+
 function create_bin {
     log "Creating executable in $DIR\$CMD"
+    $PYTHON_BIN = "$DIR\active\python.exe"
+    # Test if Python binary can be executed
+    $pythonTest = & $PYTHON_BIN -V 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        die "Python binary cannot be executed: $PYTHON_BIN"
+    }
     $bootstrapScriptPath = "$DIR\$CMD.bat"
     Set-Content -Path $bootstrapScriptPath -Value @'
 @echo off
 setlocal
 set "DIR=%~dp0"
-if exist "%DIR%inst" >nul 2>&1 (
+if exist "%DIR%run" >nul 2>&1 (
     rmdir /s /q "%DIR%run" >nul 2>&1
-    move "%DIR%inst" "%DIR%run" >nul 2>&1
 )
 set "FW_CLI_INSTALL_DIR=%DIR%"
-"%FW_CLI_INSTALL_DIR%run\python.exe" -Im fw_cli.main %*
+"%FW_CLI_INSTALL_DIR%active\python.exe" -Im fw_cli.main %*
 '@
 }
 

@@ -102,10 +102,9 @@ download() {(
 )}
 
 extract_version() {
-    # Extract actual version from fw_cli dist-info directory
+    # extract actual version from fw_cli dist-info directory
     DIST_INFO=$(find "$INST_DIR" -type d -name "fw_cli-*.dist-info" | head -n 1)
     if [ -n "$DIST_INFO" ]; then
-        # Extract version from directory name (e.g., fw_cli-0.27.0+main.ac9882c5.dist-info -> 0.27.0+main.ac9882c5)
         ACTUAL_VERSION=$(basename "$DIST_INFO" | sed 's/fw_cli-\(.*\)\.dist-info/\1/')
         if [ -n "$ACTUAL_VERSION" ]; then
             log "Extracted version: $ACTUAL_VERSION"
@@ -145,7 +144,7 @@ create_bin() {
     touch "$CMD"
     chmod u+x "$CMD"
     PYTHON_BIN=${PYTHON_BIN:-$DIR/active/bin/python3}
-    "$PYTHON_BIN" -V > /dev/null 2>&1 || echo "Python binary cannot be executed: $PYTHON_BIN"
+    "$PYTHON_BIN" -V > /dev/null 2>&1 || die "Python binary cannot be executed: $PYTHON_BIN"
     cat >"$CMD" <<EOF
 #!/bin/sh
 test -z "\${TRACE:-}" || set -x
