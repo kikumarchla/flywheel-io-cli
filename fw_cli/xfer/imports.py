@@ -266,6 +266,8 @@ def deid(
     output: str | None = None,
 ) -> None:
     """De-identify a DICOM file."""
+    if project and deid_profile_path:
+        raise Error("Only one of project or deid profile can be specified")
     src_path = Path(src)
     if not src_path.is_file():
         raise Error(f"The {src_path} file does not exist")

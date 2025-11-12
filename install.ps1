@@ -133,14 +133,16 @@ function download {
 
 function extract_version {
     # extract actual version from fw_cli dist-info directory
-    $DIST_INFO = Get-ChildItem -Path "$INST_DIR" -Filter "fw_cli-*.dist-info" -Directory | Select-Object -First 1
+    $DIST_INFO = Get-ChildItem -Path "$INST_DIR/Lib/site-packages/" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like "fw_cli-*.dist-info" } |
+        Select-Object -First 1
     if ($DIST_INFO) {
         if ($DIST_INFO.Name -match 'fw_cli-(.+)\.dist-info') {
             $ACTUAL_VERSION = $matches[1]
             log "Extracted version: $ACTUAL_VERSION"
             return $ACTUAL_VERSION
         } else {
-            wrn "Could not parse version from dist-info directory name"
+            wrn "Could not parse version from dist-info directory name: $($DIST_INFO.Name)"
         }
     } else {
         wrn "Could not find fw_cli dist-info directory, using version: $CLI_VERSION"
