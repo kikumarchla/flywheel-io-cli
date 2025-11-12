@@ -361,7 +361,11 @@ def multiple_gears_installed(mocker):
 
 
 def test_gear_update_all_mixed_scenarios(
-    cli, multiple_gears_exchange, gear_files_for_update, gitlab, multiple_gears_installed
+    cli,
+    multiple_gears_exchange,
+    gear_files_for_update,
+    gitlab,
+    multiple_gears_installed,
 ):
     """Test updating all gears with mixed scenarios (update needed, already latest, not in exchange)."""
     runscript = "gear update --all --yes"
