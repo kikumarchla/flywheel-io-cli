@@ -15,6 +15,7 @@ class ExchangeInterace:
 
     Methods:
         find_gear: Find and return manifest for specified gear
+        list_all_gears: List all gears available in the exchange
     """
 
     _ept = "https://gitlab.com/api/v4/projects/36522442/repository/files"
@@ -22,6 +23,22 @@ class ExchangeInterace:
     def __init__(self) -> None:
         """Inits ExchangeInterface with the exchange endpoint, requests session."""
         self._sess = Session()
+
+    def list_all_gears(self) -> list[dict]:
+        """List all gears available in the exchange.
+
+        Returns:
+            List of all gear metadata from the exchange.
+        """
+        # Pull exchange.json file
+        self._get_exchange_json()
+
+        # Flatten the list of gear groups into a single list
+        all_gears = []
+        for gear_group in self._exc:
+            all_gears.extend(gear_group)
+
+        return all_gears
 
     def find_gear(self, name: str, version: str = "latest") -> Optional[dict | None]:
         """Find manifest for desired gear.

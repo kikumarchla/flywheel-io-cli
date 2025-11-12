@@ -52,4 +52,4 @@ prompted to adjust each configuration value before execution.
 ## More Information
 
 For more details on batch jobs, see
-[this article](https://docs.flywheel.io/user/compute/gears/user_running_gears_as_a_batch/).
+[this article](https://docs.flywheel.io/user/workflow/gear-based/user_running_gears_as_a_batch/).
