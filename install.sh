@@ -148,25 +148,18 @@ set_version() {
         KEEP_VERSIONS=$(echo "$MINOR_MAP" | sed 's/^[^:]*://')
         # remove versions not in keep list and not currently running or newly installed
         for version in $ALL_VERSIONS; do
-            SHOULD_KEEP=false
             # always keep the newly installed version
-            if [ "$version" = "$CLI_VERSION" ]; then
-                SHOULD_KEEP=true
-            fi
+            [ "$version" = "$CLI_VERSION" ] && continue
             # check if it's in the keep list (latest patch for its minor)
-            if echo "$KEEP_VERSIONS" | grep -qx "$version"; then
-                SHOULD_KEEP=true
-            fi
+            echo "$KEEP_VERSIONS" | grep -qx "$version" && continue
             # check if it's the currently running version
             if [ -n "$RUNNING_VERSION" ] && [ "$version" = "$RUNNING_VERSION" ]; then
-                SHOULD_KEEP=true
                 log "Preserving running version: $version"
+                continue
             fi
-            # remove if not keeping
-            if [ "$SHOULD_KEEP" = false ]; then
-                log "Removing old version: $version"
-                rm -rf "$version"
-            fi
+            # remove old version
+            log "Removing old version: $version"
+            rm -rf "$version"
         done
         cd "$DIR" || return
     fi
