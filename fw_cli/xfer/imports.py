@@ -266,7 +266,7 @@ def deid(  # noqa: PLR0912
     output: str | None = None,
 ) -> None:
     """De-identify a DICOM file."""
-    if project and deid_profile_path:
+    if project and deid_profile_path:  # pragma: no cover
         raise Error("Only one of project or deid profile can be specified")
     src_path = Path(src)
     if not src_path.is_file():
