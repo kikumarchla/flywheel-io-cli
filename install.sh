@@ -113,7 +113,7 @@ set_version() {
     if [ -d "$VERSION_DIR" ]; then
         cd "$VERSION_DIR" || return
         # list and sort versions, skip first 10, delete the rest
-        find . -maxdepth 1 -type d -printf '%P\n' | sort -rV | tail -n +11 | while IFS= read -r old_version; do
+        find . -maxdepth 1 -type d | sort -rV | tail -n +11 | while IFS= read -r old_version; do
             log "Removing old version: $old_version"
             rm -rf "$old_version"
         done
