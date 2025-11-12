@@ -118,22 +118,55 @@ extract_version() {
 }
 
 set_version() {
-    # extract minor version (e.g., "1.2.3" -> "1.2")
-    MINOR_VERSION=$(echo "$CLI_VERSION" | sed 's/\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
-    RUN_DIR=$VERSION_DIR/$MINOR_VERSION
+    RUN_DIR=$VERSION_DIR/$CLI_VERSION
     # move inst to version-specific directory
     rm -rf "$RUN_DIR"
     mv "$INST_DIR" "$RUN_DIR"
     # update symbolic link to point to new version
     rm -f "$DIR/active"
-    ln -s "versions/$MINOR_VERSION" "$DIR/active"
-    # keep only the 10 most recent minor versions
+    ln -s "versions/$CLI_VERSION" "$DIR/active"
+    # cleanup old versions, keeping last patch version for each minor version
+    # and excluding the currently running version and newly installed version
     if [ -d "$VERSION_DIR" ]; then
         cd "$VERSION_DIR" || return
-        # list and sort versions, skip first 10, delete the rest
-        find . -maxdepth 1 -type d | sort -rV | tail -n +11 | while IFS= read -r old_version; do
-            log "Removing old version: $old_version"
-            rm -rf "$old_version"
+        RUNNING_VERSION=${FW_CLI_RUNNING_VERSION:-}
+        # get all version directories
+        ALL_VERSIONS=$(find . -maxdepth 1 -type d -name "[0-9]*" | sed 's|^\./||' | sort -rV)
+        # track minor versions and their latest patch
+        MINOR_MAP=""
+        for version in $ALL_VERSIONS; do
+            # extract minor version (e.g., "1.2.3" -> "1.2")
+            minor=$(echo "$version" | sed 's/\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
+            # check if we've already seen this minor version
+            if ! echo "$MINOR_MAP" | grep -q "^$minor:"; then
+                # first occurrence is the latest patch for this minor
+                MINOR_MAP="$MINOR_MAP$minor:$version
+"
+            fi
+        done
+        # determine which versions to keep
+        KEEP_VERSIONS=$(echo "$MINOR_MAP" | sed 's/^[^:]*://')
+        # remove versions not in keep list and not currently running or newly installed
+        for version in $ALL_VERSIONS; do
+            SHOULD_KEEP=false
+            # always keep the newly installed version
+            if [ "$version" = "$CLI_VERSION" ]; then
+                SHOULD_KEEP=true
+            fi
+            # check if it's in the keep list (latest patch for its minor)
+            if echo "$KEEP_VERSIONS" | grep -qx "$version"; then
+                SHOULD_KEEP=true
+            fi
+            # check if it's the currently running version
+            if [ -n "$RUNNING_VERSION" ] && [ "$version" = "$RUNNING_VERSION" ]; then
+                SHOULD_KEEP=true
+                log "Preserving running version: $version"
+            fi
+            # remove if not keeping
+            if [ "$SHOULD_KEEP" = false ]; then
+                log "Removing old version: $version"
+                rm -rf "$version"
+            fi
         done
         cd "$DIR" || return
     fi
