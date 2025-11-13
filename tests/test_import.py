@@ -886,7 +886,7 @@ def blob_api(api):
     def imp_patch():
         if api.request.method != "PATCH":
             return imp
-        imp["status"] = api.request.json.get("status", imp["status_reason"])
+        imp["status"] = api.request.json.get("status", imp["status"])
         imp["status_reason"] = api.request.json.get(
             "status_reason", imp["status_reason"]
         )
@@ -900,6 +900,7 @@ def blob_api(api):
 
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
     api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
+    api.add_callback(f"/xfer/imports/{I_ID}", imp_patch, methods=["PATCH"])
     api.add_response(f"/xfer/imports/{I_ID}/progress2", import_prog)
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
     api.add_response("/xfer/blob-sessions", blob_session, method="POST")
