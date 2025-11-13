@@ -258,9 +258,8 @@ function create_bin {
 @echo off
 setlocal
 set "DIR=%~dp0"
-if exist "%DIR%run" >nul 2>&1 (
-    rmdir /s /q "%DIR%run" >nul 2>&1
-)
+if exist "%DIR%run" rmdir /s /q "%DIR%run" >nul 2>&1
+for /f "delims=" %%i in ('powershell -nop -c "(Get-Item '%DIR%active').Target | Split-Path -Leaf" 2^>nul') do set "FW_CLI_RUNNING_VERSION=%%i"
 set "FW_CLI_INSTALL_DIR=%DIR%"
 "%FW_CLI_INSTALL_DIR%active\python.exe" -Im fw_cli.main %*
 '@
@@ -297,7 +296,7 @@ function checksum {
     $checksum = ((Get-Content "$DIST_DIR\$file") -Split "  ")[0]
     $origFile = ((Get-Content "$DIST_DIR\$file") -Split "  ")[1]
     try {
-        $calculatedChecksum = (Get-FileHash "$DIST_DIR\$origFile" -Algorithm SHA256).Hash.ToLower()
+        $calculatedChecksum = (Get-FileHash "$DIST_DIR\$origFile" -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash.ToLower()
         if ($checksum -eq $calculatedChecksum) {
             return $true
         }

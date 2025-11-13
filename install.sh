@@ -185,9 +185,8 @@ create_bin() {
 #!/bin/sh
 test -z "\${TRACE:-}" || set -x
 DIR=\$(cd "\$(dirname "\$0")" && pwd)
-if [ -d "\$DIR/run" ]; then
-    rm -rf "\$DIR/run"
-fi
+test ! -d "\$DIR/run" || rm -rf "\$DIR/run"
+test ! -L "\$DIR/active" || export FW_CLI_RUNNING_VERSION=\$(basename "\$(readlink "\$DIR/active")")
 export FW_CLI_PYTHON_BIN=${FW_CLI_PYTHON_BIN:-}
 export FW_CLI_INSTALL_DIR="\$DIR"
 exec "$PYTHON_BIN" -Im fw_cli.main "\$@"
