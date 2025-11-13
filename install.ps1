@@ -13,10 +13,10 @@ $DIR = $env:FW_CLI_INSTALL_DIR
 if (-not $DIR) {
     $DIR = "$HOME\.fw"
 }
+$DIR = $DIR.TrimEnd('\', '/')
 $DIST_DIR = "$DIR\dist"
 $INST_DIR = "$DIR\inst"
 $VERSION_DIR = "$DIR\versions"
-
 $ErrorActionPreference = "Stop"
 $ProgressPreference = 'SilentlyContinue'
 
