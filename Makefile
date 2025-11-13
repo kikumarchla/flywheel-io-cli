@@ -73,7 +73,8 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
 	for FILE in `find . -type f -name '*.tar.gz' | sed -E 's|^./||' | sort`; do \
 		$$SHA_CMD $$FILE >$$FILE.sha256; \
-	done
+	done; \
+	echo "$(CLI_FULLVER)" > VERSION;
 
 clean:  ## Delete all files generated via make
 	rm -rf $(BUILD_DIR) $(CACHE_DIR) dist install
@@ -122,7 +123,7 @@ $(CLI_ARCHIVE): $(WHEEL)
 
 $(CLI_INSTALLER): $(WHEEL)
 	cp $(INSTALL_SCRIPT) dist && cd dist; \
-	sed -Ei "1,/CLI_VERSION=.*/s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_FULLVER)\"/" $(INSTALL_SCRIPT)
+	sed -Ei "1,/CLI_VERSION=.*/s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT)
 
 $(WHEEL_ARCHIVE): $(WHEEL)
 	cp requirements.txt dist

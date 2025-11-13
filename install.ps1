@@ -81,6 +81,25 @@ function main {
         }
     }
 
+    # store the original CLI_VERSION for downloading
+    $DOWNLOAD_VERSION = $CLI_VERSION
+    # if CLI_VERSION is not semver format, fetch the full version
+    if (-not (is_semver $CLI_VERSION)) {
+        $VERSION_URL = "$DIST/$CLI_VERSION/VERSION"
+        log "Fetching full version from $VERSION_URL"
+        try {
+            $FULL_VERSION = (Invoke-WebRequest -Uri $VERSION_URL -UseBasicParsing).Content.Trim()
+            if ($FULL_VERSION) {
+                log "Resolved $CLI_VERSION to version $FULL_VERSION"
+                $CLI_VERSION = $FULL_VERSION
+            } else {
+                wrn "Failed to fetch version from $VERSION_URL, using $CLI_VERSION"
+            }
+        } catch {
+            wrn "Failed to fetch version from $VERSION_URL, using $CLI_VERSION"
+        }
+    }
+
     Push-Location
     try {
         log "Installing Flywheel CLI $CLI_VERSION for Windows to $DIR..."
@@ -111,7 +130,7 @@ function main {
         New-Item -Path $DIST_DIR -ItemType Directory -Force | Out-Null
         New-Item -Path $INST_DIR -ItemType Directory -Force | Out-Null
         Set-Location -Path $DIR
-        download "fw-cli-$CLI_VERSION-windows-x86_64.tar.gz"
+        download "fw-cli-$DOWNLOAD_VERSION-windows-x86_64.tar.gz"
         $version = Get-Content -Path "$INST_DIR/PYTHON_VERSION"
         log "Found python version $version"
         download "python-$version-windows-x86_64.tar.gz"
@@ -245,6 +264,11 @@ if exist "%DIR%run" >nul 2>&1 (
 set "FW_CLI_INSTALL_DIR=%DIR%"
 "%FW_CLI_INSTALL_DIR%active\python.exe" -Im fw_cli.main %*
 '@
+}
+
+function is_semver {
+    param([string]$version)
+    return $version -match '^\d+\.\d+\.\d+'
 }
 
 function log {

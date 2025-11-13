@@ -53,6 +53,23 @@ main() {
             exec sh -c "$($FETCH_CMD "$INSTALL_SCRIPT_URL")"
         fi
     fi
+
+    # store the original CLI_VERSION for downloading
+    DOWNLOAD_VERSION=$CLI_VERSION
+    # if CLI_VERSION is not semver format, fetch the full version
+    if ! is_semver "$CLI_VERSION"; then
+        FETCH_CMD=${HTTP_BIN}_fetch
+        VERSION_URL="$DIST/$CLI_VERSION/VERSION"
+        log "Fetching full version from $VERSION_URL"
+        FULL_VERSION=$($FETCH_CMD "$VERSION_URL" 2>/dev/null | tr -d '[:space:]')
+        if [ -n "$FULL_VERSION" ]; then
+            log "Resolved $CLI_VERSION to version $FULL_VERSION"
+            CLI_VERSION=$FULL_VERSION
+        else
+            wrn "Failed to fetch version from $VERSION_URL, using $CLI_VERSION"
+        fi
+    fi
+
     log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
     trap cleanup HUP INT EXIT TERM
     mkdir -p "$VERSION_DIR"
@@ -70,14 +87,14 @@ main() {
     mkdir -p "$DIST_DIR" "$INST_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
     if [ -n "$PYTHON_BIN" ]; then
-        download "fw-cli-$CLI_VERSION-wheel.tar.gz"
+        download "fw-cli-$DOWNLOAD_VERSION-wheel.tar.gz"
         test -d "$DIR/venv" || "$PYTHON_BIN" -m venv "$DIR/venv"
         PYTHON_BIN=$DIR/venv/bin/python
         "$PYTHON_BIN" -m pip install -qU pip setuptools wheel
         "$PYTHON_BIN" -m pip install -qr"$INST_DIR/requirements.txt"
         "$PYTHON_BIN" -m pip install -q "$INST_DIR"/fw_cli*.whl
     else
-        download "fw-cli-$CLI_VERSION-$PLATFORM.tar.gz"
+        download "fw-cli-$DOWNLOAD_VERSION-$PLATFORM.tar.gz"
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
         download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
     fi
@@ -215,6 +232,7 @@ log() { printf >&2 "$INFO %b\n" "$*"; }
 wrn() { printf >&2 "$WARNING %b\n" "$*"; }
 err() { printf >&2 "$ERROR %b\n" "$*"; }
 die() { err "$@"; exit 1; }
+is_semver() { echo "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+'; }
 checksum() {
     set -- "$($SHASUM_BIN --help 2>&1 | grep -o -- --status || printf %s -s)" "$@"
     test "$SHASUM_BIN" = "shasum" && set -- -a256 "$@"
