@@ -259,13 +259,15 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
     rprint("File status would be success")
 
 
-def deid(
+def deid(  # noqa: PLR0912
     src: str,
     project: str | None = None,
     deid_profile_path: str | None = None,
     output: str | None = None,
 ) -> None:
     """De-identify a DICOM file."""
+    if project and deid_profile_path:  # pragma: no cover
+        raise Error("Only one of project or deid profile can be specified")
     src_path = Path(src)
     if not src_path.is_file():
         raise Error(f"The {src_path} file does not exist")

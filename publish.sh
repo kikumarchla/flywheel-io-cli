@@ -36,6 +36,9 @@ main() {
         log "Uploading $FLYWHEEL_DIST_URL/$ref/install.ps1"
         gs cp install.ps1 "$FLYWHEEL_DIST/$ref/install.ps1"
         gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/install.ps1"
+        log "Uploading $FLYWHEEL_DIST_URL/$ref/VERSION"
+        gs cp VERSION "$FLYWHEEL_DIST/$ref/VERSION"
+        gs acl ch -u AllUsers:R "$FLYWHEEL_DIST/$ref/VERSION"
     done
 }
 

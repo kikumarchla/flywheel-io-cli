@@ -16,17 +16,20 @@ ifdef CI_COMMIT_TAG
 CLI_FULLVER := $(CI_COMMIT_TAG)
 CLI_VERSION := $(CI_COMMIT_TAG)
 else
-VERSION     := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/')
-BRANCH      := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
-COMMIT      := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
-CLI_FULLVER := $(VERSION)+$(BRANCH).$(COMMIT)
-CLI_VERSION := $(subst main,latest,$(BRANCH))
+VERSION            := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)"/\1/' | awk -F. '{print $$1"."$$2+1".0"}')
+BRANCH             := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
+COMMIT             := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
+KEY_COMMIT         := $(BRANCH).$(COMMIT)
+PRE_RELEASE        := $(shell echo "$${CI_PIPELINE_ID:-$$(date -u +%s)}+$(KEY_COMMIT)")
+PRE_RELEASE_PREFIX := $(shell test "$${CI_COMMIT_BRANCH}" = "$${CI_DEFAULT_BRANCH}" && echo beta || echo alpha)
+CLI_FULLVER        := $(VERSION)-$(PRE_RELEASE_PREFIX).$(PRE_RELEASE)
+CLI_VERSION        := $(subst main,latest,$(BRANCH))
 endif
 INSTALL_SCRIPT   := install.sh
 CLI_BUILD_DIR    := $(BUILD_DIR)/cli-$(PLATFORM)
 CLI_BUILD_SUBDIR := $(CLI_BUILD_DIR)/lib/python$(PYTHON_MINOR)/site-packages
 CLI_ARCHIVE      := dist/fw-cli-$(CLI_VERSION)-$(PLATFORM).tar.gz
-WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | tr - . | sed -E 's/0+/0/g')
+WHEEL_VER        := $(shell echo $(CLI_FULLVER) | tr '[:upper:]' '[:lower:]' | sed -E 's/-alpha\.?/a/; s/-beta\.?/b/; s/-rc\.?/rc/' | tr - .)
 WHEEL_NAME       := fw_cli-$(WHEEL_VER)-py3-none-any.whl
 WHEEL            := dist/$(WHEEL_NAME)
 WHEEL_ARCHIVE    := dist/fw-cli-$(CLI_VERSION)-wheel.tar.gz
@@ -70,7 +73,8 @@ dist: $(PLATFORM)  ## Create dist/ folder for PLATFORM
 	SHA_CMD=`which shasum &>/dev/null && echo "shasum -a256" || echo sha256sum`; \
 	for FILE in `find . -type f -name '*.tar.gz' | sed -E 's|^./||' | sort`; do \
 		$$SHA_CMD $$FILE >$$FILE.sha256; \
-	done
+	done; \
+	echo "$(CLI_FULLVER)" > VERSION;
 
 clean:  ## Delete all files generated via make
 	rm -rf $(BUILD_DIR) $(CACHE_DIR) dist install
@@ -119,7 +123,7 @@ $(CLI_ARCHIVE): $(WHEEL)
 
 $(CLI_INSTALLER): $(WHEEL)
 	cp $(INSTALL_SCRIPT) dist && cd dist; \
-	sed -Ei "s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT)
+	sed -Ei "1,/CLI_VERSION=.*/s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_VERSION)\"/" $(INSTALL_SCRIPT)
 
 $(WHEEL_ARCHIVE): $(WHEEL)
 	cp requirements.txt dist
