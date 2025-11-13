@@ -1218,7 +1218,6 @@ class LocalFileUploader(Thread):
                     status_reason = relevant_errors[0] if relevant_errors else msg
                 else:
                     status_reason = str(exc)
-                print(type(status_reason))
                 get_state().fw.patch(
                     f"/xfer/imports/{self.imp.get('_id')}",
                     json={"status": "failed", "status_reason": status_reason},
