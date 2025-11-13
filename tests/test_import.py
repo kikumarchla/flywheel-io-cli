@@ -1049,6 +1049,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
         blob_api.cb_finish_blob,
         methods=["POST"],
     )
+    blob_api.blob_session["origin"]["id"] = "user@flywheel.io"
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert len(uploaded_blobs) == 2
