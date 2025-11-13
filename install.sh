@@ -55,8 +55,19 @@ main() {
     fi
     log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
     trap cleanup HUP INT EXIT TERM
+    mkdir -p "$VERSION_DIR"
+    # check if version already exists
+    if [ -d "$VERSION_DIR/$CLI_VERSION" ]; then
+        log "Version $CLI_VERSION already installed, setting as active"
+        rm -f "$DIR/active"
+        ln -s "versions/$CLI_VERSION" "$DIR/active"
+        create_bin
+        test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
+        log "Installation complete"
+        exit 0
+    fi
     rm -rf "$INST_DIR"
-    mkdir -p "$DIST_DIR" "$INST_DIR" "$VERSION_DIR"
+    mkdir -p "$DIST_DIR" "$INST_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
     if [ -n "$PYTHON_BIN" ]; then
         download "fw-cli-$CLI_VERSION-wheel.tar.gz"
@@ -70,7 +81,6 @@ main() {
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
         download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
     fi
-    extract_version
     set_version
     create_bin
     test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
@@ -101,26 +111,9 @@ download() {(
     tar xzf "$DIST_DIR/$ARCHIVE" -C "$INST_DIR"
 )}
 
-extract_version() {
-    # extract actual version from fw_cli dist-info directory
-    DIST_INFO=$(find "$INST_DIR" -type d -name "fw_cli-*.dist-info" | head -n 1)
-    if [ -n "$DIST_INFO" ]; then
-        ACTUAL_VERSION=$(basename "$DIST_INFO" | sed 's/fw_cli-\(.*\)\.dist-info/\1/')
-        if [ -n "$ACTUAL_VERSION" ]; then
-            log "Extracted version: $ACTUAL_VERSION"
-            CLI_VERSION=$ACTUAL_VERSION
-        else
-            wrn "Could not parse version from dist-info directory name"
-        fi
-    else
-        wrn "Could not find fw_cli dist-info directory, using version: $CLI_VERSION"
-    fi
-}
-
 set_version() {
     RUN_DIR=$VERSION_DIR/$CLI_VERSION
-    # move inst to version-specific directory
-    rm -rf "$RUN_DIR"
+    # move inst to version-specific directory (version doesn't exist yet)
     mv "$INST_DIR" "$RUN_DIR"
     # update symbolic link to point to new version
     rm -f "$DIR/active"
