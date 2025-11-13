@@ -81,8 +81,27 @@ function main {
         }
     }
 
+    Push-Location
     try {
         log "Installing Flywheel CLI $CLI_VERSION for Windows to $DIR..."
+
+        New-Item -Path $VERSION_DIR -ItemType Directory -Force | Out-Null
+
+        # check if version already exists
+        if (Test-Path "$VERSION_DIR\$CLI_VERSION") {
+            log "Version $CLI_VERSION already installed, setting as active"
+            # update directory junction to point to existing version
+            $ACTIVE_JUNCTION = "$DIR\active"
+            if (Test-Path $ACTIVE_JUNCTION) {
+                # Remove junction (must use cmd /c rmdir for junctions)
+                cmd /c "rmdir `"$ACTIVE_JUNCTION`"" 2>$null
+            }
+            New-Item -ItemType Junction -Path $ACTIVE_JUNCTION -Target "$VERSION_DIR\$CLI_VERSION" | Out-Null
+            create_bin
+            update_path
+            log "Installation complete"
+            return
+        }
 
         if (Test-Path $INST_DIR) {
             log "Attempting to remove $INST_DIR"
@@ -91,28 +110,22 @@ function main {
 
         New-Item -Path $DIST_DIR -ItemType Directory -Force | Out-Null
         New-Item -Path $INST_DIR -ItemType Directory -Force | Out-Null
-        New-Item -Path $VERSION_DIR -ItemType Directory -Force | Out-Null
         Set-Location -Path $DIR
         download "fw-cli-$CLI_VERSION-windows-x86_64.tar.gz"
         $version = Get-Content -Path "$INST_DIR/PYTHON_VERSION"
         log "Found python version $version"
         download "python-$version-windows-x86_64.tar.gz"
-
-        $ACTUAL_VERSION = extract_version
-        set_version $ACTUAL_VERSION
+        set_version
         create_bin
-
+        update_path
         Remove-Item -Recurse -Force $DIST_DIR
-
-        $paths=$env:Path -split ';'
-        $paths += "$DIR"
-        $sysPath=$paths -join ';'
-        [System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
         log "Installation complete"
     } catch {
         err "Installation Failed: $_"
 
         # Remove-Item -Recurse -Force $INST_DIR
+    } finally {
+        Pop-Location
     }
 }
 
@@ -131,44 +144,10 @@ function download {
     tar -xzf "$DIST_DIR\$arc" -C "$INST_DIR"
 }
 
-function extract_version {
-    # extract actual version from fw_cli dist-info directory
-    $DIST_INFO = Get-ChildItem -Path "$INST_DIR/Lib/site-packages/" -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like "fw_cli-*.dist-info" } |
-        Select-Object -First 1
-    if ($DIST_INFO) {
-        if ($DIST_INFO.Name -match 'fw_cli-(.+)\.dist-info') {
-            $ACTUAL_VERSION = $matches[1]
-            log "Extracted version: $ACTUAL_VERSION"
-            return $ACTUAL_VERSION
-        } else {
-            wrn "Could not parse version from dist-info directory name: $($DIST_INFO.Name)"
-        }
-    } else {
-        wrn "Could not find fw_cli dist-info directory, using version: $CLI_VERSION"
-    }
-    return $CLI_VERSION
-}
-
 function set_version {
-    param([string]$version)
+    $RUN_DIR = "$VERSION_DIR\$CLI_VERSION"
 
-    # extract minor version (e.g., "1.2.3" -> "1.2")
-    if ($version -match '^(\d+\.\d+)') {
-        $MINOR_VERSION = $matches[1]
-    } else {
-        wrn "Could not extract minor version from $version, using full version"
-        $MINOR_VERSION = $version
-    }
-
-    $RUN_DIR = "$VERSION_DIR\$MINOR_VERSION"
-
-    # move inst to version-specific directory
-    if (Test-Path $RUN_DIR) {
-        log "Removing existing version directory: $RUN_DIR"
-        Remove-Item -Recurse -Force $RUN_DIR
-    }
-
+    # move inst to version-specific directory (version doesn't exist yet)
     log "Moving installation to $RUN_DIR"
     Move-Item -Path "$INST_DIR" -Destination "$RUN_DIR"
 
@@ -180,19 +159,70 @@ function set_version {
         cmd /c "rmdir `"$ACTIVE_JUNCTION`"" 2>$null
     }
 
-    log "Creating junction: active -> versions\$MINOR_VERSION"
+    log "Creating junction: active -> versions\$CLI_VERSION"
     New-Item -ItemType Junction -Path $ACTIVE_JUNCTION -Target $RUN_DIR | Out-Null
 
-    # keep only the 10 most recent minor versions
+    # cleanup old versions, keeping last patch version for each minor version
+    # and excluding the currently running version and newly installed version
     if (Test-Path $VERSION_DIR) {
-        $versions = Get-ChildItem -Path $VERSION_DIR -Directory |
-            Sort-Object Name -Descending |
-            Select-Object -Skip 10
+        Push-Location $VERSION_DIR
 
-        foreach ($old_version in $versions) {
-            log "Removing old version: $($old_version.Name)"
-            Remove-Item -Recurse -Force $old_version.FullName
+        $RUNNING_VERSION = $env:FW_CLI_RUNNING_VERSION
+
+        # get all version directories
+        $ALL_VERSIONS = Get-ChildItem -Directory |
+            Where-Object { $_.Name -match '^\d+' } |
+            Sort-Object { [Version]($_.Name -replace '-.*$', '') } -Descending |
+            Select-Object -ExpandProperty Name
+
+        # track minor versions and their latest patch
+        $MINOR_MAP = @{}
+        foreach ($version in $ALL_VERSIONS) {
+            # extract minor version (e.g., "1.2.3" -> "1.2")
+            if ($version -match '^(\d+\.\d+)') {
+                $minor = $matches[1]
+                # check if we've already seen this minor version
+                if (-not $MINOR_MAP.ContainsKey($minor)) {
+                    # first occurrence is the latest patch for this minor
+                    $MINOR_MAP[$minor] = $version
+                }
+            }
         }
+
+        # determine which versions to keep
+        $KEEP_VERSIONS = $MINOR_MAP.Values
+
+        # remove versions not in keep list and not currently running or newly installed
+        foreach ($version in $ALL_VERSIONS) {
+            # always keep the newly installed version
+            if ($version -eq $CLI_VERSION) {
+                continue
+            }
+            # check if it's in the keep list (latest patch for its minor)
+            if ($KEEP_VERSIONS -contains $version) {
+                continue
+            }
+            # check if it's the currently running version
+            if ($RUNNING_VERSION -and $version -eq $RUNNING_VERSION) {
+                log "Preserving running version: $version"
+                continue
+            }
+            # remove old version
+            log "Removing old version: $version"
+            Remove-Item -Recurse -Force "$VERSION_DIR\$version"
+        }
+
+        Pop-Location
+    }
+}
+
+function update_path {
+    $paths=$env:Path -split ';'
+    if ($paths -notcontains $DIR) {
+        $paths += "$DIR"
+        $sysPath=$paths -join ';'
+        [System.Environment]::SetEnvironmentVariable("Path", "$sysPath", "User")
+        log "Start a new shell to use '$CMD'"
     }
 }
 
