@@ -122,7 +122,7 @@ $(CLI_ARCHIVE): $(WHEEL)
 
 $(CLI_INSTALLER): $(WHEEL)
 	cp $(INSTALL_SCRIPT) dist && cd dist; \
-	sed -Ei "0,/CLI_VERSION=.*/s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_FULLVER)\"/" $(INSTALL_SCRIPT)
+	sed -Ei "1,/CLI_VERSION=.*/s/CLI_VERSION=.*/CLI_VERSION=\"$(CLI_FULLVER)\"/" $(INSTALL_SCRIPT)
 
 $(WHEEL_ARCHIVE): $(WHEEL)
 	cp requirements.txt dist
