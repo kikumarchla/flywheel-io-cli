@@ -150,8 +150,7 @@ set_version() {
             # check if we've already seen this minor version
             if ! echo "$MINOR_MAP" | grep -q "^$minor:"; then
                 # first occurrence is the latest patch for this minor
-                MINOR_MAP="$MINOR_MAP$minor:$version
-"
+                MINOR_MAP="$MINOR_MAP$minor:$version"
             fi
         done
         # determine which versions to keep
