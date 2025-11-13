@@ -955,17 +955,14 @@ def test_import_run_local(cli, blob_api, tmp_path):
     # run with unrecoverable failure
     blob_api.import_prog["totals"].update(PROG_0["totals"])
     blob_api.import_prog["status"] = "failed"
-    blob_api.import_prog["status_reason"] = "500 INTERNAL SERVER ERROR"
+    blob_api.import_prog["status_reason"] = "PermissionError: /foobar"
     blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
     blob_api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
-    blob_api.add_callback(
-        f"/xfer/imports/{I_ID}", blob_api.imp_patch, methods=["PATCH"]
-    )
     cmd = f"import run -p{P_ID} -s{src_dir}"
     result = cli.run(cmd)
     assert result.exit_code == 1
     assert f"Import {I_ID} marked as failed" in result.stderr
-    assert "500 INTERNAL SERVER ERROR" in result.stderr
+    assert "PermissionError: /foobar" in result.stderr
     expected = (
         r".*Exception while uploading files for local import:\n"
         f"To resume the upload:\n> fw-beta import run --resume-local {I_ID}\n"
@@ -1070,7 +1067,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
 
 def test_import_run_local_resume_perm_errors(cli, blob_api):
     blob_api.imp["status"] = "running"
-    blob_api.blob_session["local_path"] = "/src_dir"
+    blob_api.blob_session["local_path"] = "src_dir"
     blob_api.blob_session["origin"]["id"] = "user2@flywheel.io"
     cmd = f"import run --resume-local {I_ID}"
     result = cli.run(cmd)
