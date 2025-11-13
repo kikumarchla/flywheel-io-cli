@@ -88,7 +88,7 @@ function main {
         $VERSION_URL = "$DIST/$CLI_VERSION/VERSION"
         log "Fetching full version from $VERSION_URL"
         try {
-            $FULL_VERSION = (Invoke-WebRequest -Uri $VERSION_URL -UseBasicParsing).Content.Trim()
+            $FULL_VERSION = (Invoke-RestMethod -Uri $VERSION_URL).Trim()
             if ($FULL_VERSION) {
                 log "Resolved $CLI_VERSION to version $FULL_VERSION"
                 $CLI_VERSION = $FULL_VERSION
