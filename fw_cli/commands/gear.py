@@ -202,7 +202,7 @@ def cmd_gear_install(args):
 
     gear_install(
         name=args.name,
-        version=args.version,
+        version=args.gear_version,
         category=args.category,
         yes=args.yes,
     )
@@ -251,6 +251,30 @@ def cmd_gear_run(args):
         prepare=args.prepare,
         prepare_dir=args.prepare_dir,
         pass_thru=args.pass_thru or [],
+    )
+
+
+def cmd_gear_update(args):
+    """Update gears from the gear exchange.
+
+    Specify a gear name to update a single gear, or use --all to update all installed gears.
+
+    Examples:
+    fw-beta gear update --all
+        Update all installed gears to their latest versions.
+
+    fw-beta gear update my-gear
+        Update a specific gear to its latest version.
+
+    fw-beta gear update my-gear --yes
+        Update a specific gear without confirmation.
+    """
+    from ..gear.update import gear_update
+
+    gear_update(
+        gear_name=args.gear_name,
+        all_gears=args.all,
+        yes=args.yes,
     )
 
 
@@ -369,12 +393,10 @@ gear_command.add(
             "metavar": "DIR",
             "help": "Directory to mount (optional, default=$PWD)",
         },
-        *bool_flag(
-            "update_env",
-            dest="update_env",
+        bool_flag(
+            "update-env",
             default=True,
-            help_on="Update environment in manifest from built image",
-            help_off="Don't update environment in manifest",
+            help="Update environment in manifest from built image",
         ),
         {
             "names": ["-i", "--env-ignore"],
@@ -574,7 +596,7 @@ gear_command.add(
             "help": "The name of the gear to install",
         },
         {
-            "names": ["-v", "--version"],
+            "names": ["-v", "--gear-version"],
             "default": "latest",
             "metavar": "VERSION",
             "help": "Version of the gear to install. Latest version pulled if unspecified",
@@ -666,6 +688,32 @@ gear_command.add(
             "nargs": "*",
             "metavar": "ARGS",
             "help": "Additional arguments to pass to docker/podman run",
+        },
+    ],
+)
+
+gear_command.add(
+    "update",
+    func=cmd_gear_update,
+    arguments=[
+        {
+            "names": ["gear_name"],
+            "nargs": "?",
+            "default": None,
+            "metavar": "GEAR",
+            "help": "Name of the gear to update (optional if --all is specified)",
+        },
+        {
+            "names": ["--all"],
+            "action": "store_true",
+            "default": False,
+            "help": "Update all installed gears to their latest versions",
+        },
+        {
+            "names": ["--yes"],
+            "action": "store_true",
+            "default": False,
+            "help": "Skip confirmation for gear updates",
         },
     ],
 )

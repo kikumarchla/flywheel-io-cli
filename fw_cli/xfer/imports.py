@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import re
+import sys
 import time
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -21,6 +22,7 @@ import aiofiles
 import yaml
 from fw_client import ClientError, Conflict, NotFound
 from fw_file.dicom import DICOM
+from fw_file_rs.dcm import Context as DcmContext
 from fw_meta.imports import ImportLevel, ImportRule
 from fw_storage import create_storage_client
 from fw_storage.config import ConfigOverride as StorageConfigOverride
@@ -257,6 +259,68 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
     rprint("File status would be success")
 
 
+def deid(  # noqa: PLR0912
+    src: str,
+    project: str | None = None,
+    deid_profile_path: str | None = None,
+    output: str | None = None,
+) -> None:
+    """De-identify a DICOM file."""
+    if project and deid_profile_path:  # pragma: no cover
+        raise Error("Only one of project or deid profile can be specified")
+    src_path = Path(src)
+    if not src_path.is_file():
+        raise Error(f"The {src_path} file does not exist")
+
+    if deid_profile_path:
+        profile = Path(deid_profile_path).read_text()
+    elif project:
+        project_id = utils.lookup_project_id(project)
+        url = f"/api/projects/{project_id}/settings/deid_profile"
+        response = get_state().fw.get(url, raw=True)
+        if response.status_code != 200:
+            raise Error("The project does not have a de-identification profile")
+        profile = response.text
+    else:
+        raise Error("Project or deid profile is required")
+
+    ctx = DcmContext().deid_profile(profile)
+    header_bytes = ctx.read_until_pixels(src_path.as_posix())
+    pixels_start = len(header_bytes)
+    header_bytes = ctx.deid_header(header_bytes)
+
+    # write to stdout if output is "-"
+    if output == "-":
+        sys.stdout.buffer.write(header_bytes)
+        with open(src_path, "rb") as orig_file:
+            orig_file.seek(pixels_start)
+            while chunk := orig_file.read(8192):
+                sys.stdout.buffer.write(chunk)
+        return
+
+    # determine output path
+    if output is None:
+        dst_path = Path.cwd() / f"{src_path.stem}_deid{src_path.suffix}"
+    else:
+        dst_path = Path(output)
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # write to temporary file first, then rename
+    temp_path = dst_path.parent / f"{dst_path.name}.tmp"
+    try:
+        with open(temp_path, "wb") as temp_file, open(src_path, "rb") as orig_file:
+            temp_file.write(header_bytes)
+            orig_file.seek(pixels_start)
+            while chunk := orig_file.read(8192):
+                temp_file.write(chunk)
+        temp_path.replace(dst_path)
+        rprint(f"File written to {dst_path}")
+    except Exception:  # pragma: no cover
+        if temp_path.exists():
+            temp_path.unlink()
+        raise
+
+
 def print_rule(rule: ImportRule) -> None:
     """Print import rule formatted to stdout."""
     rprint(f"- level: {rule.level}")
@@ -310,7 +374,7 @@ def run(  # noqa: PLR0913
     uid_scope: str | None = None,
     malware_scan: bool | None = None,
     tree: bool = False,
-    wait: bool = None,
+    wait: bool | None = None,
     output: str = "text",
 ) -> None:
     """Import data from a storage to a project via the connector service."""
@@ -359,6 +423,7 @@ def run(  # noqa: PLR0913
         storage_override=storage_override,
         uid_scope=uid_scope,
         malware_scan=malware_scan,
+        deid=not blob_session,
     )
     try:
         imp = get_state().fw.post("/xfer/imports", json=payload)
@@ -659,6 +724,7 @@ class ImportCreate(BaseModel):
     storage_override: StorageConfigOverride | None = StorageOverride(None)
     uid_scope: UIDScope | None = None
     malware_scan: bool | None = None
+    deid: bool | None = None
 
 
 # HELPERS
@@ -1130,6 +1196,7 @@ class LocalFileUploader(Thread):
         self.totals = UploadTotals(timestamp=get_datetime())
         self.exception = None
         self.loop = asyncio.new_event_loop()
+        self.dcm_ctx = None
 
     def run(self) -> None:
         """Run the uploader."""
@@ -1149,6 +1216,27 @@ class LocalFileUploader(Thread):
 
     async def _run(self):
         """Run the uploader main loop."""
+        fw = get_state().fw
+        url = f"/api/projects/{self.imp.refs.project}/settings/deid_profile"
+        response = await fw.aget(url, raw=True)
+        if response.status_code == 200:
+            self.dcm_ctx = DcmContext().deid_profile(response.text)
+            rprint(
+                "The selected project has a valid "
+                "de-identification profile configured; "
+                "de-identification will occur.",
+                file=sys.stderr,
+            )
+        elif response.status_code == 404:  # pragma: no cover
+            # TODO consider interactive confirmation
+            rprint(
+                "The selected project has no "
+                "de-identification profile configured; "
+                "data will be uploaded as is.",
+                file=sys.stderr,
+            )
+        else:  # pragma: no cover
+            response.raise_for_status()
         async with asyncio.TaskGroup() as tg:
             tg.create_task(self._iter_files())
             tg.create_task(self._upload_files())
@@ -1218,9 +1306,17 @@ class LocalFileUploader(Thread):
         chunk_semaphore = asyncio.Semaphore(state.CONCURRENT_CHUNK_UPLOADS())
         chunk_tasks = []
         chunk_index, parts = 0, None
-
+        deid_header, pixel_start = None, 0
+        if self.dcm_ctx:
+            deid_header, pixel_start = self.deid_dcm(file_path)
         async with aiofiles.open(file_path, "rb") as f:
+            if deid_header:
+                await f.seek(pixel_start)
             if is_multipart:  # pragma: no cover
+                if deid_header:
+                    coro = self._upload_chunk(blob._id, deid_header, chunk_index + 1)
+                    chunk_tasks.append(asyncio.create_task(coro))
+                    chunk_index += 1
                 while data := await f.read(TEN_MB):
                     await chunk_semaphore.acquire()
                     coro = self._upload_chunk(blob._id, data, chunk_index + 1)
@@ -1231,7 +1327,10 @@ class LocalFileUploader(Thread):
                     await asyncio.gather(*[t for t in chunk_tasks if t.done()])
                 parts = await asyncio.gather(*chunk_tasks)
             else:
-                await self._upload_chunk(blob._id, await f.read(), None)
+                data = await f.read()
+                if deid_header:
+                    data = deid_header + data
+                await self._upload_chunk(blob._id, data, None)
 
         try:
             payload = {"parts": parts} if parts else None
@@ -1239,6 +1338,20 @@ class LocalFileUploader(Thread):
         except Conflict:  # pragma: no cover
             pass  # should only happen when retrying and it is ok
         self.totals.inc(completed_files=1)
+
+    def deid_dcm(self, file_path: str) -> tuple[bytes, int]:
+        """Deidentify DICOM data."""
+        # TODO revisit error handling
+        assert self.dcm_ctx, "DICOM deidentification context not initialized"
+        try:
+            header = self.dcm_ctx.read_until_pixels(str(file_path))
+        except ValueError:
+            # DICOM like file name
+            if DcmContext.is_dcm_filename(Path(file_path).name):
+                raise
+            # not DICOM, we can proceed
+            return b"", 0
+        return self.dcm_ctx.deid_header(header), len(header)
 
     async def _upload_chunk(
         self, blob_id: str, data: bytes, part: int | None = None
@@ -1274,10 +1387,13 @@ class LocalFileUploader(Thread):
         )
         cols.append(pbar)
         # show percentage
-        cf = self.totals.completed_bytes
-        tf = self.totals.total_bytes
-        percentage = f"{math.ceil(cf / tf * 100) if cf and tf else 0}%"
-        cols.append(f"{percentage:>4}")
+        cb = self.totals.completed_bytes
+        tb = self.totals.total_bytes
+        if not self.scanning:
+            percentage = f"{math.ceil(cb / tb * 100) if cb and tb else 0}%"
+            cols.append(f"{percentage:>4}")
+        else:  # pragma: no cover
+            cols.append(f"{'':>4}")
         # show speed if available
         current_speed = self.totals.current_speed
         if self.running and current_speed:  # pragma: no cover

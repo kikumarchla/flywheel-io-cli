@@ -7,9 +7,11 @@ import shutil
 import sys
 from typing import Any, Callable, final
 
+import rich
 from rich import print as rprint
 
 from . import __version__
+from .exceptions import Exit
 from .styles import bold, cyan, to_ansi, underline
 
 SubParser = argparse._SubParsersAction
@@ -115,6 +117,7 @@ class CLI(FWArgumentParser):
 
     def __init__(self, *args, **kwargs):
         """Initialize the CLI application."""
+        # Extract parents to use for subcommands
         kwargs.setdefault("formatter_class", FWHelpFormatter)
         kwargs.setdefault("add_help", False)
         super().__init__(*args, **kwargs)
@@ -146,6 +149,7 @@ def add_command(subparsers, command: Command):
         for arg in command.arguments:
             add_argument(parser, arg)
 
+    # DOCS_ARG and HELP_ARG are now inherited from parent parser
     add_argument(parser, DOCS_ARG)
     add_argument(parser, HELP_ARG)
 
@@ -254,19 +258,23 @@ class FWHelpFormatter(argparse.HelpFormatter):
 
     def _format_option(self, action):
         """Format a single option with its help text."""
-        if action.help == argparse.SUPPRESS:
+        if action.help == argparse.SUPPRESS:  # pragma: no cover
             return []
 
-        opt_parts = []
-        for opt in action.option_strings:
-            if action.metavar:
-                opt_parts.append(f"{opt} {action.metavar}")
-            elif action.nargs != 0 and action.dest != "help":  # pragma: no cover
-                opt_parts.append(f"{opt} {action.dest.upper()}")
-            else:
-                opt_parts.append(opt)
+        if isinstance(action, BoolFlagAction):  # pragma: no cover
+            opt_string = " / ".join(action.option_strings)
+        else:
+            opt_parts = []
+            for i, opt in enumerate(action.option_strings):  # pragma: no cover
+                last = i == len(action.option_strings) - 1
+                if last and action.metavar:
+                    opt_parts.append(f"{opt} {action.metavar}")
+                elif last and action.nargs != 0 and action.dest != "help":
+                    opt_parts.append(f"{opt} {action.dest.upper()}")
+                else:
+                    opt_parts.append(opt)
+            opt_string = ", ".join(opt_parts)
 
-        opt_string = ", ".join(opt_parts)
         opt_colored = to_ansi(cyan(opt_string))
         help_text = self._expand_help(action) if action.help else ""
         help_processed = process_markup(help_text)
@@ -283,6 +291,8 @@ class FWHelpFormatter(argparse.HelpFormatter):
 
     def format_help(self):  # pragma: no cover # noqa: PLR0915, PLR0912
         """Build help message in Typer-style format."""
+        from .main import global_parser
+
         all_actions = []
         if self._root_section.items and isinstance(self._root_section.items[0], tuple):
             first_item = self._root_section.items[0]
@@ -300,12 +310,20 @@ class FWHelpFormatter(argparse.HelpFormatter):
         # Categorize actions
         subparser_action = None
         option_actions = []
+        global_option_actions = []
         positional_actions = []
         for action in all_actions:
             if isinstance(action, SubParser):
                 subparser_action = action
             elif hasattr(action, "option_strings") and action.option_strings:
-                option_actions.append(action)
+                # Check if this action belongs to the "global options" group
+                if hasattr(action, "container") and hasattr(action.container, "title"):
+                    if action.container.title == "global options":
+                        global_option_actions.append(action)
+                    else:
+                        option_actions.append(action)
+                else:
+                    option_actions.append(action)
             elif action.dest not in ("help", None) and not action.option_strings:
                 positional_actions.append(action)
 
@@ -370,6 +388,12 @@ class FWHelpFormatter(argparse.HelpFormatter):
                 parts.extend(self._format_option(action))
             parts.append("")
 
+        # GLOBAL OPTIONS section
+        parts.append(to_ansi(bold("GLOBAL OPTIONS")))
+        for action in global_parser._actions:
+            parts.extend(self._format_option(action))
+        parts.append("")
+
         return "\n".join(parts)
 
 
@@ -418,42 +442,62 @@ def eager_action(func: Callable) -> type[argparse.Action]:
         def __call__(self, parser, namespace, value, option_string=None):
             import inspect
 
-            # TODO potentially make this smarter
-            if (arg_num := len(inspect.signature(func).parameters)) == 1:
-                func(value)  # pragma: no cover
-            elif arg_num == 2:
-                func(namespace, value)
-            else:
-                func()
-            parser.exit()
+            # Disable required validation for all other arguments in this parser
+            # This allows parsing to complete without requiring --project, --storage, etc.
+            for action in parser._actions:
+                if action.required:
+                    action.required = False
+
+            def wrapper(args):
+                # TODO potentially make this smarter
+                if not (arg_num := len(inspect.signature(func).parameters)):
+                    func()
+                elif arg_num == 1:  # pragma: no cover
+                    func(value)
+                else:
+                    func(args, value)
+                raise Exit()
+
+            # Set the wrapper as the function to be called from main()
+            namespace.func = wrapper
 
     return CustomAction
+
+
+class BoolFlagAction(argparse.Action):
+    """Custom action for boolean flags that handles both --flag and --no-flag."""
+
+    def __init__(self, option_strings, dest, default=None, help=None, **kwargs):
+        """Initialize the boolean flag action."""
+        self.help_text = help
+        kwargs["nargs"] = 0
+        super().__init__(option_strings, dest, default=default, help=help, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        """Set the attribute based on which flag was used."""
+        if option_string and option_string.startswith("--no-"):
+            setattr(namespace, self.dest, False)
+        else:
+            setattr(namespace, self.dest, True)
 
 
 def bool_flag(
     name: str,
     dest: str | None = None,
     default: bool | None = None,
-    help_on: str | None = None,
-    help_off: str | None = None,
-) -> list[dict[str, Any]]:
+    help: str | None = None,
+) -> dict[str, Any]:
     """Create a boolean flag pair (--flag/--no-flag)."""
-    dest = dest or name
-    return [
-        {
-            "names": [f"--{name}"],
-            "dest": dest,
-            "action": "store_true",
-            "default": default,
-            "help": help_on or f"Enable {name}",
-        },
-        {
-            "names": [f"--no-{name}"],
-            "dest": dest,
-            "action": "store_false",
-            "help": help_off or f"Disable {name}",
-        },
-    ]
+    dest = dest or name.replace("-", "_")
+    help_text = help or f"Enable/disable {name}"
+
+    return {
+        "names": [f"--{name}", f"--no-{name}"],
+        "dest": dest,
+        "action": BoolFlagAction,
+        "default": default,
+        "help": help_text,
+    }
 
 
 DOCS_ARG = {
@@ -475,3 +519,5 @@ OUTPUT_ARG = {
     "default": "text",
     "help": "Output format",
 }
+
+rich.reconfigure(highlighter=None, soft_wrap=True)

@@ -1,30 +1,12 @@
 # ruff: noqa: PLC0415
 """Import data from a storage to FW."""
 
+import argparse
 import logging
 
 from .. import styles as s
 from ..parser import OUTPUT_ARG, Command, bool_flag, eager_action
-from .utils import (
-    after_id_arg,
-    cron_arg,
-    description_arg,
-    end_arg,
-    exclude_arg,
-    fail_fast_arg,
-    filter_arg,
-    include_arg,
-    label_arg,
-    level_arg,
-    limit_arg,
-    page_limit_arg,
-    project_arg,
-    rules_file_arg,
-    schedule_id_arg,
-    start_arg,
-    storage_arg,
-    storage_override_arg,
-)
+from . import args
 
 log = logging.getLogger(__name__)
 
@@ -261,6 +243,13 @@ TYPE_ARG = {
     "help": "Data type to import matching files as",
 }
 
+ZIP_ARG = bool_flag("zip", help="Import multiple grouped files zipped together")
+
+ZIP_SINGLE_ARG = bool_flag(
+    "zip-single",
+    help="Create zip archive even if only a single file is matched",
+)
+
 MAPPING_ARG = {
     "names": ["-m", "--mapping"],
     "action": "append",
@@ -293,10 +282,14 @@ RULE_ARG = {
     "help": r"Additional import rules  \[inline YAML, multi allowed]",
 }
 
+LIMIT_ARG = args.limit_arg(
+    help_text="Stop processing after reaching a given file limit"
+)
+
 CONFLICT_STRATEGY_ARG = {
     "names": ["--conflict-strategy"],
     "metavar": "S",
-    "choices": ["skip", "update", "review"],
+    "choices": ["skip", "update", "review", "force_update"],
     "help": f"Conflict strategy  [{s.cyan('skip')}|update|review]",
 }
 
@@ -329,6 +322,12 @@ DICOM_GROUP_BY_ARG = {
     "help": r"DICOM tags to group by  \[multi allowed]",
 }
 
+MALWARE_SCAN_ARG = bool_flag("malware-scan", help=argparse.SUPPRESS)
+
+DRY_RUN_ARG = bool_flag(
+    "dry-run", help="Process files without actually transferring them"
+)
+
 
 def import_id(help_suffix: str = "") -> dict:
     """Import ID argument definition."""
@@ -354,14 +353,14 @@ import_command.add(
             "metavar": "PATH",
             "help": "File path to test the import rules on",
         },
-        level_arg(help_suffix=" to import files to"),
-        include_arg(),
-        exclude_arg(),
+        args.level_arg(help_suffix=" to import files to"),
+        args.include_arg(),
+        args.exclude_arg(),
         TYPE_ARG,
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
-        rules_file_arg(operation="import rules"),
+        args.rules_file_arg(operation="import rules"),
         RULE_ARG,
         MISSING_META_ARG,
     ],
@@ -371,54 +370,48 @@ import_command.add(
     "run",
     func=cmd_import_run,
     arguments=[
-        project_arg(help_suffix=" to import files to"),
-        storage_arg(help_suffix=" to import files from"),
-        label_arg(),
-        description_arg(),
-        level_arg(help_suffix=" to import files to"),
-        include_arg(),
-        exclude_arg(),
+        args.project_arg(help_suffix=" to import files to"),
+        args.storage_arg(help_suffix=" to import files from"),
+        args.label_arg(),
+        args.description_arg(),
+        args.level_arg(help_suffix=" to import files to"),
+        args.include_arg(),
+        args.exclude_arg(),
         TYPE_ARG,
-        *bool_flag("zip", help_on="Import multiple grouped files zipped together"),
-        *bool_flag(
-            "zip_single",
-            help_on="Create zip archive even if only a single file is matched",
-            help_off="Don't create zip archive if only a single file is matched",
-        ),
+        ZIP_ARG,
+        ZIP_SINGLE_ARG,
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
         DICOM_NAME_ARG,
         DICOM_GROUP_BY_ARG,
-        *bool_flag(
-            "dicom_split_localizer",
-            help_on="Split embedded localizer DICOM images into separate archive",
-            help_off="Don't split embedded localizer DICOM images",
+        bool_flag(
+            "dicom-split-localizer",
+            help="Split embedded localizer DICOM images into separate archive",
         ),
-        rules_file_arg(operation="import rules"),
+        args.rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
-        *bool_flag(
-            "dry_run", help_on="Process files without actually transferring them"
-        ),
-        limit_arg(help_text="Stop processing after reaching a given file limit"),
-        fail_fast_arg(),
+        DRY_RUN_ARG,
+        LIMIT_ARG,
+        args.fail_fast_arg(),
         MISSING_META_ARG,
-        storage_override_arg(),
+        args.storage_override_arg(),
         UID_SCOPE_ARG,
-        *bool_flag("malware_scan", help_on="Scan files for malware when importing"),
-        *bool_flag("tree", help_on="Display last import items in a hierarchy"),
+        MALWARE_SCAN_ARG,
+        bool_flag(
+            "tree", default=False, help="Display last import items in a hierarchy"
+        ),
         {
             "names": ["--resume-local"],
             "action": eager_action(handle_resume_local),
             "metavar": "IMPORT",
             "help": "Resume a previously interrupted local upload",
         },
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the import to finish before exit",
-            help_off="Don't wait for the import to finish before exit",
+            help="Wait for the import to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -429,9 +422,11 @@ import_command.add(
     func=cmd_import_get,
     arguments=[
         import_id(" to show details for"),
-        *bool_flag("wait", help_on="Wait for the import to finish before exit"),
-        *bool_flag("fail", help_on="Exit with status code 1 if the import failed"),
-        *bool_flag("tree", help_on="Display last import items in a hierarchy"),
+        bool_flag("wait", help="Wait for the import to finish before exit"),
+        bool_flag("fail", help="Exit with status code 1 if the import failed"),
+        bool_flag(
+            "tree", default=False, help="Display last import items in a hierarchy"
+        ),
         {
             "names": ["--report"],
             "metavar": "FMT",
@@ -452,10 +447,10 @@ import_command.add(
     "list",
     func=cmd_import_list,
     arguments=[
-        filter_arg(),
-        after_id_arg(),
-        page_limit_arg(),
-        *bool_flag("all", help_on="Display previous runs of scheduled imports"),
+        args.filter_arg(),
+        args.after_id_arg(),
+        args.page_limit_arg(),
+        bool_flag("all", help="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
 )
@@ -465,11 +460,10 @@ import_command.add(
     func=cmd_import_cancel,
     arguments=[
         import_id(" to cancel"),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the import to finish before exit",
-            help_off="Don't wait for the import to finish before exit",
+            help="Wait for the import to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -480,11 +474,10 @@ import_command.add(
     func=cmd_import_rerun,
     arguments=[
         import_id(" to rerun"),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the import to finish before exit",
-            help_off="Don't wait for the import to finish before exit",
+            help="Wait for the import to finish before exit",
         ),
         OUTPUT_ARG,
     ],
@@ -500,35 +493,34 @@ schedule_command.add(
     "create",
     func=cmd_import_create_schedule,
     arguments=[
-        project_arg(help_suffix=" to import files to"),
-        storage_arg(help_suffix=" to import files from"),
-        label_arg(),
-        description_arg(),
-        level_arg(help_suffix=" to import files to"),
-        include_arg(),
-        exclude_arg(),
+        args.project_arg(help_suffix=" to import files to"),
+        args.storage_arg(help_suffix=" to import files from"),
+        args.label_arg(),
+        args.description_arg(),
+        args.level_arg(help_suffix=" to import files to"),
+        args.include_arg(),
+        args.exclude_arg(),
         TYPE_ARG,
-        *bool_flag("zip", help_on="Import multiple grouped files zipped together"),
+        ZIP_ARG,
+        ZIP_SINGLE_ARG,
         MAPPING_ARG,
         DEFAULT_ARG,
         OVERRIDE_ARG,
         DICOM_NAME_ARG,
         DICOM_GROUP_BY_ARG,
-        rules_file_arg(operation="import rules"),
+        args.rules_file_arg(operation="import rules"),
         RULE_ARG,
         CONFLICT_STRATEGY_ARG,
-        *bool_flag(
-            "dry_run", help_on="Process files without actually transferring them"
-        ),
-        limit_arg(help_text="Stop processing after reaching a given file limit"),
-        fail_fast_arg(),
+        DRY_RUN_ARG,
+        LIMIT_ARG,
+        args.fail_fast_arg(),
         MISSING_META_ARG,
-        storage_override_arg(),
+        args.storage_override_arg(),
         UID_SCOPE_ARG,
-        *bool_flag("malware_scan", help_on="Scan files for malware when importing"),
-        cron_arg(),
-        start_arg(),
-        end_arg(),
+        MALWARE_SCAN_ARG,
+        args.cron_arg(),
+        args.start_arg(),
+        args.end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -537,7 +529,7 @@ schedule_command.add(
     "get",
     func=cmd_import_get_schedule,
     arguments=[
-        schedule_id_arg(" to show the details for"),
+        args.schedule_id_arg(" to show the details for"),
         OUTPUT_ARG,
     ],
 )
@@ -546,10 +538,10 @@ schedule_command.add(
     "list",
     func=cmd_import_list_schedules,
     arguments=[
-        filter_arg(),
-        after_id_arg(),
-        page_limit_arg(),
-        *bool_flag("all", help_on="Display previous runs of scheduled imports"),
+        args.filter_arg(),
+        args.after_id_arg(),
+        args.page_limit_arg(),
+        bool_flag("all", help="Display previous runs of scheduled imports"),
         OUTPUT_ARG,
     ],
 )
@@ -558,10 +550,10 @@ schedule_command.add(
     "update",
     func=cmd_import_update_schedule,
     arguments=[
-        schedule_id_arg(" to update"),
-        cron_arg(),
-        start_arg(),
-        end_arg(),
+        args.schedule_id_arg(" to update"),
+        args.cron_arg(),
+        args.start_arg(),
+        args.end_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -570,7 +562,7 @@ schedule_command.add(
     "cancel",
     func=cmd_import_cancel_schedule,
     arguments=[
-        schedule_id_arg(" to cancel"),
+        args.schedule_id_arg(" to cancel"),
         OUTPUT_ARG,
     ],
 )

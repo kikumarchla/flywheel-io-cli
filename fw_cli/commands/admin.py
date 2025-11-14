@@ -1,9 +1,8 @@
 # ruff: noqa: PLC0415
 """Manage site configuration and resources."""
 
-from fw_cli.commands.utils import after_id_arg, filter_arg, limit_arg, sort_arg
-
 from ..parser import OUTPUT_ARG, Command, bool_flag
+from . import args
 
 
 def cmd_storage_create(args):
@@ -149,16 +148,14 @@ storage_command.add(
             "choices": ["all", "import", "export"],
             "help": "Set mode to allow only imports or exports [all|import|export]",
         },
-        *bool_flag(
+        bool_flag(
             "scan",
-            help_on="Scan files for malware when importing from the storage",
-            help_off="Don't scan files for malware when importing from the storage",
+            help="Scan files for malware when importing from the storage",
         ),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the status check to finish before exit",
-            help_off="Don't wait for the status check to finish before exit",
+            help="Wait for the status check to finish before exit",
         ),
     ],
 )
@@ -166,10 +163,10 @@ storage_command.add(
     "list",
     func=cmd_storage_list,
     arguments=[
-        filter_arg(),
-        sort_arg(),
-        after_id_arg(),
-        limit_arg(),
+        args.filter_arg(),
+        args.sort_arg(),
+        args.after_id_arg(),
+        args.page_limit_arg(),
         OUTPUT_ARG,
     ],
 )
@@ -208,16 +205,14 @@ storage_command.add(
             "choices": ["all", "import", "export"],
             "help": "Set mode to allow only imports or exports [all|import|export]",
         },
-        *bool_flag(
+        bool_flag(
             "scan",
-            help_on="Scan files for malware when importing from the storage",
-            help_off="Don't scan files for malware when importing from the storage",
+            help="Scan files for malware when importing from the storage",
         ),
-        *bool_flag(
+        bool_flag(
             "wait",
             default=True,
-            help_on="Wait for the status check to finish before exit",
-            help_off="Don't wait for the status check to finish before exit",
+            help="Wait for the status check to finish before exit",
         ),
     ],
 )
