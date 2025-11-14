@@ -179,7 +179,7 @@ def download_gear(
         client.pull(gear_image)
         client.tag(gear_image, tag)
     else:
-        run_cmd(["docker", "import", rootfs_url, tag])
+        run_cmd([*client.cmd(), "import", rootfs_url, tag])
 
     im = client.inspect(tag)
     print_gear(f"Local image tagged as: \n\t{im.get('RepoTags', '')}")  # type: ignore
