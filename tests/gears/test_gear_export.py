@@ -175,20 +175,30 @@ def test_download(cli, api, tmp_path, mocker):
 
 
 @pytest.mark.filterwarnings("ignore:unclosed file <_io.TextIOWrapper")
-def test_download_import(cli, api, tmp_path, mocker):
-    mocker.patch("fw_cli.gear.export.get_container_client")
+@pytest.mark.parametrize("container_client", ["docker", "podman"])
+def test_download_import(cli, api, tmp_path, mocker, container_client):
+    client_mock = mocker.patch("fw_cli.gear.export.get_container_client")
+    client_mock.return_value.cmd.return_value = [container_client]
     mocker.patch("fw_cli.containers.shutil.which", return_value="valid")
     sp_run = mocker.patch("subprocess.run")
     api.add_response("/api/gears", gear_response([("test", False)]))
     gear = gear_response([("test", False)])[0]
     gear["exchange"] = {"rootfs-url": "https://notdocker"}
     api.add_response("/api/gears/test", gear)
-    res = cli.run(f"gear export test -p {tmp_path}", input="0\n")
+    res = cli.run(
+        f"--container-client {container_client} gear export test -p {tmp_path}",
+        input="0\n",
+    )
     assert (tmp_path / "test-gear_0.1.0").is_dir()
     assert (tmp_path / "test-gear_0.1.0/manifest.json").is_file()
     assert res.exit_code == 0
     sp_run.assert_called_with(
-        ["docker", "import", "https://notdocker", f"{api.addr}/test-gear:0.1.0"],
+        [
+            container_client,
+            "import",
+            "https://notdocker",
+            f"{api.addr}/test-gear:0.1.0",
+        ],
         check=True,
     )
 

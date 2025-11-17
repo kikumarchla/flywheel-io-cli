@@ -310,8 +310,43 @@ def test_container_pull(mocker, client, start):
 
 
 @pytest.mark.parametrize(
-    "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
+    "inspect_res, exp",
+    [
+        ("", ""),
+        # No repo digest, return empty digest
+        ({"Id": 1}, ""),
+        # No repo digest matches image name
+        ({"Id": 1, "RepoDigests": ["test.flywheel.io/tester@sha256:aefb1"]}, ""),
+        # Repo digest matches name
+        (
+            {"Id": 1, "RepoDigests": ["test.flywheel.io/test@sha256:aefb1"]},
+            "sha256:aefb1",
+        ),
+    ],
 )
+def test_docker_push_no_remote(mocker, json_res, inspect_res, exp):
+    """Test DockerClient.push when remote_digest fails."""
+    run = mocker.patch("fw_cli.containers.run")
+    run.side_effect = [
+        None,
+        None,
+        None,
+        mocker.Mock(stdout=json.dumps({"manifest": {}}).encode()),
+        json_res([inspect_res]) if inspect_res else json_res([]),
+    ]
+    client = DockerClient()
+    res = client.push("test.flywheel.io/test")
+    assert res == exp
+
+    login, push, login2, remote_inspect, inspect = [
+        " ".join(call[0][0]) for call in run.call_args_list
+    ]
+    assert login.startswith("docker login")
+    assert push == "docker push test.flywheel.io/test"
+    assert "docker buildx imagetools inspect" in remote_inspect
+    assert inspect == "docker inspect test.flywheel.io/test"
+
+
 @pytest.mark.parametrize(
     "inspect_res, exp",
     [
@@ -327,34 +362,39 @@ def test_container_pull(mocker, client, start):
         ),
     ],
 )
-def test_container_push_no_remote(mocker, json_res, inspect_res, exp, client, start):
+def test_podman_push_no_digestfile(mocker, json_res, inspect_res, exp, tmp_path):
+    """Test PodmanClient.push when digestfile is empty."""
     run = mocker.patch("fw_cli.containers.run")
+    digest_file = tmp_path / "digest"
+    digest_file.write_text("")
+
+    temp_file = mocker.patch("fw_cli.containers.tempfile.NamedTemporaryFile")
+    temp_file.return_value.__enter__.return_value.name = str(digest_file)
+
     run.side_effect = [
         None,
         None,
-        ContainerException([]),
         json_res([inspect_res]) if inspect_res else json_res([]),
     ]
+    client = PodmanClient()
     res = client.push("test.flywheel.io/test")
     assert res == exp
 
-    login, push, _, inspect = [" ".join(call[0][0]) for call in run.call_args_list]
-    assert login.startswith(f"{start} login")
-    assert push == f"{start} push test.flywheel.io/test"
-    assert inspect == f"{start} inspect test.flywheel.io/test"
+    login, push, inspect = [" ".join(call[0][0]) for call in run.call_args_list]
+    assert login.startswith("podman login")
+    assert push == f"podman push test.flywheel.io/test --digestfile {digest_file}"
+    assert inspect == "podman inspect test.flywheel.io/test"
 
 
-@pytest.mark.parametrize(
-    "client, start", [(DockerClient(), "docker"), (PodmanClient(), "podman")]
-)
 @pytest.mark.parametrize(
     "digest, exp",
     [
         ("sha256:abc123", "sha256:abc123"),
-        ("", ""),
+        ("", "sha256:aefb1"),  # Falls back to local digest
     ],
 )
-def test_container_push_remote(mocker, digest, exp, client, start, json_res):
+def test_docker_push_remote(mocker, digest, exp, json_res):
+    """Test DockerClient.push with remote_digest success."""
     run = mocker.patch("fw_cli.containers.run")
     digest_result = {"manifest": {"digest": digest}} if digest else {"manifest": {}}
     run.side_effect = [
@@ -364,18 +404,50 @@ def test_container_push_remote(mocker, digest, exp, client, start, json_res):
         mocker.Mock(stdout=json.dumps(digest_result).encode()),
         json_res([{"Id": 1, "RepoDigests": ["test.flywheel.io/test@sha256:aefb1"]}]),
     ]
+    client = DockerClient()
     res = client.push("test.flywheel.io/test")
-    assert res == exp if exp else "sha256:aefb1"
+    assert res == exp
+
     login, push, login2, remote_inspect = [
         " ".join(call[0][0]) for call in run.call_args_list[0:4]
     ]
-    assert login.startswith(f"{start} login")
+    assert login.startswith("docker login")
     assert login2.startswith("docker login")
-    assert push == f"{start} push test.flywheel.io/test"
+    assert push == "docker push test.flywheel.io/test"
     assert (
         remote_inspect
         == "docker buildx imagetools inspect test.flywheel.io/test --format {{ json . }}"
     )
+
+
+@pytest.mark.parametrize(
+    "digest, exp",
+    [
+        ("sha256:abc123", "sha256:abc123"),
+        ("", "sha256:aefb1"),  # Falls back to local digest
+    ],
+)
+def test_podman_push_with_digestfile(mocker, digest, exp, json_res, tmp_path):
+    """Test PodmanClient.push with --digestfile."""
+    run = mocker.patch("fw_cli.containers.run")
+    digest_file = tmp_path / "digest"
+    digest_file.write_text(digest)
+
+    temp_file = mocker.patch("fw_cli.containers.tempfile.NamedTemporaryFile")
+    temp_file.return_value.__enter__.return_value.name = str(digest_file)
+
+    run.side_effect = [
+        None,
+        None,
+        json_res([{"Id": 1, "RepoDigests": ["test.flywheel.io/test@sha256:aefb1"]}]),
+    ]
+    client = PodmanClient()
+    res = client.push("test.flywheel.io/test")
+    assert res == exp
+
+    login, push = [" ".join(call[0][0]) for call in run.call_args_list[0:2]]
+    assert login.startswith("podman login")
+    assert push == f"podman push test.flywheel.io/test --digestfile {digest_file}"
 
 
 @pytest.mark.parametrize(
