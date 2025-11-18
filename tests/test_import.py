@@ -848,6 +848,7 @@ def blob_api(api):
     imp["refs"]["blob_session"] = blob_session["_id"]
     imp["storage"] = copy.deepcopy(STORAGE)
     imp["blob_session"] = blob_session
+    imp["status_reason"] = None
     import_prog = copy.deepcopy(PROG_0)
     import_prog["status"] = "running"
     import_prog["elapsed_time"] = 20
@@ -882,13 +883,24 @@ def blob_api(api):
         import_prog["totals"]["processed_bytes"] += 1
         return BLOB
 
+    def imp_patch():
+        if api.request.method != "PATCH":
+            return imp
+        imp["status"] = api.request.json.get("status", imp["status"])
+        imp["status_reason"] = api.request.json.get(
+            "status_reason", imp["status_reason"]
+        )
+        return imp
+
     api.cb_imp = cb_imp
     api.cb_progress2 = cb_progress2
     api.cb_finish_blob_ses = cb_finish_blob_ses
     api.cb_finish_blob = cb_finish_blob
+    api.imp_patch = imp_patch
 
     api.add_callback("/xfer/imports", cb_imp, methods=["POST"])
     api.add_callback(f"/xfer/imports/{I_ID}", cb_imp)
+    api.add_callback(f"/xfer/imports/{I_ID}", imp_patch, methods=["PATCH"])
     api.add_response(f"/xfer/imports/{I_ID}/progress2", import_prog)
     api.add_callback(f"/xfer/imports/{I_ID}/progress2/sse", cb_progress2)
     api.add_response("/xfer/blob-sessions", blob_session, method="POST")
@@ -940,6 +952,31 @@ def test_import_run_local(cli, blob_api, tmp_path):
         "Discovered         0 files         0B\n"
         "Processed          0 files         0B"
     )
+    # run with unrecoverable failure
+    blob_api.import_prog["totals"].update(PROG_0["totals"])
+    blob_api.import_prog["status"] = "failed"
+    blob_api.import_prog["status_reason"] = "PermissionError: /foobar"
+    blob_api.add_response(f"/xfer/imports/{I_ID}/progress2", blob_api.import_prog)
+    blob_api.add_response(f"/xfer/blobs/{B_ID}/finish", method="POST", status=500)
+    cmd = f"import run -p{P_ID} -s{src_dir}"
+    result = cli.run(cmd)
+    assert result.exit_code == 1
+    assert f"Import {I_ID} marked as failed" in result.stderr
+    assert "PermissionError: /foobar" in result.stderr
+    expected = (
+        r".*Exception while uploading files for local import:\n"
+        f"To resume the upload:\n> fw-beta import run --resume-local {I_ID}\n"
+        f"To cancel the import:\n> fw-beta import cancel {I_ID}\n"
+    )
+    assert not re.search(expected, result.stderr, re.M)
+    assert result.stdout == (
+        "ID 000000000000000000000003   failed  20s\n"
+        f"Storage {src_dir}\n"
+        "Project fw://group/Project\n"
+        "Upload ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%\n"
+        "Discovered         0 files         0B\n"
+        "Processed          0 files         0B"
+    )
 
 
 @pytest.mark.timeout(3)
@@ -962,6 +999,9 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
         return BLOB
 
     blob_api.add_callback("/xfer/blobs", cb_create_blob, methods=["POST"])
+    blob_api.add_callback(
+        f"/xfer/imports/{I_ID}", blob_api.imp_patch, methods=["PATCH"]
+    )
 
     # prep file
     src_dir = tmp_path / "src"

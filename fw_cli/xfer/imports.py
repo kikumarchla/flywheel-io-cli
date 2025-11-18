@@ -1210,6 +1210,23 @@ class LocalFileUploader(Thread):
             msg = "Unexpected upload error"
             log.exception(msg)
             self.exception = exc
+            if self.totals.completed_files == 0:
+                if isinstance(exc, ExceptionGroup):
+                    relevant_errors = [
+                        str(e)
+                        for e in exc.exceptions
+                        if not isinstance(e, asyncio.CancelledError)
+                    ]
+                    status_reason = relevant_errors[0] if relevant_errors else msg
+                else:
+                    status_reason = str(exc)
+                get_state().fw.patch(
+                    f"/xfer/imports/{self.imp.get('_id')}",
+                    json={"status": "failed", "status_reason": status_reason},
+                )
+                log.debug(
+                    f"Import {self.imp.get('_id')} marked as failed: {status_reason}"
+                )
         finally:
             self.loop.close()
         self.running = False
@@ -1284,6 +1301,8 @@ class LocalFileUploader(Thread):
         except asyncio.CancelledError:  # pragma: no cover
             for task in tasks:
                 task.cancel()
+            if tasks:
+                await asyncio.wait(tasks)
             await asyncio.wait(tasks)
             raise
 
