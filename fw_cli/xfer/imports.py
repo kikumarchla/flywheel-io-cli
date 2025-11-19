@@ -387,8 +387,7 @@ def run(  # noqa: PLR0913
     dicom_group_by = dicom_group_by or []
     rules = rules or []
     blob_session = src_dir = None
-    if Path(storage).is_dir():
-        src_dir = Path(storage).expanduser().resolve()
+    if (src_dir := Path(storage).expanduser().resolve()).is_dir():
         wait = True
         project_id = utils.lookup_project_id(project)
         payload = {"project_id": project_id, "local_path": str(src_dir)}
