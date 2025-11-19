@@ -72,33 +72,34 @@ main() {
 
     log "Installing Flywheel CLI $CLI_VERSION ($PLATFORM) to $DIR..."
     trap cleanup HUP INT EXIT TERM
-    mkdir -p "$VERSION_DIR"
-    # check if version already exists
-    if [ -d "$VERSION_DIR/$CLI_VERSION" ]; then
-        log "Version $CLI_VERSION already installed, setting as active"
-        rm -f "$DIR/active"
-        ln -s "versions/$CLI_VERSION" "$DIR/active"
-        create_bin
-        test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
-        log "Installation complete"
-        exit 0
-    fi
     rm -rf "$INST_DIR"
     mkdir -p "$DIST_DIR" "$INST_DIR"
     cd "$DIR" || die "Cannot cd into $DIR"
     if [ -n "$PYTHON_BIN" ]; then
         download "fw-cli-$DOWNLOAD_VERSION-wheel.tar.gz"
         test -d "$DIR/venv" || "$PYTHON_BIN" -m venv "$DIR/venv"
+        echo "fw-cli @ file://$(printf '%s\n' "$INST_DIR"/fw_cli*.whl)" \
+          >> "$INST_DIR/requirements.txt"
         PYTHON_BIN=$DIR/venv/bin/python
         "$PYTHON_BIN" -m pip install -qU pip setuptools wheel
         "$PYTHON_BIN" -m pip install -qr"$INST_DIR/requirements.txt"
-        "$PYTHON_BIN" -m pip install -q "$INST_DIR"/fw_cli*.whl
+        rm -rf "$INST_DIR"
     else
+        mkdir -p "$VERSION_DIR"
+        # check if version already exists
+        if [ -d "$VERSION_DIR/$CLI_VERSION" ]; then
+            log "Version $CLI_VERSION already installed, setting as active"
+            rm -f "$DIR/active"
+            ln -s "versions/$CLI_VERSION" "$DIR/active"
+            create_bin
+            test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
+            exit 0
+        fi
         download "fw-cli-$DOWNLOAD_VERSION-$PLATFORM.tar.gz"
         PYTHON_VERSION=$(cat "$INST_DIR/PYTHON_VERSION")
         download "python-$PYTHON_VERSION-$PLATFORM.tar.gz"
+        set_version
     fi
-    set_version
     create_bin
     test "${FW_CLI_UPDATE_PROFILE:-true}" != true || update_profile
     rm -rf "$DIST_DIR"
