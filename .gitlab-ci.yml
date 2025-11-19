@@ -29,7 +29,7 @@ publish:cli:
   script:
     - set -Eeuo pipefail
     - test -n "${DEBUG:-}" && set -x
-    - env | grep -E "^(CI_COMMIT|CI_DEFAULT|FLYWHEEL|GITHUB|GOOGLE)_" >.env
+    - env | grep -E "^(CI|FLYWHEEL|GITHUB|GOOGLE)_" >.env
     - echo >>.env DEBUG=${DEBUG:-}
     - echo >>.env FORCE_COLOR=1
     - echo >>.env PIP_CACHE_DIR=$PWD/.cache/pip

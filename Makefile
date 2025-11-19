@@ -20,7 +20,7 @@ VERSION            := $(shell grep "^version" pyproject.toml | sed -E 's/.*"(.*)
 BRANCH             := $(or $(CI_COMMIT_REF_NAME),$(shell git rev-parse --abbrev-ref HEAD))
 COMMIT             := $(or $(CI_COMMIT_SHORT_SHA),$(shell git rev-parse --short=8 HEAD))
 KEY_COMMIT         := $(BRANCH).$(COMMIT)
-PRE_RELEASE        := $(shell echo "$${CI_PIPELINE_ID:-$$(date -u +%s)}+$(KEY_COMMIT)")
+PRE_RELEASE        := $(or $(PRE_RELEASE), $(shell echo "$${CI_PIPELINE_ID:-$$(date -u +%s)}+$(KEY_COMMIT)"))
 PRE_RELEASE_PREFIX := $(shell test "$${CI_COMMIT_BRANCH}" = "$${CI_DEFAULT_BRANCH}" && echo beta || echo alpha)
 CLI_FULLVER        := $(VERSION)-$(PRE_RELEASE_PREFIX).$(PRE_RELEASE)
 CLI_VERSION        := $(subst main,latest,$(BRANCH))
@@ -62,9 +62,9 @@ GITHUB_HEADERS := 'authorization:token $(GITHUB_TOKEN)'
 endif
 
 all: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64  ## Create all-platform dist/ folder
-	make dist
+	PRE_RELEASE=$(PRE_RELEASE) make dist
 linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64:
-	PLATFORM=$@ make build
+	PLATFORM=$@ PRE_RELEASE=$(PRE_RELEASE) make build
 
 build: $(PYTHON_ARCHIVE) $(CLI_ARCHIVE) $(CLI_INSTALLER) $(WHEEL_ARCHIVE)  ## Build python and cli for PLATFORM
 
