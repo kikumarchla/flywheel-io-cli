@@ -820,6 +820,9 @@ def show_import_progress(  # noqa: PLR0915
         return None
 
     def render(progress):
+        if local_uploader and local_uploader.messages:
+            yield from iter(local_uploader.messages)
+            yield ""
         yield format_status(import_id, src, dst, progress, wait)
         yield from format_progress(
             progress, show_pbar=wait, local_uploader=local_uploader
@@ -1197,6 +1200,7 @@ class LocalFileUploader(Thread):
         self.exception = None
         self.loop = asyncio.new_event_loop()
         self.dcm_ctx = None
+        self.messages = []
 
     def run(self) -> None:
         """Run the uploader."""
@@ -1221,20 +1225,22 @@ class LocalFileUploader(Thread):
         response = await fw.aget(url, raw=True)
         if response.status_code == 200:
             self.dcm_ctx = DcmContext().deid_profile(response.text)
-            rprint(
+            msg = (
                 "The selected project has a valid "
                 "de-identification profile configured; "
-                "de-identification will occur.",
-                file=sys.stderr,
+                "de-identification will occur."
             )
+            self.messages.append(msg)
+            log.debug(msg)
         elif response.status_code == 404:  # pragma: no cover
             # TODO consider interactive confirmation
-            rprint(
+            msg = (
                 "The selected project has no "
                 "de-identification profile configured; "
-                "data will be uploaded as is.",
-                file=sys.stderr,
+                "data will be uploaded as is."
             )
+            self.messages.append(msg)
+            log.debug(msg)
         else:  # pragma: no cover
             response.raise_for_status()
         async with asyncio.TaskGroup() as tg:
@@ -1307,6 +1313,7 @@ class LocalFileUploader(Thread):
         chunk_tasks = []
         chunk_index, parts = 0, None
         deid_header, pixel_start = None, 0
+        upload_progress = DrainCounter(file.size)
         if self.dcm_ctx:
             deid_header, pixel_start = self.deid_dcm(file_path)
         async with aiofiles.open(file_path, "rb") as f:
@@ -1314,12 +1321,17 @@ class LocalFileUploader(Thread):
                 await f.seek(pixel_start)
             if is_multipart:  # pragma: no cover
                 if deid_header:
-                    coro = self._upload_chunk(blob._id, deid_header, chunk_index + 1)
+                    data = deid_header + await f.read(TEN_MB - len(deid_header))
+                    coro = self._upload_chunk(
+                        blob._id, data, upload_progress, chunk_index + 1
+                    )
                     chunk_tasks.append(asyncio.create_task(coro))
                     chunk_index += 1
                 while data := await f.read(TEN_MB):
                     await chunk_semaphore.acquire()
-                    coro = self._upload_chunk(blob._id, data, chunk_index + 1)
+                    coro = self._upload_chunk(
+                        blob._id, data, upload_progress, chunk_index + 1
+                    )
                     task = asyncio.create_task(coro)
                     task.add_done_callback(lambda _: chunk_semaphore.release())
                     chunk_tasks.append(task)
@@ -1330,8 +1342,9 @@ class LocalFileUploader(Thread):
                 data = await f.read()
                 if deid_header:
                     data = deid_header + data
-                await self._upload_chunk(blob._id, data, None)
-
+                await self._upload_chunk(blob._id, data, upload_progress)
+        # handle case when file size smaller after deid
+        self.totals.inc(completed_bytes=upload_progress.remaining)
         try:
             payload = {"parts": parts} if parts else None
             await fw.apost(f"/xfer/blobs/{blob._id}/finish", json=payload)
@@ -1354,7 +1367,11 @@ class LocalFileUploader(Thread):
         return self.dcm_ctx.deid_header(header), len(header)
 
     async def _upload_chunk(
-        self, blob_id: str, data: bytes, part: int | None = None
+        self,
+        blob_id: str,
+        data: bytes,
+        remaining: "DrainCounter",
+        part: int | None = None,
     ) -> dict:
         """Upload single chunk of data to the blob."""
         fw = get_state().fw
@@ -1367,7 +1384,7 @@ class LocalFileUploader(Thread):
         response = await aput(upload_url, content=data, headers=headers)
         response.raise_for_status()
         etag = response.headers.get("etag", "").strip('"') or None
-        self.totals.inc(completed_bytes=len(data))
+        self.totals.inc(completed_bytes=remaining.consume(len(data)))
         return {"etag": etag, "part": part}
 
     def match_rules(self, data) -> tuple[int | None, ImportRule | None]:
@@ -1493,3 +1510,17 @@ class UploadTotals:
     def __sub__(self, other: "UploadTotals") -> UploadTotalsDelta:
         """Return the delta between two upload totals samples."""
         return UploadTotalsDelta(self, other)
+
+
+class DrainCounter:
+    """A counter that tracks the remaining bytes to upload."""
+
+    def __init__(self, total: int):
+        """Initialize the counter."""
+        self.remaining = total
+
+    def consume(self, amount: int) -> int:
+        """Consume up to `amount`, return how much was actually consumed."""
+        used = min(amount, self.remaining)
+        self.remaining -= used
+        return used
