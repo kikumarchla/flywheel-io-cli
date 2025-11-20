@@ -1,12 +1,14 @@
 """Manage external storages for hosted exports."""
 
 import enum
+import re
 import time
 from datetime import datetime
 
 from fw_client import errors as client_errors
 from fw_storage import config
 from fw_utils import AttrDict
+from pydantic import ValidationError
 from rich import print as rprint
 from rich.live import Live
 from rich.table import Table
@@ -64,12 +66,13 @@ def create(  # noqa: PLR0912,PLR0913
         }
         config_cls = CONFIG_CLASSES.get(url[:2])
         # cls.from_url handles env loading & validation
-        conf = config_cls.from_url(url)  # type: ignore
+        try:
+            conf = config_cls.from_url(url)  # type: ignore
+        except ValidationError as e:
+            if re.search(r"(?i)path.*absolute", str(e)):
+                raise Error("Absolute fs:// storage path required")
+            raise Error(f"Invalid URL: {url}") from e  # pragma: no cover
         payload["url"] = conf.full_url
-        # fs:// should use an absolute path in remote/connector context
-        # TODO revisit when/where relpaths are resolved (and defer it)
-        if url.startswith("fs://") and url[5] != "/":
-            raise Error("Absolute fs:// storage path required")
     else:
         payload["provider"] = provider
     if provider and mode == "all":
