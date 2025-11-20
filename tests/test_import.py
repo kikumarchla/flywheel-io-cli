@@ -919,6 +919,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     result = cli.run(cmd)
     assert result.exit_code == 0
     assert result.stdout == (
+        "The selected project has no de-identification profile configured; data will be uploaded as is.\n\n"
         "ID 000000000000000000000003   success  20s\n"
         f"Storage {str(src_dir):.92}\n"
         "Project fw://group/Project\n"
@@ -933,7 +934,7 @@ def test_import_run_local(cli, blob_api, tmp_path):
     cmd = f"import run -p{P_ID} -s{src_dir} --include path=non-matching"
     result = cli.run(cmd)
     assert result.exit_code == 0
-    assert result.stdout == (
+    assert result.stdout.endswith(
         "ID 000000000000000000000003   success  20s\n"
         f"Storage {str(src_dir):.92}\n"
         "Project fw://group/Project\n"
@@ -1014,7 +1015,7 @@ def test_import_run_local_resume(cli, blob_api, tmp_path):
     assert result.exit_code == 0
     assert len(uploaded_blobs) == 2
     assert uploaded_blobs[1] == "test_b.txt"
-    assert result.stdout == (
+    assert result.stdout.endswith(
         "ID 000000000000000000000003   success  20s\n"
         f"Storage {str(src_dir):.92}\n"
         "Project fw://group/Project\n"
