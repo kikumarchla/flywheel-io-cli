@@ -6,6 +6,7 @@ import gzip
 import json
 import logging
 import math
+import os
 import re
 import sys
 import time
@@ -223,7 +224,7 @@ def test(  # noqa: PLR0912, PLR0913, PLR0915
         rules = DEFAULT_RULES
     for rule in rules:
         print_rule(rule)
-    storage = create_storage_client("fs://")
+    storage = create_storage_client(f"fs://{os.getcwd()}")
     stat = storage.stat(path)
     if rule := next((r for r in rules if r.match(stat)), None):
         rprint("Using the first matching rule:")
