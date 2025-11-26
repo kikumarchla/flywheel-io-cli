@@ -14,6 +14,7 @@ def update(args) -> None:  # pragma: no cover
     - stable - the latest tagged version
     - <tag>  - previously tagged version
     """
+    import logging
     import os
     import platform
     import subprocess
@@ -25,15 +26,17 @@ def update(args) -> None:  # pragma: no cover
     from ..exceptions import Error, Exit
     from ..state import FW_DIST, get_state
 
+    log = logging.getLogger(__name__)
+
     if not (latest_ver := args.version):
         try:
             latest_ver = get_state().fw.get("/xfer/version").get("latest_cli_versions")
         except Exception:
-            pass
+            log.exception("Could not retrieve latest version")
 
         if not latest_ver:
             latest_ver = "stable"
-            rprint(s.yellow("Could not retrieve latest versions defaulting to stable"))
+            rprint(s.yellow("Could not retrieve latest version, defaulting to stable"))
 
     # validate the specified version
     install_script = "install.ps1" if platform.system() == "Windows" else "install.sh"
