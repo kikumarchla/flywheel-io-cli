@@ -247,8 +247,10 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             xfer_v = fw.get("/xfer/version")
         except Exception as exc:
             log.warning(exc)
+        latest_ver = "stable"
         if xfer_v and (compat_vers := xfer_v.get("compat_cli_versions")):
             release_minor = minor(xfer_v.get("version"))
+            latest_ver = xfer_v.get("latest_cli_versions", latest_ver)
         # backwards compat: support pre-20.3 (ie. no /xfer/version)
         else:
             try:
@@ -260,17 +262,16 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
                 release_minor = minor(core_v.get("flywheel_release", ""))
                 compat_vers = cli_v.get(release_minor)
         if release_minor and compat_vers:
-            if "stable" in compat_vers:
-                latest_ver = "stable"
-            else:
+            if "stable" not in compat_vers:
                 compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
                 compat_vers.reverse()
-                latest_ver = compat_vers[0]
+            if (latest_patch := latest_ver) == "stable":
+                latest_patch = get_latest_compat_patch(fw, latest_ver)
             profile.compat = Compat(
                 release_minor=release_minor,
                 compat_minors=compat_vers,
-                latest_minor=latest_ver,
-                latest_patch=get_latest_compat_patch(fw, latest_ver),
+                latest_minor=minor(latest_ver),
+                latest_patch=latest_patch,
                 checked=datetime.now(),
             )
             get_state().save_config()

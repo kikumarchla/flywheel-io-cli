@@ -46,7 +46,7 @@ function main {
         # Fetch CLI version
         try {
             $REMOTE_CLI_VERSION = Invoke-WebRequest -Uri "$FW_SITE_URL/xfer/version" -UseBasicParsing 2>$null `
-                | Select-String -Pattern '"cli_version"\s*:\s*"([^"]*)"' | ForEach-Object { $_.Matches.Groups[1].Value }
+                | Select-String -Pattern '"latest_cli_version"\s*:\s*"([^"]*)"' | ForEach-Object { $_.Matches.Groups[1].Value }
         } catch {}
 
         if (-not $REMOTE_CLI_VERSION) {

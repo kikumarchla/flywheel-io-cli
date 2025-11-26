@@ -7,12 +7,14 @@ from ..parser import Command
 def update(args) -> None:  # pragma: no cover
     """Update the CLI.
 
+    By default, updates to the latest approved site-compatible version.
     Use the VERSION argument to update to a specific version:
 
     - latest - the latest dev build (only available if installed via script)
-    - stable - the latest tagged version (default)
+    - stable - the latest tagged version
     - <tag>  - previously tagged version
     """
+    import logging
     import os
     import platform
     import subprocess
@@ -20,19 +22,32 @@ def update(args) -> None:  # pragma: no cover
     import httpx
     from rich import print as rprint
 
+    from .. import styles as s
     from ..exceptions import Error, Exit
-    from ..state import FW_DIST
+    from ..state import FW_DIST, get_state
+
+    log = logging.getLogger(__name__)
+
+    if not (latest_ver := args.version):
+        try:
+            latest_ver = get_state().fw.get("/xfer/version").get("latest_cli_versions")
+        except Exception:
+            log.exception("Could not retrieve latest version")
+
+        if not latest_ver:
+            latest_ver = "stable"
+            rprint(s.yellow("Could not retrieve latest version, defaulting to stable"))
 
     # validate the specified version
     install_script = "install.ps1" if platform.system() == "Windows" else "install.sh"
-    installer_url = f"{FW_DIST}/fw-cli/{args.version}/{install_script}"
+    installer_url = f"{FW_DIST}/fw-cli/{latest_ver}/{install_script}"
     response = httpx.head(installer_url)
     if response.status_code in (403, 404):
-        raise Error(f"Could not find the specified version: {args.version})")
+        raise Error(f"Could not find the specified version: {latest_ver})")
 
     # detect the original installation method and use the same to update
     if os.getenv("FW_CLI_INSTALL_DIR"):
-        rprint(f"Updating CLI to {args.version} using {install_script}")
+        rprint(f"Updating CLI to {latest_ver} using {install_script}")
         if platform.system() == "Windows":
             cmd = ["powershell", "-Command", f"irm {installer_url} | iex"]
             process = subprocess.run(cmd, shell=False, check=False)
@@ -70,9 +85,8 @@ update_command = Command(
         {
             "names": ["version"],
             "nargs": "?",
-            "default": "stable",
             "metavar": "VERSION",
-            "help": "Version to update to (default: stable)",
+            "help": "Version to update to",
         },
     ],
 )

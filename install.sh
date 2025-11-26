@@ -36,7 +36,7 @@ main() {
     if [ -n "${FW_SITE_URL:-}" ]; then
         FETCH_CMD=${HTTP_BIN}_fetch
         FW_SITE_URL=${FW_SITE_URL%/}
-        VERSION_EXP='s/.*"cli_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+        VERSION_EXP='s/.*"latest_cli_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
         FETCHED_DATA=$($FETCH_CMD "$FW_SITE_URL/xfer/version" 2>/dev/null)
         REMOTE_CLI_VERSION=$(echo "$FETCHED_DATA" | sed -n "$VERSION_EXP")
         if [ -z "$REMOTE_CLI_VERSION" ]; then
