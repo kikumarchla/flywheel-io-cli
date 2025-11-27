@@ -1220,6 +1220,14 @@ class LocalFileUploader(Thread):
 
     async def _run(self):
         """Run the uploader main loop."""
+        if get_state().fw.check_feature("bulk_import_deid"):
+            await self.fetch_deid_profile()
+        async with asyncio.TaskGroup() as tg:
+            tg.create_task(self._iter_files())
+            tg.create_task(self._upload_files())
+
+    async def fetch_deid_profile(self):
+        """Fetch the de-identification profile for this import session."""
         fw = get_state().fw
         url = f"/api/projects/{self.imp.refs.project}/settings/deid_profile"
         response = await fw.aget(url, raw=True)
@@ -1243,9 +1251,6 @@ class LocalFileUploader(Thread):
             log.debug(msg)
         else:  # pragma: no cover
             response.raise_for_status()
-        async with asyncio.TaskGroup() as tg:
-            tg.create_task(self._iter_files())
-            tg.create_task(self._upload_files())
 
     async def _iter_files(self):
         """Iter files in the source directory."""
