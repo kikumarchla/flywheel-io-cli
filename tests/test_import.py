@@ -168,6 +168,7 @@ def api(api):
         response.update(api.request.json)
         return response
 
+    api.add_response("/api/config", {"features": {"bulk_import_deid": True}})
     api.add_response(f"/api/projects/{P_ID}", PRJ)
     api.add_response(f"/xfer/storages/{S_ID}", STORAGE)
     api.add_response("/xfer/imports", IMP, method="POST")
