@@ -265,7 +265,7 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
             if "stable" not in compat_vers:
                 compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
                 compat_vers.reverse()
-            if (latest_patch := latest_ver) == "stable":
+            if (latest_patch := latest_ver) in ["stable", "latest"]:
                 latest_patch = get_latest_compat_patch(fw, latest_ver)
             profile.compat = Compat(
                 release_minor=release_minor,
@@ -293,14 +293,17 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
         rprint(s.yellow(msg), file=sys.stderr)
 
 
-def get_latest_compat_patch(fw: FWClient, minor: str) -> str | None:  # pragma: no cover
-    """Get the latest patch version for the given minor version."""
+def get_latest_compat_patch(fw: FWClient, tag: str) -> str | None:  # pragma: no cover
+    """Get the latest patch version for the given floating tag like stable."""
+    url, headers = f"{FW_DIST}/fw-cli/{tag}", {"Authorization": None}
     try:
-        url, headers = f"{FW_DIST}/fw-cli/{minor}/install.sh", {"Authorization": None}
-        response = fw.get(url, headers=headers, raw=True)
+        response = fw.get(f"{url}/VERSION", headers=headers, raw=True)
+        if response.status_code == 200:
+            return response.text.strip()
+        response = fw.get(f"{url}/install.sh", headers=headers, raw=True)
         response.raise_for_status()
     except Exception as exc:
         log.warning(exc)
-        return f"{minor}.0"
+        return None
     match = re.search(r'CLI_VERSION="?(\d+\.\d+\.\d+)', response.text)
     return match.group(1) if match else None
