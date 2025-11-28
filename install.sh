@@ -72,13 +72,11 @@ main() {
     cd "$DIR" || die "Cannot cd into $DIR"
     if [ -d "$VERSION_DIR/$CLI_VERSION" ]; then
         EXISTING_PYTHON_REF=$(cat "$VERSION_DIR/$CLI_VERSION/PYTHON_REF" 2>/dev/null || echo "")
+        PYTHON_REF=""
         if [ -n "$PYTHON_BIN" ]; then
             PYTHON_REF="system:$PYTHON_BIN"
-        else
-            case "$EXISTING_PYTHON_REF" in
-                system:*) PYTHON_REF="" ;;
-                *) PYTHON_REF="$EXISTING_PYTHON_REF" ;;
-            esac
+        elif [ "${EXISTING_PYTHON_REF#system:}" = "$EXISTING_PYTHON_REF" ]; then
+            PYTHON_REF="$EXISTING_PYTHON_REF"
         fi
         if [ -n "$PYTHON_REF" ] && [ "$EXISTING_PYTHON_REF" = "$PYTHON_REF" ]; then
             log "Version $CLI_VERSION already installed, setting as active"
@@ -170,12 +168,8 @@ cleanup_old_versions() {
         existing=$(echo "$MINOR_MAP" | grep "^$minor:" | sed "s/^$minor://")
         if [ -z "$existing" ]; then
             MINOR_MAP="$MINOR_MAP$minor:$version"
-        else
-            case "$version" in *-*) ;; *)
-                case "$existing" in *-*)
-                    MINOR_MAP=$(echo "$MINOR_MAP" | sed "s|^$minor:$existing$|$minor:$version|") ;;
-                esac ;;
-            esac
+        elif ! echo "$version" | grep -q '-' && echo "$existing" | grep -q '-'; then
+            MINOR_MAP=$(echo "$MINOR_MAP" | sed "s|^$minor:$existing$|$minor:$version|")
         fi
     done
     KEEP_VERSIONS=$(echo "$MINOR_MAP" | sed 's/^[^:]*://')
@@ -201,9 +195,9 @@ cleanup_python_cache() {
     for version_dir in "$VERSION_DIR"/*; do
         test -d "$version_dir" && test -f "$version_dir/PYTHON_REF" || continue
         python_ref=$(cat "$version_dir/PYTHON_REF")
-        case "$python_ref" in system:*) ;; *)
-            REFERENCED_PYTHONS="$REFERENCED_PYTHONS$python_ref" ;;
-        esac
+        if [ "${python_ref#system:}" = "$python_ref" ]; then
+            REFERENCED_PYTHONS="$REFERENCED_PYTHONS$python_ref"
+        fi
     done
     ALL_PYTHON_VERSIONS=$(find . -maxdepth 1 -type d -name "*-*" | sed 's|^\./||')
     for python_version in $ALL_PYTHON_VERSIONS; do
