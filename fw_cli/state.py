@@ -236,7 +236,9 @@ class State:
         return any(prof.name == self.profile_name for prof in self.config.profiles)
 
 
-def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
+def check_version_compat(  # noqa: PLR0912
+    fw: FWClient, profile: Profile
+):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
     if "update" == sys.argv[1]:
         return
