@@ -167,7 +167,7 @@ cleanup_old_versions() {
         minor=$(echo "$version" | sed 's/\([0-9][0-9]*\.[0-9][0-9]*\)\.[0-9].*/\1/')
         existing=$(echo "$MINOR_MAP" | grep "^$minor:" | sed "s/^$minor://")
         if [ -z "$existing" ]; then
-            MINOR_MAP="$MINOR_MAP$minor:$version"
+            MINOR_MAP=$(printf "%s\n%s:%s" "$MINOR_MAP" "$minor" "$version")
         elif ! echo "$version" | grep -q '-' && echo "$existing" | grep -q '-'; then
             MINOR_MAP=$(echo "$MINOR_MAP" | sed "s|^$minor:$existing$|$minor:$version|")
         fi
@@ -196,7 +196,7 @@ cleanup_python_cache() {
         test -d "$version_dir" && test -f "$version_dir/PYTHON_REF" || continue
         python_ref=$(cat "$version_dir/PYTHON_REF")
         if [ "${python_ref#system:}" = "$python_ref" ]; then
-            REFERENCED_PYTHONS="$REFERENCED_PYTHONS$python_ref"
+            REFERENCED_PYTHONS=$(printf "%s\n%s" "$REFERENCED_PYTHONS" "$python_ref")
         fi
     done
     ALL_PYTHON_VERSIONS=$(find . -maxdepth 1 -type d -name "*-*" | sed 's|^\./||')
