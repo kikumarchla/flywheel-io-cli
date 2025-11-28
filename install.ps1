@@ -250,7 +250,7 @@ function cleanup_python_cache {
         }
     }
     Get-ChildItem -Directory | Where-Object { $_.Name -match '-' } | ForEach-Object {
-        if ($REFERENCED_PYTHONS -notcontains $_.Name) {
+        if ($_.Name -notin $REFERENCED_PYTHONS) {
             log "Removing unreferenced Python interpreter: $($_.Name)"
             Remove-Item -Recurse -Force $_.FullName
         }
