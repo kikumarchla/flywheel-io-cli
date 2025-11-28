@@ -166,7 +166,7 @@ def get_versions() -> str:
     markdown = "| Flywheel | fw-beta |\n"
     markdown += "|----------|---------|\n"
     for fw_ver, cli_ver in versions.items():
-        markdown += f"|{fw_ver:>10}|{', '.join(cli_ver):>10}|\n"
+        markdown += f"|{fw_ver:>10}|{cli_ver[0]:>10}|\n"
     return markdown
 
 
