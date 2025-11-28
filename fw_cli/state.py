@@ -56,6 +56,7 @@ CONCURRENT_CHUNK_UPLOADS = partial(getenv, int, "CONCURRENT_CHUNK_UPLOADS")
 # TODO implement range-reads / chunks for downloads to improve large file performance
 CONCURRENT_FILE_DOWNLOADS = partial(getenv, int, "CONCURRENT_FILE_DOWNLOADS")
 DISABLE_COMPATIBILITY_CHECK = partial(getenv_bool, "DISABLE_COMPATIBILITY_CHECK")
+DISABLE_AUTO_UPDATE = partial(getenv_bool, "DISABLE_AUTO_UPDATE")
 
 
 @functools.lru_cache()
@@ -237,6 +238,8 @@ class State:
 
 def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
+    if "update" == sys.argv[1]:
+        return
     expiry = datetime.now() - timedelta(hours=6)
     minor = functools.partial(re.sub, r"^(\d+\.\d+).*", r"\1")
     patch = functools.partial(re.sub, r"^(\d+\.\d+\.\d+).*", r"\1")
@@ -283,12 +286,50 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     current = patch(__version__)
     latest = profile.compat.latest_patch
 
-    if current != latest:
+    if not latest or current == latest:
+        return
+    if not DISABLE_AUTO_UPDATE:
+        create_update_trigger(latest, current, release_minor, fw.base_url.host)
+    else:
         msg = (
             f"Please install CLI version {latest} "
             f"instead of the current {current} in order to\n"
             f"ensure compatibility with Flywheel {release_minor} "
             f"on {fw.base_url.host}."
+        )
+        rprint(s.yellow(msg), file=sys.stderr)
+
+
+def create_update_trigger(
+    latest: str, current: str, release_minor: str, host: str
+):  # pragma: no cover
+    """Create a script file to trigger auto-update and relaunch."""
+    state = get_state()
+    trigger_file = state.app_dir / "update-pending.sh"
+    msg = (
+        f"Auto-updating CLI from {current} to {latest} "
+        f"for compatibility with Flywheel {release_minor} on {host}"
+    )
+    rprint(s.yellow(msg), file=sys.stderr)
+    # create shell script that will update and relaunch
+    script_content = f"""#!/bin/sh
+set -e
+ORIGINAL_ARGS="$@"
+"$FW_CLI_INSTALL_DIR/fw-beta" update {latest}
+exec "$FW_CLI_INSTALL_DIR/fw-beta" $ORIGINAL_ARGS
+"""
+
+    try:
+        trigger_file.write_text(script_content, encoding="utf-8")
+        trigger_file.chmod(0o700)
+        log.info(f"Created update trigger script at {trigger_file}")
+    except Exception as exc:
+        log.warning(f"Failed to create update trigger: {exc}")
+        # fall back to showing warning message
+        msg = (
+            f"Please install CLI version {latest} "
+            f"instead of the current {current} in order to\n"
+            f"ensure compatibility with Flywheel {release_minor} on {host}."
         )
         rprint(s.yellow(msg), file=sys.stderr)
 
