@@ -309,14 +309,28 @@ def create_update_trigger(
 ):  # pragma: no cover
     """Create a script file to trigger auto-update and relaunch."""
     state = get_state()
-    trigger_file = state.app_dir / "update-pending.sh"
+    is_windows = sys.platform == "win32"
+    trigger_file = state.app_dir / (
+        "update-pending.bat" if is_windows else "update-pending.sh"
+    )
     msg = (
         f"Auto-updating CLI from {current} to {latest} "
         f"for compatibility with Flywheel {release_minor} on {host}"
     )
     rprint(s.yellow(msg), file=sys.stderr)
-    # create shell script that will update and relaunch
-    script_content = f"""#!/bin/sh
+
+    # create platform-specific script that will update and relaunch
+    if is_windows:
+        script_content = f"""@echo off
+setlocal enabledelayedexpansion
+set ORIGINAL_ARGS=%*
+"%FW_CLI_INSTALL_DIR%\\fw-beta.bat" update {latest}
+if !ERRORLEVEL! neq 0 exit /b !ERRORLEVEL!
+"%FW_CLI_INSTALL_DIR%\\fw-beta.bat" !ORIGINAL_ARGS!
+exit /b !ERRORLEVEL!
+"""
+    else:
+        script_content = f"""#!/bin/sh
 set -e
 ORIGINAL_ARGS="$@"
 "$FW_CLI_INSTALL_DIR/fw-beta" update {latest}
@@ -325,7 +339,8 @@ exec "$FW_CLI_INSTALL_DIR/fw-beta" $ORIGINAL_ARGS
 
     try:
         trigger_file.write_text(script_content, encoding="utf-8")
-        trigger_file.chmod(0o700)
+        if not is_windows:
+            trigger_file.chmod(0o700)
         log.info(f"Created update trigger script at {trigger_file}")
     except Exception as exc:
         log.warning(f"Failed to create update trigger: {exc}")
@@ -354,7 +369,7 @@ def get_latest_compat_patch(fw: FWClient, tag: str) -> str | None:  # pragma: no
     return match.group(1) if match else None
 
 
-def is_dev_mode() -> bool:
+def is_dev_mode() -> bool:  # pragma: no cover
     """Check if CLI is installed in editable mode."""
     try:
         dist = distribution("fw-cli")

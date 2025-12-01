@@ -224,12 +224,12 @@ main() {
     export FW_CLI_PYTHON_BIN=${FW_CLI_PYTHON_BIN:-}
     export FW_CLI_INSTALL_DIR="\$DIR"
     "$PYTHON_BIN" -Im fw_cli.main "\$@"
-    EXIT_CODE=$?
+    EXIT_CODE=\$?
     UPDATE_TRIGGER="\$DIR/update-pending.sh"
     if [ -f "\$UPDATE_TRIGGER" ]; then
         mv "\$UPDATE_TRIGGER" "\$UPDATE_TRIGGER.running"
         "\$UPDATE_TRIGGER.running" "\$@"
-        UPDATE_EXIT=$?
+        UPDATE_EXIT=\$?
         rm -f "\$UPDATE_TRIGGER.running"
         exit \$UPDATE_EXIT
     fi
