@@ -1,13 +1,15 @@
 """Global state."""
 
 import functools
+import json
 import logging
 import os
 import re
 import sys
 from contextlib import suppress
-from datetime import datetime, timedelta
+from datetime import datetime
 from functools import partial
+from importlib.metadata import distribution
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +58,7 @@ CONCURRENT_CHUNK_UPLOADS = partial(getenv, int, "CONCURRENT_CHUNK_UPLOADS")
 # TODO implement range-reads / chunks for downloads to improve large file performance
 CONCURRENT_FILE_DOWNLOADS = partial(getenv, int, "CONCURRENT_FILE_DOWNLOADS")
 DISABLE_COMPATIBILITY_CHECK = partial(getenv_bool, "DISABLE_COMPATIBILITY_CHECK")
+DISABLE_AUTO_UPDATE = partial(getenv_bool, "DISABLE_AUTO_UPDATE")
 
 
 @functools.lru_cache()
@@ -235,36 +238,40 @@ class State:
         return any(prof.name == self.profile_name for prof in self.config.profiles)
 
 
-def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
+def check_version_compat(  # noqa: PLR0912
+    fw: FWClient, profile: Profile
+):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
-    expiry = datetime.now() - timedelta(hours=6)
+    if "update" == sys.argv[1] or is_dev_mode():
+        return
+    now = datetime.now()
     minor = functools.partial(re.sub, r"^(\d+\.\d+).*", r"\1")
     patch = functools.partial(re.sub, r"^(\d+\.\d+\.\d+).*", r"\1")
-    if not profile.compat or profile.compat.checked < expiry:
-        xfer_v = core_v = cli_v = release_minor = compat_vers = None
+    # check if we need to refresh: no compat data or last check was on a different day
+    if not profile.compat or profile.compat.checked.date() < now.date():
+        core_v = cli_v = release_minor = None
+        latest_ver, compat_vers = "stable", []
         # attempt to get release/cli compat info from xfer (20.3+)
         try:
             xfer_v = fw.get("/xfer/version")
         except Exception as exc:
             log.warning(exc)
-        latest_ver = "stable"
-        if xfer_v and (compat_vers := xfer_v.get("compat_cli_versions")):
-            release_minor = minor(xfer_v.get("version"))
-            latest_ver = xfer_v.get("latest_cli_versions", latest_ver)
-        # backwards compat: support pre-20.3 (ie. no /xfer/version)
-        else:
             try:
                 core_v = fw.get("/api/version")
                 cli_v = fw.get(f"{CLI_GIT}/versions.json")
             except Exception as exc:
                 log.warning(exc)
+            # backwards compat: support pre-20.3 (ie. no /xfer/version)
             if core_v and cli_v:
                 release_minor = minor(core_v.get("flywheel_release", ""))
-                compat_vers = cli_v.get(release_minor)
-        if release_minor and compat_vers:
-            if "stable" not in compat_vers:
-                compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
-                compat_vers.reverse()
+                compat_vers = cli_v.get(release_minor, [])
+                latest_ver = compat_vers[0] if compat_vers else latest_ver
+        else:
+            release_minor = minor(xfer_v.get("version"))
+            latest_ver = xfer_v.get("latest_cli_version", latest_ver)
+            compat_vers = xfer_v.get("compat_cli_versions", [])
+
+        if release_minor:
             if (latest_patch := latest_ver) in ["stable", "latest"]:
                 latest_patch = get_latest_compat_patch(fw, latest_ver)
             profile.compat = Compat(
@@ -283,12 +290,65 @@ def check_version_compat(fw: FWClient, profile: Profile):  # pragma: no cover
     current = patch(__version__)
     latest = profile.compat.latest_patch
 
-    if current != latest:
+    if not latest or current == latest:
+        return
+    if os.getenv("FW_CLI_INSTALL_DIR") and not DISABLE_AUTO_UPDATE:
+        create_update_trigger(latest, current, release_minor, fw.base_url.host)
+    else:
         msg = (
             f"Please install CLI version {latest} "
             f"instead of the current {current} in order to\n"
             f"ensure compatibility with Flywheel {release_minor} "
             f"on {fw.base_url.host}."
+        )
+        rprint(s.yellow(msg), file=sys.stderr)
+
+
+def create_update_trigger(
+    latest: str, current: str, release_minor: str, host: str
+):  # pragma: no cover
+    """Create a script file to trigger auto-update and relaunch."""
+    state = get_state()
+    is_windows = sys.platform == "win32"
+    trigger_file = state.app_dir / (
+        "update-pending.bat" if is_windows else "update-pending.sh"
+    )
+    msg = (
+        f"Auto-updating CLI from {current} to {latest} "
+        f"for compatibility with Flywheel {release_minor} on {host}"
+    )
+    rprint(s.yellow(msg), file=sys.stderr)
+
+    # create platform-specific script that will update and relaunch
+    if is_windows:
+        script_content = f"""@echo off
+setlocal enabledelayedexpansion
+set ORIGINAL_ARGS=%*
+"%FW_CLI_INSTALL_DIR%\\fw-beta.bat" update {latest}
+if !ERRORLEVEL! neq 0 exit /b !ERRORLEVEL!
+"%FW_CLI_INSTALL_DIR%\\fw-beta.bat" !ORIGINAL_ARGS!
+exit /b !ERRORLEVEL!
+"""
+    else:
+        script_content = f"""#!/bin/sh
+set -e
+ORIGINAL_ARGS="$@"
+"$FW_CLI_INSTALL_DIR/fw-beta" update {latest}
+exec "$FW_CLI_INSTALL_DIR/fw-beta" $ORIGINAL_ARGS
+"""
+
+    try:
+        trigger_file.write_text(script_content, encoding="utf-8")
+        if not is_windows:
+            trigger_file.chmod(0o700)
+        log.info(f"Created update trigger script at {trigger_file}")
+    except Exception as exc:
+        log.warning(f"Failed to create update trigger: {exc}")
+        # fall back to showing warning message
+        msg = (
+            f"Please install CLI version {latest} "
+            f"instead of the current {current} in order to\n"
+            f"ensure compatibility with Flywheel {release_minor} on {host}."
         )
         rprint(s.yellow(msg), file=sys.stderr)
 
@@ -307,3 +367,16 @@ def get_latest_compat_patch(fw: FWClient, tag: str) -> str | None:  # pragma: no
         return None
     match = re.search(r'CLI_VERSION="?(\d+\.\d+\.\d+)', response.text)
     return match.group(1) if match else None
+
+
+def is_dev_mode() -> bool:  # pragma: no cover
+    """Check if CLI is installed in editable mode."""
+    try:
+        dist = distribution("fw-cli")
+        # editable installs have direct_url.json with "editable": true
+        if content := dist.read_text("direct_url.json"):
+            direct_url = json.loads(content)
+            return direct_url.get("dir_info", {}).get("editable", False)
+    except Exception:
+        pass
+    return False

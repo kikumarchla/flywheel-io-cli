@@ -270,22 +270,32 @@ function update_path {
 
 function create_bin {
     log "Creating executable in $DIR\$CMD"
-    $PYTHON_PATH = "$DIR\active\venv\Scripts\python.exe"
+    $PYTHON_PATH = if ($PYTHON_BIN) { $PYTHON_BIN } else { "$DIR\active\venv\Scripts\python.exe" }
     $pythonTest = & $PYTHON_PATH -V 2>&1
     if ($LASTEXITCODE -ne 0) {
         die "Python binary cannot be executed: $PYTHON_PATH"
     }
     $bootstrapScriptPath = "$DIR\$CMD.bat"
-    Set-Content -Path $bootstrapScriptPath -Value @'
+    Set-Content -Path $bootstrapScriptPath -Value @"
 @echo off
 setlocal
 set "DIR=%~dp0"
 if exist "%DIR%run" rmdir /s /q "%DIR%run" >nul 2>&1
 for /f "delims=" %%i in ('powershell -nop -c "(Get-Item '%DIR%active').Target | Split-Path -Leaf" 2^>nul') do set "FW_CLI_RUNNING_VERSION=%%i"
-set "FW_CLI_PYTHON_BIN=%FW_CLI_PYTHON_BIN%"
+set "FW_CLI_PYTHON_BIN=$env:FW_CLI_PYTHON_BIN"
 set "FW_CLI_INSTALL_DIR=%DIR%"
-"%FW_CLI_INSTALL_DIR%active\venv\Scripts\python.exe" -Im fw_cli.main %*
-'@
+"$PYTHON_PATH" -Im fw_cli.main %*
+set EXIT_CODE=%ERRORLEVEL%
+set "UPDATE_TRIGGER=%DIR%update-pending.bat"
+if exist "%UPDATE_TRIGGER%" (
+    move /y "%UPDATE_TRIGGER%" "%UPDATE_TRIGGER%.running" >nul 2>&1
+    call "%UPDATE_TRIGGER%.running" %*
+    set UPDATE_EXIT=!ERRORLEVEL!
+    del /f /q "%UPDATE_TRIGGER%.running" >nul 2>&1
+    exit /b !UPDATE_EXIT!
+)
+exit /b %EXIT_CODE%
+"@
 }
 
 function is_semver {
