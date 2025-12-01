@@ -1,13 +1,15 @@
 """Global state."""
 
 import functools
+import json
 import logging
 import os
 import re
 import sys
 from contextlib import suppress
-from datetime import datetime, timedelta
+from datetime import datetime
 from functools import partial
+from importlib.metadata import distribution
 from pathlib import Path
 from typing import Any
 
@@ -240,36 +242,36 @@ def check_version_compat(  # noqa: PLR0912
     fw: FWClient, profile: Profile
 ):  # pragma: no cover
     """Check cli version compatibility with Flywheel."""
-    if "update" == sys.argv[1]:
+    if "update" == sys.argv[1] or is_dev_mode():
         return
-    expiry = datetime.now() - timedelta(hours=6)
+    now = datetime.now()
     minor = functools.partial(re.sub, r"^(\d+\.\d+).*", r"\1")
     patch = functools.partial(re.sub, r"^(\d+\.\d+\.\d+).*", r"\1")
-    if not profile.compat or profile.compat.checked < expiry:
-        xfer_v = core_v = cli_v = release_minor = compat_vers = None
+    # check if we need to refresh: no compat data or last check was on a different day
+    if not profile.compat or profile.compat.checked.date() < now.date():
+        core_v = cli_v = release_minor = None
+        latest_ver, compat_vers = "stable", []
         # attempt to get release/cli compat info from xfer (20.3+)
         try:
             xfer_v = fw.get("/xfer/version")
         except Exception as exc:
             log.warning(exc)
-        latest_ver = "stable"
-        if xfer_v and (compat_vers := xfer_v.get("compat_cli_versions")):
-            release_minor = minor(xfer_v.get("version"))
-            latest_ver = xfer_v.get("latest_cli_versions", latest_ver)
-        # backwards compat: support pre-20.3 (ie. no /xfer/version)
-        else:
             try:
                 core_v = fw.get("/api/version")
                 cli_v = fw.get(f"{CLI_GIT}/versions.json")
             except Exception as exc:
                 log.warning(exc)
+            # backwards compat: support pre-20.3 (ie. no /xfer/version)
             if core_v and cli_v:
                 release_minor = minor(core_v.get("flywheel_release", ""))
-                compat_vers = cli_v.get(release_minor)
-        if release_minor and compat_vers:
-            if "stable" not in compat_vers:
-                compat_vers.sort(key=lambda v: [int(n) for n in v.split(".")])
-                compat_vers.reverse()
+                compat_vers = cli_v.get(release_minor, [])
+                latest_ver = compat_vers[0] if compat_vers else latest_ver
+        else:
+            release_minor = minor(xfer_v.get("version"))
+            latest_ver = xfer_v.get("latest_cli_version", latest_ver)
+            compat_vers = xfer_v.get("compat_cli_versions", [])
+
+        if release_minor:
             if (latest_patch := latest_ver) in ["stable", "latest"]:
                 latest_patch = get_latest_compat_patch(fw, latest_ver)
             profile.compat = Compat(
@@ -290,7 +292,7 @@ def check_version_compat(  # noqa: PLR0912
 
     if not latest or current == latest:
         return
-    if not DISABLE_AUTO_UPDATE:
+    if os.getenv("FW_CLI_INSTALL_DIR") and not DISABLE_AUTO_UPDATE:
         create_update_trigger(latest, current, release_minor, fw.base_url.host)
     else:
         msg = (
@@ -350,3 +352,16 @@ def get_latest_compat_patch(fw: FWClient, tag: str) -> str | None:  # pragma: no
         return None
     match = re.search(r'CLI_VERSION="?(\d+\.\d+\.\d+)', response.text)
     return match.group(1) if match else None
+
+
+def is_dev_mode() -> bool:
+    """Check if CLI is installed in editable mode."""
+    try:
+        dist = distribution("fw-cli")
+        # editable installs have direct_url.json with "editable": true
+        if content := dist.read_text("direct_url.json"):
+            direct_url = json.loads(content)
+            return direct_url.get("dir_info", {}).get("editable", False)
+    except Exception:
+        pass
+    return False
